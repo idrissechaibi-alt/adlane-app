@@ -1,132 +1,122 @@
 {
-  "updatedAt": "2026-12-05T21:43:59.931Z",
-  "totalRows": 3659,
+  "updatedAt": "2026-12-05T21:56:28.590Z",
+  "totalRows": 3729,
   "baselines": {
-    "goals>=1@10": 0.33374766935985084,
-    "goals>=2@10": 0.08949658172778123,
-    "corners>=2@10": 0.25668116842759475,
-    "corners>=3@10": 0.12181479179614667,
-    "cards>=1@10": 0.22311995027967682,
-    "cards>=2@10": 0.05966438781852082,
-    "fouls>=3@10": 0.23617153511497824,
-    "fouls>=5@10": 0.1019266625233064,
-    "goals>=1@25": 0.4431082331174838,
-    "goals>=2@25": 0.18316373728029603,
-    "corners>=2@25": 0.299722479185939,
-    "corners>=3@25": 0.1942645698427382,
-    "cards>=1@25": 0.2414431082331175,
-    "cards>=2@25": 0.09620721554116558,
-    "fouls>=3@25": 0.23496762257169287,
-    "fouls>=5@25": 0.19888991674375578
+    "goals>=1@10": 0.3297035692679976,
+    "goals>=2@10": 0.08832425892316999,
+    "corners>=2@10": 0.25650332728372655,
+    "corners>=3@10": 0.12401693889897157,
+    "cards>=1@10": 0.22686025408348456,
+    "cards>=2@10": 0.06110102843315184,
+    "fouls>=3@10": 0.2395644283121597,
+    "fouls>=5@10": 0.10223835450695705,
+    "goals>=1@25": 0.44128440366972477,
+    "goals>=2@25": 0.1834862385321101,
+    "corners>=2@25": 0.30091743119266057,
+    "corners>=3@25": 0.19541284403669726,
+    "cards>=1@25": 0.24495412844036699,
+    "cards>=2@25": 0.0963302752293578,
+    "fouls>=3@25": 0.23577981651376148,
+    "fouls>=5@25": 0.2
   },
   "markerRules": [
-    {
-      "marker": "cards_total>=3",
-      "threshold": 3,
-      "target": "goals>=1",
-      "horizon": 10,
-      "samples": 55,
-      "hitRate": 0.509090909090909,
-      "baseline": 0.33374766935985084,
-      "lift": 1.5253766717453867
-    },
     {
       "marker": "fouls_total>=5",
       "threshold": 5,
       "target": "fouls>=3",
       "horizon": 10,
-      "samples": 426,
-      "hitRate": 0.3544600938967136,
-      "baseline": 0.23617153511497824,
-      "lift": 1.500858660736348
+      "samples": 444,
+      "hitRate": 0.3716216216216216,
+      "baseline": 0.2395644283121597,
+      "lift": 1.5512387387387387
     },
     {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "fouls>=3",
-      "horizon": 25,
-      "samples": 202,
-      "hitRate": 0.35148514851485146,
-      "baseline": 0.23496762257169287,
-      "lift": 1.4958875808840726
+      "marker": "cards_total>=3",
+      "threshold": 3,
+      "target": "goals>=1",
+      "horizon": 10,
+      "samples": 58,
+      "hitRate": 0.4827586206896552,
+      "baseline": 0.3297035692679976,
+      "lift": 1.4642201834862385
     },
     {
       "marker": "cards_total>=2",
       "threshold": 2,
       "target": "goals>=1",
       "horizon": 10,
-      "samples": 187,
-      "hitRate": 0.4919786096256685,
-      "baseline": 0.33374766935985084,
-      "lift": 1.4741035063085672
+      "samples": 196,
+      "hitRate": 0.46938775510204084,
+      "baseline": 0.3297035692679976,
+      "lift": 1.4236659801535292
     },
     {
       "marker": "fouls_total>=12",
       "threshold": 12,
       "target": "goals>=1",
       "horizon": 10,
-      "samples": 46,
-      "hitRate": 0.4782608695652174,
-      "baseline": 0.33374766935985084,
-      "lift": 1.4330013764067686
-    },
-    {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "corners>=2",
-      "horizon": 25,
-      "samples": 202,
-      "hitRate": 0.40594059405940597,
-      "baseline": 0.299722479185939,
-      "lift": 1.3543882165994376
+      "samples": 48,
+      "hitRate": 0.4583333333333333,
+      "baseline": 0.3297035692679976,
+      "lift": 1.3901376146788988
     },
     {
       "marker": "cards_total>=2",
       "threshold": 2,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 85,
-      "hitRate": 0.6,
-      "baseline": 0.4431082331174838,
-      "lift": 1.3540709812108558
+      "samples": 86,
+      "hitRate": 0.5930232558139535,
+      "baseline": 0.44128440366972477,
+      "lift": 1.3438572740898325
+    },
+    {
+      "marker": "possession_imbalance>=20",
+      "threshold": 20,
+      "target": "corners>=2",
+      "horizon": 25,
+      "samples": 203,
+      "hitRate": 0.4039408866995074,
+      "baseline": 0.30091743119266057,
+      "lift": 1.3423645320197044
     },
     {
       "marker": "possession_imbalance>=15",
       "threshold": 15,
       "target": "corners>=2",
       "horizon": 25,
-      "samples": 336,
-      "hitRate": 0.3958333333333333,
-      "baseline": 0.299722479185939,
-      "lift": 1.3206661522633742
+      "samples": 338,
+      "hitRate": 0.39349112426035504,
+      "baseline": 0.30091743119266057,
+      "lift": 1.307638187328619
     },
     {
       "marker": "possession_imbalance>=20",
       "threshold": 20,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 202,
-      "hitRate": 0.5297029702970297,
-      "baseline": 0.4431082331174838,
-      "lift": 1.1954257012340066
+      "samples": 203,
+      "hitRate": 0.5270935960591133,
+      "baseline": 0.44128440366972477,
+      "lift": 1.1944532634187808
     },
     {
       "marker": "possession_imbalance>=15",
       "threshold": 15,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 336,
-      "hitRate": 0.5238095238095238,
-      "baseline": 0.4431082331174838,
-      "lift": 1.1821254597872553
+      "samples": 338,
+      "hitRate": 0.5207100591715976,
+      "baseline": 0.44128440366972477,
+      "lift": 1.1799874521768012
     }
   ],
   "paperBets": {
-    "total": 18643,
-    "settled": 11176,
-    "won": 4038,
-    "hitRate": 0.36130994989262705,
-    "calibrationFactor": 0.9170174054854506
+    "total": 18691,
+    "settled": 11203,
+    "won": 4047,
+    "hitRate": 0.36124252432384185,
+    "calibrationFactor": 0.9169224666564654
   },
   "focusLeagues": [
     "Serie A",
