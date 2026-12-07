@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-06T15:37:58.417Z",
+  "exportedAt": "2026-12-07T21:17:48.748Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6616,16 +6616,16 @@
   },
   "health": {
     "nativeBackgroundTicks": {
-      "lastTickAt": "2026-12-06T14:55:01.644Z",
-      "ticksLast24h": 37
+      "lastTickAt": "2026-12-07T21:13:18.497Z",
+      "ticksLast24h": 63
     },
     "tickProgress": {
-      "startedAt": "2026-12-05T23:51:25.981Z",
+      "startedAt": "2026-12-07T11:37:28.387Z",
       "step": "scan en direct 20e/60e",
-      "at": "2026-12-06T15:37:48.145Z",
+      "at": "2026-12-07T21:17:42.556Z",
       "stepDurationsSec": {
         "scan matinal": 0,
-        "relevé live partagé": 56782
+        "relevé live partagé": 34814
       }
     },
     "lastTick": {
@@ -6727,31 +6727,6 @@
       "source": "api_football"
     },
     "abortedTicks": [
-      {
-        "startedAt": "2026-11-22T21:03:43.385Z",
-        "step": "scan matinal",
-        "at": "2026-11-22T21:03:43.385Z",
-        "stepDurationsSec": {
-          "terminé": 998
-        }
-      },
-      {
-        "startedAt": "2026-11-22T21:41:25.499Z",
-        "step": "consolidation apprentissage",
-        "at": "2026-11-22T21:42:18.895Z",
-        "stepDurationsSec": {
-          "terminé": 11,
-          "scan matinal": 6,
-          "relevé live partagé": 0,
-          "scan en direct 20e/60e": 37,
-          "bilan de minuit": 0,
-          "marqueurs live": 8,
-          "programme fictif": 2,
-          "univers du jour": 0,
-          "compositions T-90": 0,
-          "bilan Scouting": 0
-        }
-      },
       {
         "startedAt": "2026-11-23T10:03:12.958Z",
         "step": "scan en direct 20e/60e",
@@ -6872,6 +6847,23 @@
         "startedAt": "2026-12-05T23:37:22.028Z",
         "step": "relevé live partagé",
         "at": "2026-12-05T23:37:22.036Z",
+        "stepDurationsSec": {
+          "scan matinal": 0
+        }
+      },
+      {
+        "startedAt": "2026-12-05T23:51:25.981Z",
+        "step": "scan en direct 20e/60e",
+        "at": "2026-12-06T15:37:48.145Z",
+        "stepDurationsSec": {
+          "scan matinal": 0,
+          "relevé live partagé": 56782
+        }
+      },
+      {
+        "startedAt": "2026-12-06T15:39:50.526Z",
+        "step": "relevé live partagé",
+        "at": "2026-12-06T15:39:50.531Z",
         "stepDurationsSec": {
           "scan matinal": 0
         }
@@ -7029,15 +7021,15 @@
       "won": 4060,
       "lastPlacedAt": "2026-12-05T22:10:44.880Z",
       "lastSettledAt": "2026-12-05T22:10:52.413Z",
-      "placedLast24h": 156,
-      "settledLast24h": 69
+      "placedLast24h": 0,
+      "settledLast24h": 0
     },
     "trainingRows": {
-      "last14Days": 1321,
+      "last14Days": 1238,
       "lastClosedAt": "2026-12-05T22:10:44.873Z",
       "bySource": {
-        "api_football": 819,
-        "omniroute": 502
+        "api_football": 754,
+        "omniroute": 484
       }
     },
     "model": {
@@ -7164,9 +7156,9 @@
       "fictionalReviewed": 1022,
       "fictionalSettledLegs": 1050,
       "lastCreatedAt": "2026-12-05T22:09:45.443Z",
-      "createdLast24h": 1293
+      "createdLast24h": 0
     },
-    "predictionOutcomes30d": 34977,
+    "predictionOutcomes30d": 30041,
     "marketSeries": {
       "combined": 472,
       "real": 222,
@@ -7224,7 +7216,7 @@
         {
           "name": "Principal",
           "ok": true,
-          "latencyMs": 148,
+          "latencyMs": 162,
           "readyModels": 31,
           "configuredReady": 12,
           "configuredTotal": 13
@@ -7232,8 +7224,8 @@
         {
           "name": "Omniroute",
           "ok": true,
-          "latencyMs": 2815,
-          "readyModels": 853,
+          "latencyMs": 2996,
+          "readyModels": 882,
           "configuredReady": 2,
           "configuredTotal": 2
         }
@@ -7241,30 +7233,23 @@
       "leaderboard": [
         {
           "label": "Principal · auto",
-          "ok": 18840,
+          "ok": 18845,
           "fail": 1891,
-          "avgMs": 1429,
-          "coolingDown": false
-        },
-        {
-          "label": "Omniroute · Clodiko",
-          "ok": 38450,
-          "fail": 1393,
-          "avgMs": 2214,
+          "avgMs": 1302,
           "coolingDown": false
         },
         {
           "label": "Principal · gpt-oss-20b",
-          "ok": 6099,
+          "ok": 6105,
           "fail": 1568,
-          "avgMs": 1985,
+          "avgMs": 1867,
           "coolingDown": false
         },
         {
-          "label": "Omniroute · Maximus appus",
-          "ok": 33099,
-          "fail": 1072,
-          "avgMs": 5031,
+          "label": "Omniroute · Clodiko",
+          "ok": 38456,
+          "fail": 1393,
+          "avgMs": 2738,
           "coolingDown": false
         },
         {
@@ -7279,6 +7264,13 @@
           "ok": 4392,
           "fail": 4764,
           "avgMs": 2372,
+          "coolingDown": false
+        },
+        {
+          "label": "Omniroute · Maximus appus",
+          "ok": 33101,
+          "fail": 1072,
+          "avgMs": 8595,
           "coolingDown": false
         },
         {
@@ -7312,223 +7304,169 @@
       ],
       "webCapable": [],
       "searchProviders": [],
-      "lastSearchSource": "Google via Gemini (FreeLLMAPI)"
+      "lastSearchSource": null
     },
     "dailyPlan": {
-      "date": "2026-12-05",
-      "generatedAt": "2026-12-05T21:26:32.334Z",
+      "date": "2026-12-06",
+      "generatedAt": "2026-12-06T15:38:01.676Z",
       "matches": [
         {
-          "match": "Chelsea FC - Liverpool FC",
-          "league": "Premier League",
-          "kickoff": "2026-12-05T12:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Real Racing Club de Santander - RC Deportivo La Coruña",
-          "league": "Primera Division",
-          "kickoff": "2026-12-05T13:00:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "AC Monza - Como 1907",
+          "match": "Genoa CFC - Torino FC",
           "league": "Serie A",
-          "kickoff": "2026-12-05T14:00:00Z",
+          "kickoff": "2026-12-06T11:30:00Z",
           "hasOdds": true
         },
         {
-          "match": "SC Freiburg - TSG 1899 Hoffenheim",
-          "league": "Bundesliga",
-          "kickoff": "2026-12-05T14:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "1. FC Union Berlin - Hamburger SV",
-          "league": "Bundesliga",
-          "kickoff": "2026-12-05T14:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "RB Leipzig - 1. FSV Mainz 05",
-          "league": "Bundesliga",
-          "kickoff": "2026-12-05T14:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "FC Augsburg - 1. FC Köln",
-          "league": "Bundesliga",
-          "kickoff": "2026-12-05T14:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Bayer 04 Leverkusen - Borussia Mönchengladbach",
-          "league": "Bundesliga",
-          "kickoff": "2026-12-05T14:30:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "AFC Bournemouth - Hull City AFC",
-          "league": "Premier League",
-          "kickoff": "2026-12-05T15:00:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Aston Villa FC - Crystal Palace FC",
-          "league": "Premier League",
-          "kickoff": "2026-12-05T15:00:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Leeds United FC - Ipswich Town FC",
-          "league": "Premier League",
-          "kickoff": "2026-12-05T15:00:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Rayo Vallecano de Madrid - Levante UD",
+          "match": "CA Osasuna - Elche CF",
           "league": "Primera Division",
-          "kickoff": "2026-12-05T15:15:00Z",
+          "kickoff": "2026-12-06T13:00:00Z",
           "hasOdds": true
         },
         {
-          "match": "Lille OSC - AJ Auxerre",
-          "league": "Ligue 1",
-          "kickoff": "2026-12-05T16:15:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Manchester United FC - Coventry City FC",
-          "league": "Premier League",
-          "kickoff": "2026-12-05T16:35:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Frosinone Calcio - FC Internazionale Milano",
+          "match": "SS Lazio - Atalanta BC",
           "league": "Serie A",
-          "kickoff": "2026-12-05T17:00:00Z",
-          "hasOdds": true
+          "kickoff": "2026-12-06T14:00:00Z",
+          "hasOdds": false
         },
         {
-          "match": "Nottingham Forest FC - Brighton & Hove Albion FC",
+          "match": "Newcastle United FC - Sunderland AFC",
           "league": "Premier League",
-          "kickoff": "2026-12-05T17:30:00Z",
+          "kickoff": "2026-12-06T14:00:00Z",
           "hasOdds": true
         },
         {
-          "match": "Eintracht Frankfurt - SV Werder Bremen",
+          "match": "ES Troyes AC - Olympique Lyonnais",
+          "league": "Ligue 1",
+          "kickoff": "2026-12-06T14:00:00Z",
+          "hasOdds": false
+        },
+        {
+          "match": "Everton FC - Fulham FC",
+          "league": "Premier League",
+          "kickoff": "2026-12-06T14:00:00Z",
+          "hasOdds": false
+        },
+        {
+          "match": "FC Schalke 04 - Borussia Dortmund",
           "league": "Bundesliga",
-          "kickoff": "2026-12-05T17:30:00Z",
+          "kickoff": "2026-12-06T14:30:00Z",
           "hasOdds": true
         },
         {
-          "match": "Villarreal CF - Real Sociedad de Fútbol",
+          "match": "Athletic Club - Real Madrid CF",
           "league": "Primera Division",
-          "kickoff": "2026-12-05T17:30:00Z",
+          "kickoff": "2026-12-06T15:15:00Z",
           "hasOdds": true
         },
         {
-          "match": "Racing Club de Lens - Le Havre AC",
+          "match": "Stade Rennais FC 1901 - Stade Brestois 29",
           "league": "Ligue 1",
-          "kickoff": "2026-12-05T19:45:00Z",
+          "kickoff": "2026-12-06T16:15:00Z",
           "hasOdds": true
         },
         {
-          "match": "RC Strasbourg Alsace - FC Lorient",
-          "league": "Ligue 1",
-          "kickoff": "2026-12-05T19:45:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Paris FC - Le Mans FC",
-          "league": "Ligue 1",
-          "kickoff": "2026-12-05T19:45:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "AS Monaco FC - Angers SCO",
-          "league": "Ligue 1",
-          "kickoff": "2026-12-05T19:45:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "SSC Napoli - US Lecce",
-          "league": "Serie A",
-          "kickoff": "2026-12-05T19:45:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "FC Barcelona - RC Celta de Vigo",
-          "league": "Primera Division",
-          "kickoff": "2026-12-05T20:00:00Z",
-          "hasOdds": true
-        },
-        {
-          "match": "Brentford FC - Manchester City FC",
+          "match": "Tottenham Hotspur FC - Arsenal FC",
           "league": "Premier League",
-          "kickoff": "2026-12-05T20:00:00Z",
+          "kickoff": "2026-12-06T16:30:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "SV 07 Elversberg - VfB Stuttgart",
+          "league": "Bundesliga",
+          "kickoff": "2026-12-06T16:30:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "Juventus FC - Udinese Calcio",
+          "league": "Serie A",
+          "kickoff": "2026-12-06T17:00:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "Getafe CF - Valencia CF",
+          "league": "Primera Division",
+          "kickoff": "2026-12-06T17:30:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "Olympique de Marseille - OGC Nice",
+          "league": "Ligue 1",
+          "kickoff": "2026-12-06T19:45:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "AC Milan - Parma Calcio 1913",
+          "league": "Serie A",
+          "kickoff": "2026-12-06T19:45:00Z",
+          "hasOdds": true
+        },
+        {
+          "match": "Club Atlético de Madrid - Real Betis Balompié",
+          "league": "Primera Division",
+          "kickoff": "2026-12-06T20:00:00Z",
           "hasOdds": true
         }
       ]
     },
     "apiUsageToday": {
       "countsToday": {
-        "footballData": 1,
-        "apiFootball": 0,
-        "theOddsApi": 2,
+        "footballData": 2,
+        "apiFootball": 2,
+        "theOddsApi": 4,
         "perplexity": 0,
-        "apiFootball-autolearn": 0,
+        "apiFootball-autolearn": 2,
         "sportmonks-autolearn": 0,
         "sofaScore": 0,
         "sportmonks": 1
       },
       "theOddsApiMonth": {
-        "used": 58,
+        "used": 72,
         "limit": 500,
         "period": "month",
         "live": true
       }
     },
     "apiFootballBudget": {
-      "usedToday": 0,
-      "autolearnUsedToday": 0,
-      "autolearnRemaining": 70
+      "usedToday": 2,
+      "autolearnUsedToday": 2,
+      "autolearnRemaining": 68
     },
     "sofaScore": null,
     "liveSources": {
-      "ESPN": {
-        "ok": true,
-        "count": 19,
-        "at": "2026-12-06T15:37:48.053Z",
-        "failStreak": 0
-      },
       "365Scores": {
         "ok": true,
-        "count": 52,
-        "at": "2026-12-06T15:37:47.967Z",
+        "count": 10,
+        "at": "2026-12-07T21:17:42.435Z",
         "failStreak": 0
       },
-      "TheSportsDB": {
+      "ESPN": {
         "ok": true,
-        "count": 130,
-        "at": "2026-12-06T15:37:48.020Z",
+        "count": 6,
+        "at": "2026-12-07T21:17:42.444Z",
         "failStreak": 0
       },
       "LiveScore": {
         "ok": true,
-        "count": 67,
-        "at": "2026-12-06T15:37:48.017Z",
+        "count": 10,
+        "at": "2026-12-07T21:17:42.430Z",
+        "failStreak": 0
+      },
+      "TheSportsDB": {
+        "ok": true,
+        "count": 10,
+        "at": "2026-12-07T21:17:42.421Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
-        "count": 3,
-        "at": "2026-12-06T15:37:48.092Z",
+        "count": 0,
+        "at": "2026-12-07T21:17:42.537Z",
         "failStreak": 0
       },
       "FotMob": {
         "ok": false,
         "error": "HTTP 401",
-        "at": "2026-12-06T15:37:47.723Z",
+        "at": "2026-12-07T21:17:41.954Z",
         "failStreak": 1
       }
     },
@@ -8040,7 +7978,7 @@
       "pendingNoVerdict": 239
     },
     "teamRegistry": {
-      "teams": 475
+      "teams": 496
     },
     "comboTrainer": {
       "validated": [
@@ -8416,17 +8354,17 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-05T23:51:25.923Z",
-      "slicesRead": 8068,
-      "samplesAdded": 136556,
-      "lastSlice": "data/server/live/2026-12-05/2350-mwzqk958.json",
+      "lastPullAt": "2026-12-07T11:37:27.884Z",
+      "slicesRead": 8270,
+      "samplesAdded": 136559,
+      "lastSlice": "data/server/live/2026-12-07/0420-mxbxg05e.json",
       "server": {
-        "at": "2026-12-06T15:35:07.991Z",
+        "at": "2026-12-07T21:16:40.021Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
         "startedAt": "2026-12-06T14:18:49.207Z",
-        "lastTickAt": "2026-12-06T15:34:49.355Z",
-        "liveMatches": 281,
+        "lastTickAt": "2026-12-07T21:16:33.786Z",
+        "liveMatches": 22,
         "sites": {
           "fotmob-matchs": {
             "status": "bloqué",
@@ -8684,13 +8622,27 @@
       }
     ],
     "unmatchedPlannedLive": {
-      "at": "2026-12-06T15:37:47.759Z",
+      "at": "2026-12-07T21:17:42.024Z",
       "unmatched": [],
       "sourceNames": [
-        "Jamaica W - Canada W",
-        "Deportivo Tachira - Carabobo FC",
-        "CD Plaza Amador - CD Árabe Unido",
-        "Jamaica - Canada"
+        "Araz PFK - Qarabag FK",
+        "FC Fard - Foolad Novin",
+        "Shkendija Haracine - FK Vardar Skopje",
+        "Atletico Madrid B - Rayo Majadahonda",
+        "Veres Rivne - Livyi Bereg",
+        "Zorya - Kudrivka",
+        "Da Nang - Viettel",
+        "Karakopru - Erciyesspor",
+        "Araz-Nakhchivan - Qarabag Agdam",
+        "Niroye Zamini - Be'sat Kermanshah",
+        "Kara Gostar SC - Naft Bandar Abbas",
+        "Atlético Madrileño - Rayo Majadahonda",
+        "Gil Vicente U23 - Leixoes U23",
+        "Mes Kerman - Ario Eslamshahr",
+        "Saipa - Pars Jonoubi Jam",
+        "Veres Rivne - Livyi Bereh Kyiv",
+        "Fard Alborz - Foolad Khuzestan B",
+        "Araz-Naxçıvan - Qarabağ"
       ]
     },
     "liveStatsScan": {
@@ -8699,12 +8651,12 @@
     },
     "backupOddsSources": {
       "betBetter": {
-        "freePicks": 1,
+        "freePicks": 0,
         "totalGoals": 0
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 3
+        "soccer": 7
       },
       "oddsmagnet": {
         "httpStatus": null
