@@ -1,23 +1,23 @@
 {
-  "updatedAt": "2026-12-08T19:59:14.897Z",
-  "totalRows": 1206,
+  "updatedAt": "2026-12-08T20:24:37.043Z",
+  "totalRows": 1266,
   "baselines": {
-    "goals>=1@10": 0.3298059964726631,
-    "goals>=2@10": 0.09876543209876543,
-    "corners>=2@10": 0.24514991181657847,
-    "corners>=3@10": 0.15343915343915343,
-    "cards>=1@10": 0.21869488536155202,
-    "cards>=2@10": 0.07760141093474426,
-    "fouls>=3@10": 0.24162257495590828,
-    "fouls>=5@10": 0.12698412698412698,
-    "goals>=1@25": 0.38734177215189874,
-    "goals>=2@25": 0.17215189873417722,
-    "corners>=2@25": 0.19240506329113924,
-    "corners>=3@25": 0.12658227848101267,
-    "cards>=1@25": 0.14430379746835442,
-    "cards>=2@25": 0.05569620253164557,
-    "fouls>=3@25": 0.17468354430379746,
-    "fouls>=5@25": 0.14936708860759493
+    "goals>=1@10": 0.33116883116883117,
+    "goals>=2@10": 0.09415584415584416,
+    "corners>=2@10": 0.25162337662337664,
+    "corners>=3@10": 0.1590909090909091,
+    "cards>=1@10": 0.22564935064935066,
+    "cards>=2@10": 0.0762987012987013,
+    "fouls>=3@10": 0.24025974025974026,
+    "fouls>=5@10": 0.125,
+    "goals>=1@25": 0.3931818181818182,
+    "goals>=2@25": 0.16363636363636364,
+    "corners>=2@25": 0.225,
+    "corners>=3@25": 0.1431818181818182,
+    "cards>=1@25": 0.16363636363636364,
+    "cards>=2@25": 0.0659090909090909,
+    "fouls>=3@25": 0.17727272727272728,
+    "fouls>=5@25": 0.15454545454545454
   },
   "markerRules": [
     {
@@ -25,88 +25,68 @@
       "threshold": 20,
       "target": "fouls>=5",
       "horizon": 25,
-      "samples": 64,
-      "hitRate": 0.375,
-      "baseline": 0.14936708860759493,
-      "lift": 2.510593220338983
+      "samples": 68,
+      "hitRate": 0.35294117647058826,
+      "baseline": 0.15454545454545454,
+      "lift": 2.2837370242214536
     },
     {
       "marker": "possession_imbalance>=20",
       "threshold": 20,
       "target": "fouls>=3",
       "horizon": 25,
-      "samples": 64,
-      "hitRate": 0.390625,
-      "baseline": 0.17468354430379746,
-      "lift": 2.236186594202899
+      "samples": 68,
+      "hitRate": 0.36764705882352944,
+      "baseline": 0.17727272727272728,
+      "lift": 2.0739064856711917
     },
     {
       "marker": "fouls_total>=5",
       "threshold": 5,
       "target": "fouls>=3",
       "horizon": 10,
-      "samples": 128,
-      "hitRate": 0.3984375,
-      "baseline": 0.24162257495590828,
-      "lift": 1.6490077554744527
-    },
-    {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "fouls>=3",
-      "horizon": 10,
-      "samples": 88,
-      "hitRate": 0.3522727272727273,
-      "baseline": 0.24162257495590828,
-      "lift": 1.4579462508294627
+      "samples": 136,
+      "hitRate": 0.3897058823529412,
+      "baseline": 0.24025974025974026,
+      "lift": 1.622019077901431
     },
     {
       "marker": "possession_imbalance>=20",
       "threshold": 20,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 64,
-      "hitRate": 0.546875,
-      "baseline": 0.38734177215189874,
-      "lift": 1.4118668300653594
+      "samples": 68,
+      "hitRate": 0.5147058823529411,
+      "baseline": 0.3931818181818182,
+      "lift": 1.3090785447126827
     },
     {
       "marker": "possession_imbalance>=15",
       "threshold": 15,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 110,
-      "hitRate": 0.509090909090909,
-      "baseline": 0.38734177215189874,
-      "lift": 1.3143196672608435
-    },
-    {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "goals>=1",
-      "horizon": 10,
-      "samples": 88,
-      "hitRate": 0.3977272727272727,
-      "baseline": 0.3298059964726631,
-      "lift": 1.2059431210500728
+      "samples": 121,
+      "hitRate": 0.5041322314049587,
+      "baseline": 0.3931818181818182,
+      "lift": 1.282186022070415
     },
     {
       "marker": "possession_imbalance>=15",
       "threshold": 15,
       "target": "goals>=1",
       "horizon": 10,
-      "samples": 162,
-      "hitRate": 0.38271604938271603,
-      "baseline": 0.3298059964726631,
-      "lift": 1.160427807486631
+      "samples": 173,
+      "hitRate": 0.3872832369942196,
+      "baseline": 0.33116883116883117,
+      "lift": 1.1694434999433299
     }
   ],
   "paperBets": {
-    "total": 18748,
-    "settled": 11229,
-    "won": 4063,
-    "hitRate": 0.3618309733725176,
-    "calibrationFactor": 0.9184265969197675
+    "total": 18842,
+    "settled": 11271,
+    "won": 4075,
+    "hitRate": 0.36154733386567295,
+    "calibrationFactor": 0.9177704560160777
   },
   "focusLeagues": [
     "Serie A",
@@ -126,18 +106,18 @@
   "marketExpertise": [
     {
       "market": "corners",
-      "samples": 23936,
-      "meanPredicted": 0.6449633569927876,
-      "hitRate": 0.6507770721925134,
-      "calibrationFactor": 1.0090140240320518,
+      "samples": 23946,
+      "meanPredicted": 0.6449577456126275,
+      "hitRate": 0.650797627996325,
+      "calibrationFactor": 1.0090546743928943,
       "cells": [
         {
           "segment": "oui|1h",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 982,
-          "hits": 649,
-          "meanPredicted": 0.598558167219531,
+          "samples": 987,
+          "hits": 654,
+          "meanPredicted": 0.5986730838487038,
           "realSamples": 0,
           "raw": true
         },
@@ -175,9 +155,9 @@
           "segment": "oui|1h|minute20",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 982,
-          "hits": 649,
-          "meanPredicted": 0.598558167219531,
+          "samples": 987,
+          "hits": 654,
+          "meanPredicted": 0.5986730838487038,
           "realSamples": 0,
           "raw": true
         },
@@ -215,9 +195,9 @@
           "segment": "oui|ft",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 2774,
-          "hits": 1873,
-          "meanPredicted": 0.602334586487225,
+          "samples": 2775,
+          "hits": 1874,
+          "meanPredicted": 0.6023354536390927,
           "realSamples": 7,
           "raw": true
         },
@@ -255,9 +235,9 @@
           "segment": "oui|ft|minute60",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 996,
-          "hits": 582,
-          "meanPredicted": 0.608874351560771,
+          "samples": 997,
+          "hits": 583,
+          "meanPredicted": 0.6088702057045617,
           "realSamples": 5,
           "raw": true
         },
@@ -305,9 +285,9 @@
           "segment": "non|1h",
           "lo": 0.65,
           "hi": 0.7,
-          "samples": 819,
+          "samples": 821,
           "hits": 510,
-          "meanPredicted": 0.6747853518361725,
+          "meanPredicted": 0.6748157189500309,
           "realSamples": 7,
           "raw": true
         },
@@ -355,9 +335,9 @@
           "segment": "non|1h|minute20",
           "lo": 0.65,
           "hi": 0.7,
-          "samples": 819,
+          "samples": 821,
           "hits": 510,
-          "meanPredicted": 0.6747853518361725,
+          "meanPredicted": 0.6748157189500309,
           "realSamples": 7,
           "raw": true
         },
@@ -405,9 +385,9 @@
           "segment": "non|ft",
           "lo": 0.65,
           "hi": 0.7,
-          "samples": 815,
+          "samples": 816,
           "hits": 508,
-          "meanPredicted": 0.6728629682653116,
+          "meanPredicted": 0.6728602358953504,
           "realSamples": 3,
           "raw": true
         },
@@ -475,9 +455,9 @@
           "segment": "non|ft|minute60",
           "lo": 0.65,
           "hi": 0.7,
-          "samples": 756,
+          "samples": 757,
           "hits": 492,
-          "meanPredicted": 0.6730636145913431,
+          "meanPredicted": 0.6730604042079686,
           "realSamples": 3,
           "raw": true
         },
@@ -545,9 +525,9 @@
           "segment": "oui|ft|halftime",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 406,
-          "hits": 230,
-          "meanPredicted": 0.5866276309174281,
+          "samples": 407,
+          "hits": 231,
+          "meanPredicted": 0.5865417317423648,
           "realSamples": 29,
           "raw": false
         },
@@ -572,8 +552,8 @@
           "raw": false
         }
       ],
-      "brier": 0.22231798723915833,
-      "brierSkill": 0.021773082137940936
+      "brier": 0.22231763744935637,
+      "brierSkill": 0.021747937612134782
     },
     {
       "market": "total_buts",
@@ -958,10 +938,10 @@
     },
     {
       "market": "cartons",
-      "samples": 18090,
-      "meanPredicted": 0.6409716035476434,
-      "hitRate": 0.6218352681039249,
-      "calibrationFactor": 0.9701447999602433,
+      "samples": 18093,
+      "meanPredicted": 0.6409838542703541,
+      "hitRate": 0.6217321616094622,
+      "calibrationFactor": 0.9699654015734819,
       "cells": [
         {
           "segment": "oui|1h",
@@ -1087,9 +1067,9 @@
           "segment": "non|ft",
           "lo": 0.7,
           "hi": 0.75,
-          "samples": 772,
+          "samples": 773,
           "hits": 465,
-          "meanPredicted": 0.7224847182372739,
+          "meanPredicted": 0.722492516125661,
           "realSamples": 9,
           "raw": true
         },
@@ -1137,9 +1117,9 @@
           "segment": "non|ft|minute60",
           "lo": 0.7,
           "hi": 0.75,
-          "samples": 729,
+          "samples": 730,
           "hits": 456,
-          "meanPredicted": 0.7220821670010825,
+          "meanPredicted": 0.7220909756571914,
           "realSamples": 9,
           "raw": true
         },
@@ -1187,9 +1167,9 @@
           "segment": "non|1h",
           "lo": 0.7,
           "hi": 0.75,
-          "samples": 585,
+          "samples": 586,
           "hits": 415,
-          "meanPredicted": 0.7286187727857686,
+          "meanPredicted": 0.7286024173330296,
           "realSamples": 0,
           "raw": true
         },
@@ -1207,9 +1187,9 @@
           "segment": "non|1h",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 450,
+          "samples": 451,
           "hits": 331,
-          "meanPredicted": 0.823507003482496,
+          "meanPredicted": 0.8235478085757847,
           "realSamples": 0,
           "raw": true
         },
@@ -1247,9 +1227,9 @@
           "segment": "non|1h|minute20",
           "lo": 0.7,
           "hi": 0.75,
-          "samples": 585,
+          "samples": 586,
           "hits": 415,
-          "meanPredicted": 0.7286187727857686,
+          "meanPredicted": 0.7286024173330296,
           "realSamples": 0,
           "raw": true
         },
@@ -1267,9 +1247,9 @@
           "segment": "non|1h|minute20",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 450,
+          "samples": 451,
           "hits": 331,
-          "meanPredicted": 0.823507003482496,
+          "meanPredicted": 0.8235478085757847,
           "realSamples": 0,
           "raw": true
         },
@@ -1534,8 +1514,8 @@
           "raw": false
         }
       ],
-      "brier": 0.23185015066151368,
-      "brierSkill": 0.014058813853094487
+      "brier": 0.2318965899642104,
+      "brierSkill": 0.013966633968854336
     },
     {
       "market": "btts",
@@ -1930,10 +1910,10 @@
     },
     {
       "market": "buts_equipe",
-      "samples": 7226,
-      "meanPredicted": 0.707786502466743,
-      "hitRate": 0.7075837254359258,
-      "calibrationFactor": 0.9997135053718735,
+      "samples": 7229,
+      "meanPredicted": 0.7078174738045017,
+      "hitRate": 0.7077050767741043,
+      "calibrationFactor": 0.9998412061943128,
       "cells": [
         {
           "segment": "oui|ft",
@@ -1969,9 +1949,9 @@
           "segment": "oui|ft",
           "lo": 0.75,
           "hi": 0.8,
-          "samples": 414,
-          "hits": 299,
-          "meanPredicted": 0.7687196004724541,
+          "samples": 415,
+          "hits": 300,
+          "meanPredicted": 0.7687864440113322,
           "realSamples": 5,
           "raw": true
         },
@@ -1979,9 +1959,9 @@
           "segment": "oui|ft",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 89,
-          "hits": 71,
-          "meanPredicted": 0.8247494103084982,
+          "samples": 91,
+          "hits": 73,
+          "meanPredicted": 0.824563826527201,
           "realSamples": 0,
           "raw": true
         },
@@ -2019,9 +1999,9 @@
           "segment": "oui|ft|minute20",
           "lo": 0.75,
           "hi": 0.8,
-          "samples": 412,
-          "hits": 298,
-          "meanPredicted": 0.7687091638532597,
+          "samples": 413,
+          "hits": 299,
+          "meanPredicted": 0.768776356359927,
           "realSamples": 5,
           "raw": true
         },
@@ -2029,9 +2009,9 @@
           "segment": "oui|ft|minute20",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 86,
-          "hits": 69,
-          "meanPredicted": 0.8246430582419255,
+          "samples": 88,
+          "hits": 71,
+          "meanPredicted": 0.8244535648332334,
           "realSamples": 0,
           "raw": true
         },
@@ -2116,8 +2096,8 @@
           "raw": true
         }
       ],
-      "brier": 0.2070247710189395,
-      "brierSkill": -0.0005595410857566208
+      "brier": 0.20695870044279296,
+      "brierSkill": -0.0004839023371803197
     },
     {
       "market": "1X2",
@@ -2312,10 +2292,10 @@
     },
     {
       "market": "fautes",
-      "samples": 6069,
-      "meanPredicted": 0.6876302550627156,
-      "hitRate": 0.6646894051738342,
-      "calibrationFactor": 0.9666378119345709,
+      "samples": 6070,
+      "meanPredicted": 0.6876229967664892,
+      "hitRate": 0.6647446457990115,
+      "calibrationFactor": 0.9667283510367426,
       "cells": [
         {
           "segment": "non|ft",
@@ -2361,9 +2341,9 @@
           "segment": "oui|1h",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 253,
-          "hits": 170,
-          "meanPredicted": 0.5794995770376978,
+          "samples": 254,
+          "hits": 171,
+          "meanPredicted": 0.5795800537716987,
           "realSamples": 0,
           "raw": true
         },
@@ -2371,9 +2351,9 @@
           "segment": "oui|1h|minute20",
           "lo": 0.55,
           "hi": 0.65,
-          "samples": 253,
-          "hits": 170,
-          "meanPredicted": 0.5794995770376978,
+          "samples": 254,
+          "hits": 171,
+          "meanPredicted": 0.5795800537716987,
           "realSamples": 0,
           "raw": true
         },
@@ -2528,8 +2508,8 @@
           "raw": false
         }
       ],
-      "brier": 0.22270498195025468,
-      "brierSkill": 0.0007735996263890099
+      "brier": 0.22268922176149883,
+      "brierSkill": 0.0007627233597609084
     },
     {
       "market": "tirs_equipe",
@@ -2824,10 +2804,10 @@
     },
     {
       "market": "corners_equipe",
-      "samples": 2631,
-      "meanPredicted": 0.71306625451631,
-      "hitRate": 0.7175978715317369,
-      "calibrationFactor": 1.0063551135490219,
+      "samples": 2632,
+      "meanPredicted": 0.713063691382624,
+      "hitRate": 0.7173252279635258,
+      "calibrationFactor": 1.00597637578859,
       "cells": [
         {
           "segment": "oui|ft",
@@ -2933,9 +2913,9 @@
           "segment": "non|ft",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 172,
+          "samples": 173,
           "hits": 116,
-          "meanPredicted": 0.8292165848009467,
+          "meanPredicted": 0.8293292121519545,
           "realSamples": 11,
           "raw": true
         },
@@ -2943,15 +2923,15 @@
           "segment": "non|ft|minute60",
           "lo": 0.8,
           "hi": 0.85,
-          "samples": 172,
+          "samples": 173,
           "hits": 116,
-          "meanPredicted": 0.8292165848009467,
+          "meanPredicted": 0.8293292121519545,
           "realSamples": 11,
           "raw": true
         }
       ],
-      "brier": 0.20275969025418686,
-      "brierSkill": -0.0005355209708779451
+      "brier": 0.20287220103479398,
+      "brierSkill": -0.000505281219570497
     },
     {
       "market": "buts_1ere_mt",
