@@ -1,132 +1,102 @@
 {
-  "updatedAt": "2026-12-05T22:10:52.673Z",
-  "totalRows": 3746,
+  "updatedAt": "2026-12-07T22:01:49.360Z",
+  "totalRows": 1253,
   "baselines": {
-    "goals>=1@10": 0.3275344931013797,
-    "goals>=2@10": 0.08758248350329934,
-    "corners>=2@10": 0.2543491301739652,
-    "corners>=3@10": 0.12297540491901619,
-    "cards>=1@10": 0.22615476904619075,
-    "cards>=2@10": 0.060587882423515295,
-    "fouls>=3@10": 0.23815236952609478,
-    "fouls>=5@10": 0.10137972405518897,
-    "goals>=1@25": 0.44313011828935395,
-    "goals>=2@25": 0.18198362147406733,
-    "corners>=2@25": 0.3039126478616925,
-    "corners>=3@25": 0.19927206551410373,
-    "cards>=1@25": 0.2429481346678799,
-    "cards>=2@25": 0.09554140127388536,
-    "fouls>=3@25": 0.24203821656050956,
-    "fouls>=5@25": 0.20473157415832574
+    "goals>=1@10": 0.32857142857142857,
+    "goals>=2@10": 0.1,
+    "corners>=2@10": 0.23015873015873015,
+    "corners>=3@10": 0.1380952380952381,
+    "cards>=1@10": 0.2015873015873016,
+    "cards>=2@10": 0.06984126984126984,
+    "fouls>=3@10": 0.23809523809523808,
+    "fouls>=5@10": 0.12063492063492064,
+    "goals>=1@25": 0.3876651982378855,
+    "goals>=2@25": 0.1696035242290749,
+    "corners>=2@25": 0.17180616740088106,
+    "corners>=3@25": 0.11013215859030837,
+    "cards>=1@25": 0.1299559471365639,
+    "cards>=2@25": 0.048458149779735685,
+    "fouls>=3@25": 0.16299559471365638,
+    "fouls>=5@25": 0.13876651982378854
   },
   "markerRules": [
+    {
+      "marker": "possession_imbalance>=20",
+      "threshold": 20,
+      "target": "fouls>=5",
+      "horizon": 25,
+      "samples": 73,
+      "hitRate": 0.3698630136986301,
+      "baseline": 0.13876651982378854,
+      "lift": 2.6653620352250487
+    },
+    {
+      "marker": "possession_imbalance>=20",
+      "threshold": 20,
+      "target": "fouls>=3",
+      "horizon": 25,
+      "samples": 73,
+      "hitRate": 0.3835616438356164,
+      "baseline": 0.16299559471365638,
+      "lift": 2.3532025175860793
+    },
+    {
+      "marker": "possession_imbalance>=20",
+      "threshold": 20,
+      "target": "fouls>=3",
+      "horizon": 10,
+      "samples": 97,
+      "hitRate": 0.36082474226804123,
+      "baseline": 0.23809523809523808,
+      "lift": 1.5154639175257734
+    },
     {
       "marker": "fouls_total>=5",
       "threshold": 5,
       "target": "fouls>=3",
       "horizon": 10,
-      "samples": 444,
-      "hitRate": 0.3716216216216216,
-      "baseline": 0.23815236952609478,
-      "lift": 1.560436380965348
-    },
-    {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "fouls>=3",
-      "horizon": 25,
-      "samples": 207,
-      "hitRate": 0.36231884057971014,
-      "baseline": 0.24203821656050956,
-      "lift": 1.4969488939740656
-    },
-    {
-      "marker": "cards_total>=3",
-      "threshold": 3,
-      "target": "goals>=1",
-      "horizon": 10,
-      "samples": 58,
-      "hitRate": 0.4827586206896552,
-      "baseline": 0.3275344931013797,
-      "lift": 1.4739168877099913
-    },
-    {
-      "marker": "cards_total>=2",
-      "threshold": 2,
-      "target": "goals>=1",
-      "horizon": 10,
-      "samples": 197,
-      "hitRate": 0.4720812182741117,
-      "baseline": 0.3275344931013797,
-      "lift": 1.441317565683048
-    },
-    {
-      "marker": "fouls_total>=12",
-      "threshold": 12,
-      "target": "goals>=1",
-      "horizon": 10,
-      "samples": 48,
-      "hitRate": 0.4583333333333333,
-      "baseline": 0.3275344931013797,
-      "lift": 1.3993437118437118
-    },
-    {
-      "marker": "cards_total>=2",
-      "threshold": 2,
-      "target": "goals>=1",
-      "horizon": 25,
-      "samples": 86,
-      "hitRate": 0.5930232558139535,
-      "baseline": 0.44313011828935395,
-      "lift": 1.3382598729764579
-    },
-    {
-      "marker": "possession_imbalance>=20",
-      "threshold": 20,
-      "target": "corners>=2",
-      "horizon": 25,
-      "samples": 207,
-      "hitRate": 0.4057971014492754,
-      "baseline": 0.3039126478616925,
-      "lift": 1.3352425583615377
-    },
-    {
-      "marker": "possession_imbalance>=15",
-      "threshold": 15,
-      "target": "corners>=2",
-      "horizon": 25,
-      "samples": 344,
-      "hitRate": 0.39825581395348836,
-      "baseline": 0.3039126478616925,
-      "lift": 1.3104285614816875
+      "samples": 154,
+      "hitRate": 0.35714285714285715,
+      "baseline": 0.23809523809523808,
+      "lift": 1.5000000000000002
     },
     {
       "marker": "possession_imbalance>=20",
       "threshold": 20,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 207,
-      "hitRate": 0.5265700483091788,
-      "baseline": 0.44313011828935395,
-      "lift": 1.1882966798599333
+      "samples": 73,
+      "hitRate": 0.5068493150684932,
+      "baseline": 0.3876651982378855,
+      "lift": 1.3074408468244085
     },
     {
       "marker": "possession_imbalance>=15",
       "threshold": 15,
       "target": "goals>=1",
       "horizon": 25,
-      "samples": 344,
-      "hitRate": 0.5232558139534884,
-      "baseline": 0.44313011828935395,
-      "lift": 1.1808175349792274
+      "samples": 126,
+      "hitRate": 0.47619047619047616,
+      "baseline": 0.3876651982378855,
+      "lift": 1.2283549783549783
+    },
+    {
+      "marker": "possession_imbalance>=20",
+      "threshold": 20,
+      "target": "goals>=1",
+      "horizon": 10,
+      "samples": 97,
+      "hitRate": 0.38144329896907214,
+      "baseline": 0.32857142857142857,
+      "lift": 1.1609143881667414
     }
   ],
   "paperBets": {
     "total": 18697,
-    "settled": 11220,
-    "won": 4060,
-    "hitRate": 0.36185383244206776,
-    "calibrationFactor": 0.918440551251005
+    "settled": 11229,
+    "won": 4063,
+    "hitRate": 0.3618309733725176,
+    "calibrationFactor": 0.9184265969197675
   },
   "focusLeagues": [
     "Serie A",
@@ -139,8 +109,8 @@
     "Championship / FA Cup"
   ],
   "omnirouteTrust": {
-    "samples": 18,
-    "agreeRate": 0.4444444444444444,
+    "samples": 4,
+    "agreeRate": 0.75,
     "trusted": false
   },
   "marketExpertise": [
