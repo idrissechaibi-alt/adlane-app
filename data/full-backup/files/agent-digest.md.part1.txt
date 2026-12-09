@@ -1,41 +1,40 @@
 # Mémoire d'auto-apprentissage — marqueurs observés en direct
 
-Mis à jour : 2026-12-08T20:24:37.043Z
-Corpus : 1266 observations sur 206 ligues / 1 pays.
+Mis à jour : 2026-12-08T21:20:06.620Z
+Corpus : 1391 observations sur 206 ligues / 1 pays.
 
 ## Taux de base observés (par fenêtre)
-- `goals>=1@10` : 33.1%
-- `goals>=2@10` : 9.4%
-- `corners>=2@10` : 25.2%
-- `corners>=3@10` : 15.9%
-- `cards>=1@10` : 22.6%
-- `cards>=2@10` : 7.6%
-- `fouls>=3@10` : 24.0%
-- `fouls>=5@10` : 12.5%
-- `goals>=1@25` : 39.3%
-- `goals>=2@25` : 16.4%
-- `corners>=2@25` : 22.5%
-- `corners>=3@25` : 14.3%
-- `cards>=1@25` : 16.4%
-- `cards>=2@25` : 6.6%
-- `fouls>=3@25` : 17.7%
-- `fouls>=5@25` : 15.5%
+- `goals>=1@10` : 33.6%
+- `goals>=2@10` : 9.1%
+- `corners>=2@10` : 24.6%
+- `corners>=3@10` : 15.4%
+- `cards>=1@10` : 21.3%
+- `cards>=2@10` : 7.0%
+- `fouls>=3@10` : 21.7%
+- `fouls>=5@10` : 10.8%
+- `goals>=1@25` : 42.4%
+- `goals>=2@25` : 15.6%
+- `corners>=2@25` : 19.3%
+- `corners>=3@25` : 12.3%
+- `cards>=1@25` : 14.1%
+- `cards>=2@25` : 5.7%
+- `fouls>=3@25` : 15.2%
+- `fouls>=5@25` : 13.3%
 
 ## Marqueurs les plus informatifs
 
 ### Fenêtre 10 minutes
-- `fouls_total>=5` → `fouls>=3` : **39.0%** (×1.62 vs base 24.0%, n=136)
-- `possession_imbalance>=15` → `goals>=1` : **38.7%** (×1.17 vs base 33.1%, n=173)
+- `fouls_total>=5` → `fouls>=3` : **36.9%** (×1.70 vs base 21.7%, n=157)
+- `possession_imbalance>=15` → `goals>=1` : **39.2%** (×1.17 vs base 33.6%, n=189)
 
 ### Fenêtre 25 minutes
-- `possession_imbalance>=20` → `fouls>=5` : **35.3%** (×2.28 vs base 15.5%, n=68)
-- `possession_imbalance>=20` → `fouls>=3` : **36.8%** (×2.07 vs base 17.7%, n=68)
-- `possession_imbalance>=20` → `goals>=1` : **51.5%** (×1.31 vs base 39.3%, n=68)
-- `possession_imbalance>=15` → `goals>=1` : **50.4%** (×1.28 vs base 39.3%, n=121)
+- `possession_imbalance>=20` → `fouls>=3` : **35.2%** (×2.31 vs base 15.2%, n=71)
+- `possession_imbalance>=20` → `goals>=1` : **52.1%** (×1.23 vs base 42.4%, n=71)
+- `possession_imbalance>=15` → `goals>=1` : **51.9%** (×1.23 vs base 42.4%, n=129)
 
 ## Fiabilité mesurée du modèle (paris papier, aucun argent engagé)
-- Paris simulés réglés : 11271 / 18842
-- Taux de réussite réel : 36.2%
+- Paris simulés réglés : 11326 / 18842
+- Taux de réussite réel : 36.1%
 - Facteur de recalibrage appliqué : ×0.92 (<1 = le modèle était trop optimiste, ses probabilités sont rabotées)
 
 ## Couverture élargie via Omniroute (matchs au-delà du quota API-Football)
@@ -43,16 +42,16 @@ Corpus : 1266 observations sur 206 ligues / 1 pays.
 - Pas encore assez fiable (seuil : 30 recoupements, 80% d'accord) — Omniroute élargit la couverture observée mais n'influence pas encore les probabilités.
 
 ## Fiabilité passée du scan en direct 20e/60e minute (par marché, 30 derniers jours, réel + fictif confondus)
-- `Corners` : réalisé **64.7%** vs annoncé 63.0% (n=5254)
-- `Total de buts` : réalisé **63.6%** vs annoncé 63.2% (n=4243)
-- `Cartons jaunes` : réalisé **64.9%** vs annoncé 62.6% (n=2773)
-- `Tirs cadrés par équipe` : réalisé **63.1%** vs annoncé 62.3% (n=1578)
-- `Les deux marquent` : réalisé **60.6%** vs annoncé 62.1% (n=1279)
-- `Buts par équipe` : réalisé **67.9%** vs annoncé 67.2% (n=1140)
-- `Fautes` : réalisé **63.3%** vs annoncé 62.1% (n=1097)
-- `Victoire (1X2)` : réalisé **63.3%** vs annoncé 65.2% (n=638)
-- `Corners par équipe` : réalisé **71.1%** vs annoncé 66.8% (n=384)
-- `Buts 1ère mi-temps` : réalisé **54.5%** vs annoncé 59.1% (n=202)
+- `Corners` : réalisé **64.7%** vs annoncé 63.0% (n=5318)
+- `Total de buts` : réalisé **63.5%** vs annoncé 63.2% (n=4267)
+- `Cartons jaunes` : réalisé **65.2%** vs annoncé 62.7% (n=2803)
+- `Tirs cadrés par équipe` : réalisé **63.1%** vs annoncé 62.3% (n=1597)
+- `Les deux marquent` : réalisé **60.9%** vs annoncé 62.1% (n=1291)
+- `Buts par équipe` : réalisé **67.9%** vs annoncé 67.2% (n=1145)
+- `Fautes` : réalisé **63.1%** vs annoncé 62.0% (n=1120)
+- `Victoire (1X2)` : réalisé **63.4%** vs annoncé 65.2% (n=639)
+- `Corners par équipe` : réalisé **71.3%** vs annoncé 66.8% (n=387)
+- `Buts 1ère mi-temps` : réalisé **54.2%** vs annoncé 59.1% (n=203)
 - `Tirs cadrés (joueur)` : réalisé **25.0%** vs annoncé 62.4% (n=4) — trop confiant sur ce marché, à corriger.
 
 ## Fiabilité passée de l'analyse Scouting IA (par marché, 30 derniers jours)
