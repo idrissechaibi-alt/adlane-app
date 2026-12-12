@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-12T17:30:45.728Z",
+  "exportedAt": "2026-12-12T17:58:40.457Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6617,12 +6617,20 @@
   "health": {
     "nativeBackgroundTicks": {
       "lastTickAt": "2026-12-12T14:51:55.899Z",
-      "ticksLast24h": 59
+      "ticksLast24h": 55
     },
     "tickProgress": {
+      "startedAt": "2026-12-12T17:35:12.603Z",
+      "step": "scan matinal",
+      "at": "2026-12-12T17:35:12.603Z",
+      "stepDurationsSec": {
+        "terminé": 250
+      }
+    },
+    "lastTick": {
       "startedAt": "2026-12-12T17:27:51.734Z",
-      "step": "compositions T-90",
-      "at": "2026-12-12T17:29:44.873Z",
+      "finishedAt": "2026-12-12T17:31:02.575Z",
+      "durationSec": 191,
       "stepDurationsSec": {
         "terminé": 78,
         "scan matinal": 1,
@@ -6631,23 +6639,8 @@
         "bilan de minuit": 0,
         "marqueurs live": 95,
         "programme fictif": 6,
-        "univers du jour": 1
-      }
-    },
-    "lastTick": {
-      "startedAt": "2026-12-12T17:25:33.889Z",
-      "finishedAt": "2026-12-12T17:26:34.038Z",
-      "durationSec": 60,
-      "stepDurationsSec": {
-        "terminé": 148,
-        "scan matinal": 2,
-        "relevé live partagé": 0,
-        "scan en direct 20e/60e": 21,
-        "bilan de minuit": 0,
-        "marqueurs live": 9,
-        "programme fictif": 10,
-        "univers du jour": 0,
-        "compositions T-90": 10,
+        "univers du jour": 1,
+        "compositions T-90": 70,
         "bilan Scouting": 0,
         "consolidation apprentissage": 7,
         "enrichissement matchs suivis": 0,
@@ -6665,11 +6658,11 @@
       "fictionalSofascoreMatches": 611,
       "fictionalOmnirouteMatches": 0,
       "liveFixturesFound": 2,
-      "fictionalLiveFixturesFound": 135,
+      "fictionalLiveFixturesFound": 131,
       "liveFixturesSource": "api_football",
-      "liveMarkerObserved": 46,
-      "liveMarkerClosed": 33,
-      "freshInPlayProposals": 62,
+      "liveMarkerObserved": 45,
+      "liveMarkerClosed": 10,
+      "freshInPlayProposals": 56,
       "intlBreak": {
         "withinWindow": false,
         "matchesScheduledToday": 0,
@@ -6728,7 +6721,7 @@
       "nightlyReviewPointsCreated": 10
     },
     "lastRealFastTick": {
-      "at": "2026-12-12T17:30:28.014Z",
+      "at": "2026-12-12T17:31:04.313Z",
       "liveFound": 2,
       "fresh": 0,
       "source": "api_football"
@@ -7031,8 +7024,8 @@
       }
     },
     "model": {
-      "updatedAt": "2026-12-12T17:26:33.520Z",
-      "totalRows": 1200,
+      "updatedAt": "2026-12-12T17:31:02.206Z",
+      "totalRows": 1210,
       "markerRules": 0,
       "paperBets": {
         "total": 18871,
@@ -7214,7 +7207,7 @@
         {
           "name": "Principal",
           "ok": false,
-          "latencyMs": 10,
+          "latencyMs": 76,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 9,
@@ -7223,7 +7216,7 @@
         {
           "name": "Omniroute",
           "ok": false,
-          "latencyMs": 10,
+          "latencyMs": 77,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 6,
@@ -7234,28 +7227,28 @@
         {
           "label": "Omniroute · antigravity/gemini-3.5-flash-lite",
           "ok": 12455,
-          "fail": 12776,
+          "fail": 12788,
           "avgMs": 1929,
           "coolingDown": true
         },
         {
           "label": "Omniroute · antigravity/gemini-3-flash",
           "ok": 11554,
-          "fail": 9166,
+          "fail": 9178,
           "avgMs": 2411,
           "coolingDown": true
         },
         {
           "label": "Omniroute · antigravity/gemini-3.1-flash-lite",
           "ok": 8723,
-          "fail": 15031,
+          "fail": 15043,
           "avgMs": 2172,
           "coolingDown": true
         },
         {
           "label": "Omniroute · Clodiko",
           "ok": 38986,
-          "fail": 2650,
+          "fail": 2658,
           "avgMs": 6921,
           "coolingDown": true
         },
@@ -7441,7 +7434,7 @@
     "apiUsageToday": {
       "countsToday": {
         "footballData": 2,
-        "apiFootball": 85,
+        "apiFootball": 86,
         "theOddsApi": 10,
         "perplexity": 100,
         "apiFootball-autolearn": 44,
@@ -7457,47 +7450,47 @@
       }
     },
     "apiFootballBudget": {
-      "usedToday": 85,
+      "usedToday": 86,
       "autolearnUsedToday": 44,
-      "autolearnRemaining": 15
+      "autolearnRemaining": 14
     },
     "sofaScore": null,
     "liveSources": {
       "LiveScore": {
         "ok": true,
         "count": 48,
-        "at": "2026-12-12T17:30:45.475Z",
+        "at": "2026-12-12T17:58:36.723Z",
         "failStreak": 0
       },
       "365Scores": {
         "ok": true,
-        "count": 66,
-        "at": "2026-12-12T17:30:44.932Z",
+        "count": 61,
+        "at": "2026-12-12T17:58:36.975Z",
         "failStreak": 0
       },
       "ESPN": {
         "ok": true,
-        "count": 15,
-        "at": "2026-12-12T17:30:44.805Z",
+        "count": 16,
+        "at": "2026-12-12T17:58:36.434Z",
         "failStreak": 0
       },
       "TheSportsDB": {
         "ok": true,
-        "count": 96,
-        "at": "2026-12-12T17:30:17.546Z",
+        "count": 90,
+        "at": "2026-12-12T17:58:36.726Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-12T17:30:44.984Z",
+        "at": "2026-12-12T17:58:37.524Z",
         "failStreak": 0
       },
       "FotMob": {
         "ok": false,
         "error": "HTTP 401",
-        "at": "2026-12-12T17:30:18.252Z",
-        "failStreak": 142
+        "at": "2026-12-12T17:58:36.781Z",
+        "failStreak": 158
       }
     },
     "learnedTeamAliases": {
@@ -8390,21 +8383,21 @@
         },
         {
           "match": "Manchester City FC - Chelsea FC",
-          "state": "echec_ia",
-          "detail": "aucune réponse exploitable des IA (Omniroute · antigravity/gemini-3.5-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3-flash : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3.1-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128)",
-          "at": "2026-12-12T17:30:26.093Z"
+          "state": "en_cours",
+          "detail": "compositions recoupées : LiveScore, 365Scores, ESPN",
+          "at": "2026-12-12T17:58:37.224Z"
         },
         {
           "match": "Borussia Mönchengladbach - Eintracht Frankfurt",
-          "state": "echec_ia",
-          "detail": "aucune réponse exploitable des IA (Omniroute · antigravity/gemini-3.5-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3-flash : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3.1-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128)",
-          "at": "2026-12-12T17:30:41.282Z"
+          "state": "en_cours",
+          "detail": "compositions recoupées : LiveScore, 365Scores, ESPN",
+          "at": "2026-12-12T17:58:37.149Z"
         },
         {
           "match": "Málaga CF - FC Barcelona",
-          "state": "echec_ia",
-          "detail": "aucune réponse exploitable des IA (Omniroute · antigravity/gemini-3.5-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3-flash : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128 | Omniroute · antigravity/gemini-3.1-flash-lite : erreur — fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128)",
-          "at": "2026-12-12T17:30:26.097Z"
+          "state": "en_cours",
+          "detail": "compositions recoupées : LiveScore, 365Scores, ESPN",
+          "at": "2026-12-12T17:58:37.034Z"
         }
       ],
       "alimentation": {
@@ -8417,17 +8410,17 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-12T17:30:24.700Z",
-      "slicesRead": 8954,
-      "samplesAdded": 148151,
-      "lastSlice": "data/server/live/2026-12-12/1720-mxikcfpr.json",
+      "lastPullAt": "2026-12-12T17:35:12.491Z",
+      "slicesRead": 8957,
+      "samplesAdded": 148231,
+      "lastSlice": "data/server/live/2026-12-12/1730-mxikcfpr.json",
       "server": {
-        "at": "2026-12-12T17:29:48.792Z",
+        "at": "2026-12-12T17:54:48.838Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
         "startedAt": "2026-12-11T05:46:31.009Z",
-        "lastTickAt": "2026-12-12T17:29:34.063Z",
-        "liveMatches": 199,
+        "lastTickAt": "2026-12-12T17:54:30.607Z",
+        "liveMatches": 197,
         "sites": {
           "fotmob-matchs": {
             "status": "bloqué",
@@ -8685,14 +8678,18 @@
       }
     ],
     "unmatchedPlannedLive": {
-      "at": "2026-12-12T17:30:25.037Z",
+      "at": "2026-12-12T17:58:36.708Z",
       "unmatched": [],
       "sourceNames": [
+        "Manchester City - Chelsea",
+        "Malaga - Barcelona",
+        "Borussia M'gladbach - Eintracht Frankfurt",
         "Lecce - Sassuolo",
         "Paris Saint-Germain - Paris FC",
         "Eyupspor - Galatasaray",
         "Al Nassr - Al Shabab",
         "Raal La Louviere - Royal Antwerp",
+        "Real Oviedo - Real Sociedad B",
         "Cesena FC - Palermo",
         "FC Zurich - Grasshopper",
         "St. Gallen - FC Vaduz",
@@ -8707,6 +8704,8 @@
         "Toulouse - Paris Saint-Germain W",
         "Juventus W - Como W",
         "Palmeiras - Mamelodi Sundowns FC",
+        "Teuta Durres - FC Dinamo City",
+        "Zrinjski Mostar - Sloga Doboj",
         "APOEL Nicosia - AEK Larnaca",
         "Gyori ETO - Kisvarda FC",
         "Al Quwa Al Jawiya - Al Kahrabaa",
@@ -8720,9 +8719,8 @@
         "Foggia - Team Altamura",
         "Birzebbuga St. Peters FC - Zabbar St. Patrick",
         "US Amal Tiznit - Renaissance Club Zemamra",
+        "East Kilbride - East Fife",
         "Zeleziarne Podbrezova - Zilina",
-        "Lugo - Leonesa",
-        "Algeciras - CD Teruel",
         "CE Manresa - SD Logrones",
         "Pena Sport - Ebro",
         "Utebo - Espanyol B",
@@ -8731,12 +8729,6 @@
         "Bodrum FK - Igdir FK",
         "ETO FC Győr - Kisvarda",
         "Ordino - FC Rànger's",
-        "GFA74 - Toulon",
-        "Lorient B - Angouleme",
-        "Shabab Al Urdon - Al Jazeera",
-        "Amal Tiznit - CR Khemis Zemamra",
-        "Al Ittihad Aleppo - Hottin",
-        "Tahaddy Benghazi - Al Akhdar",
         "Birzebbuga St. Peters - Zabbar SP",
         "ASC HLM - AS Pikine",
         "ASC Diambars - ASC Linguère",
@@ -8761,34 +8753,38 @@
         "Gorée - Casa Sport",
         "Wally Daan - Guédiawaye Fc",
         "La Louvière Centre - Royal Antwerp FC",
-        "Zrinjski - Sloga Doboj",
         "Lexington SC - Sporting Jax",
         "Valencia - Barcelona",
         "FC Fleury 91 - Le Havre AC",
         "Montpellier - Strasbourg",
         "Saint-Malo - Lens",
-        "Toulouse - Paris Saint-Germain"
+        "Toulouse - Paris Saint-Germain",
+        "WSG Swarovski Tirol - SC Rheindorf Altach",
+        "Lexington SC Women - Sporting JAX Women"
       ]
     },
     "liveStatsScan": {
       "lastScan": {
-        "at": "2026-12-12T17:30:25.445Z",
-        "matches": 2,
+        "at": "2026-12-12T17:58:38.903Z",
+        "matches": 5,
         "sources": "6 sources gratuites"
       },
       "todaySamples": {
-        "Paris Saint-Germain FC - Paris FC": 27,
-        "US Lecce - US Sassuolo Calcio": 39
+        "Paris Saint-Germain FC - Paris FC": 28,
+        "US Lecce - US Sassuolo Calcio": 50,
+        "Manchester City FC - Chelsea FC": 7,
+        "Málaga CF - FC Barcelona": 1,
+        "Borussia Mönchengladbach - Eintracht Frankfurt": 1
       }
     },
     "backupOddsSources": {
       "betBetter": {
-        "freePicks": 6,
-        "totalGoals": 2
+        "freePicks": 5,
+        "totalGoals": 1
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 1
+        "soccer": 3
       },
       "oddsmagnet": {
         "httpStatus": null
@@ -8798,38 +8794,13 @@
       "indexUpdatedAt": "2026-11-30T02:55:12Z",
       "teamsInIndex": 111,
       "summariesCached": 111,
-      "lookups": 364,
-      "withTrend": 72,
+      "lookups": 369,
+      "withTrend": 77,
       "unknownTeams": 292,
-      "lastTrendAt": "2026-12-12T17:30:25.774Z",
+      "lastTrendAt": "2026-12-12T17:58:38.857Z",
       "lastUnknown": "Hyeres - Lyon la Duchere"
     },
     "teamStatsUsageLog": [
-      {
-        "at": "2026-12-12T17:25:38.233Z",
-        "match": "Sodupe - Derio",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-12T17:25:38.283Z",
-        "match": "Wally Daan - Guédiawaye Fc",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-12T17:25:38.356Z",
-        "match": "Montpellier - Strasbourg",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-12T17:25:38.413Z",
-        "match": "Chateaubriant - Saint-Colomban Locminé",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-12T17:25:38.482Z",
-        "match": "FC Fleury 91 - Le Havre AC",
-        "result": "équipe inconnue"
-      },
       {
         "at": "2026-12-12T17:25:38.514Z",
         "match": "Le Poire sur Vie - Tarbes",
@@ -8927,6 +8898,31 @@
       },
       {
         "at": "2026-12-12T17:30:25.773Z",
+        "match": "Borussia Mönchengladbach - Eintracht Frankfurt",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-12T17:58:37.047Z",
+        "match": "Málaga CF - FC Barcelona",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-12T17:58:37.164Z",
+        "match": "Borussia Mönchengladbach - Eintracht Frankfurt",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-12T17:58:37.229Z",
+        "match": "Manchester City FC - Chelsea FC",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-12T17:58:38.819Z",
+        "match": "Malaga - Barcelona",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-12T17:58:38.856Z",
         "match": "Borussia Mönchengladbach - Eintracht Frankfurt",
         "result": "tendance"
       }
