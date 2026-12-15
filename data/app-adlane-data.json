@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-14T18:11:56.537Z",
+  "exportedAt": "2026-12-15T17:21:10.564Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6616,27 +6616,16 @@
   },
   "health": {
     "nativeBackgroundTicks": {
-      "lastTickAt": "2026-12-12T14:51:55.899Z",
-      "ticksLast24h": 0
+      "lastTickAt": "2026-12-15T17:21:05.596Z",
+      "ticksLast24h": 35
     },
     "tickProgress": {
-      "startedAt": "2026-12-14T14:40:18.498Z",
-      "step": "terminé",
-      "at": "2026-12-14T14:40:35.659Z",
+      "startedAt": "2026-12-14T19:12:16.659Z",
+      "step": "scan en direct 20e/60e",
+      "at": "2026-12-15T17:21:05.039Z",
       "stepDurationsSec": {
-        "terminé": 43,
-        "scan matinal": 1,
-        "relevé live partagé": 0,
-        "scan en direct 20e/60e": 3,
-        "bilan de minuit": 0,
-        "marqueurs live": 2,
-        "programme fictif": 2,
-        "univers du jour": 0,
-        "compositions T-90": 0,
-        "bilan Scouting": 0,
-        "consolidation apprentissage": 8,
-        "enrichissement matchs suivis": 0,
-        "vérification accès internet des modèles": 0
+        "scan matinal": 0,
+        "relevé live partagé": 79728
       }
     },
     "lastTick": {
@@ -6758,20 +6747,12 @@
       "nightlyReviewPointsCreated": 10
     },
     "lastRealFastTick": {
-      "at": "2026-12-14T14:42:19.977Z",
-      "liveFound": 0,
-      "fresh": 0,
+      "at": "2026-12-14T18:21:35.478Z",
+      "liveFound": 1,
+      "fresh": 1,
       "source": "api_football"
     },
     "abortedTicks": [
-      {
-        "startedAt": "2026-12-05T22:39:19.896Z",
-        "step": "relevé live partagé",
-        "at": "2026-12-05T22:39:20.031Z",
-        "stepDurationsSec": {
-          "scan matinal": 0
-        }
-      },
       {
         "startedAt": "2026-12-05T23:37:22.028Z",
         "step": "relevé live partagé",
@@ -6894,6 +6875,17 @@
         "at": "2026-12-12T12:48:58.370Z",
         "stepDurationsSec": {
           "terminé": 430
+        }
+      },
+      {
+        "startedAt": "2026-12-14T18:12:22.527Z",
+        "step": "bilan de minuit",
+        "at": "2026-12-14T18:22:06.020Z",
+        "stepDurationsSec": {
+          "terminé": 12707,
+          "scan matinal": 553,
+          "relevé live partagé": 1,
+          "scan en direct 20e/60e": 30
         }
       }
     ],
@@ -7049,15 +7041,15 @@
       "won": 4105,
       "lastPlacedAt": "2026-12-13T22:56:41.085Z",
       "lastSettledAt": "2026-12-13T22:59:42.542Z",
-      "placedLast24h": 3,
-      "settledLast24h": 10
+      "placedLast24h": 0,
+      "settledLast24h": 0
     },
     "trainingRows": {
-      "last14Days": 2006,
+      "last14Days": 1973,
       "lastClosedAt": "2026-12-14T14:39:18.395Z",
       "bySource": {
-        "omniroute": 724,
-        "api_football": 1282
+        "omniroute": 715,
+        "api_football": 1258
       }
     },
     "model": {
@@ -7179,14 +7171,14 @@
       ]
     },
     "inPlayProposals": {
-      "real": 58,
-      "fictional": 5348,
+      "real": 59,
+      "fictional": 5485,
       "fictionalReviewed": 4955,
       "fictionalSettledLegs": 4812,
-      "lastCreatedAt": "2026-12-14T14:38:55.253Z",
-      "createdLast24h": 487
+      "lastCreatedAt": "2026-12-14T18:22:05.363Z",
+      "createdLast24h": 138
     },
-    "predictionOutcomes30d": 24751,
+    "predictionOutcomes30d": 24169,
     "marketSeries": {
       "combined": 510,
       "real": 236,
@@ -7244,7 +7236,7 @@
         {
           "name": "Principal",
           "ok": false,
-          "latencyMs": 23,
+          "latencyMs": 140,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 9,
@@ -7253,7 +7245,7 @@
         {
           "name": "Omniroute",
           "ok": false,
-          "latencyMs": 23,
+          "latencyMs": 139,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 6,
@@ -7264,72 +7256,72 @@
         {
           "label": "Omniroute · antigravity/gemini-3.5-flash-lite",
           "ok": 12455,
-          "fail": 14053,
+          "fail": 14066,
           "avgMs": 1929,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Omniroute · antigravity/gemini-3-flash",
           "ok": 11554,
-          "fail": 10443,
+          "fail": 10455,
           "avgMs": 2411,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Omniroute · antigravity/gemini-3.1-flash-lite",
           "ok": 8723,
-          "fail": 16306,
+          "fail": 16318,
           "avgMs": 2172,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Omniroute · Clodiko",
           "ok": 38986,
-          "fail": 3069,
+          "fail": 3081,
           "avgMs": 6921,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Omniroute · Maximus appus",
           "ok": 33181,
           "fail": 1205,
           "avgMs": 25616,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Principal · auto",
           "ok": 18930,
           "fail": 2005,
           "avgMs": 28661,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Omniroute · antigravity/gemini-3.8-flash-tiered",
           "ok": 4143,
           "fail": 15256,
           "avgMs": 18643,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Principal · llama-3.1-nemotron-safety-guard-8b-v3",
           "ok": 4648,
           "fail": 4607,
           "avgMs": 35577,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Principal · riva-translate-4b-instruct-v2",
           "ok": 6508,
           "fail": 5505,
           "avgMs": 75731,
-          "coolingDown": true
+          "coolingDown": false
         },
         {
           "label": "Principal · gpt-oss-20b",
           "ok": 6154,
           "fail": 1718,
           "avgMs": 185011,
-          "coolingDown": true
+          "coolingDown": false
         }
       ],
       "webCapable": [],
@@ -7368,14 +7360,14 @@
     },
     "apiUsageToday": {
       "countsToday": {
-        "footballData": 2,
-        "apiFootball": 2,
-        "theOddsApi": 6,
+        "footballData": 1,
+        "apiFootball": 0,
+        "theOddsApi": 0,
         "perplexity": 0,
-        "apiFootball-autolearn": 2,
-        "sportmonks-autolearn": 1,
+        "apiFootball-autolearn": 0,
+        "sportmonks-autolearn": 0,
         "sofaScore": 0,
-        "sportmonks": 3
+        "sportmonks": 1
       },
       "theOddsApiMonth": {
         "used": 172,
@@ -7385,47 +7377,47 @@
       }
     },
     "apiFootballBudget": {
-      "usedToday": 2,
-      "autolearnUsedToday": 2,
-      "autolearnRemaining": 68
+      "usedToday": 0,
+      "autolearnUsedToday": 0,
+      "autolearnRemaining": 70
     },
     "sofaScore": null,
     "liveSources": {
       "LiveScore": {
         "ok": true,
-        "count": 6,
-        "at": "2026-12-14T14:42:19.590Z",
-        "failStreak": 0
-      },
-      "365Scores": {
-        "ok": true,
-        "count": 19,
-        "at": "2026-12-14T14:42:19.695Z",
-        "failStreak": 0
-      },
-      "ESPN": {
-        "ok": true,
-        "count": 1,
-        "at": "2026-12-14T14:42:19.583Z",
+        "count": 4,
+        "at": "2026-12-15T17:21:04.748Z",
         "failStreak": 0
       },
       "TheSportsDB": {
         "ok": true,
-        "count": 12,
-        "at": "2026-12-14T14:42:19.697Z",
+        "count": 7,
+        "at": "2026-12-15T17:21:04.885Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-14T14:42:19.591Z",
+        "at": "2026-12-15T17:21:04.978Z",
+        "failStreak": 0
+      },
+      "ESPN": {
+        "ok": true,
+        "count": 1,
+        "at": "2026-12-15T17:21:04.790Z",
+        "failStreak": 0
+      },
+      "365Scores": {
+        "ok": true,
+        "count": 18,
+        "at": "2026-12-15T17:21:04.808Z",
         "failStreak": 0
       },
       "FotMob": {
         "ok": false,
-        "error": "HTTP 401",
-        "at": "2026-12-14T14:41:22.238Z",
-        "failStreak": 20
+        "error": "HTTP 403",
+        "at": "2026-12-15T17:21:04.573Z",
+        "failStreak": 1
       }
     },
     "learnedTeamAliases": {
@@ -7936,10 +7928,10 @@
     "voidedLegs": {
       "fictional": 143,
       "real": 1,
-      "pendingNoVerdict": 393
+      "pendingNoVerdict": 531
     },
     "teamRegistry": {
-      "teams": 1549
+      "teams": 1625
     },
     "comboTrainer": {
       "validated": [
@@ -8315,17 +8307,17 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-14T14:42:19.490Z",
-      "slicesRead": 9313,
-      "samplesAdded": 160216,
-      "lastSlice": "data/server/live/2026-12-14/1440-mxikcfpr.json",
+      "lastPullAt": "2026-12-14T19:12:16.568Z",
+      "slicesRead": 9340,
+      "samplesAdded": 161059,
+      "lastSlice": "data/server/live/2026-12-14/1850-mxikcfpr.json",
       "server": {
-        "at": "2026-12-14T18:09:57.118Z",
+        "at": "2026-12-15T17:19:38.964Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
         "startedAt": "2026-12-11T05:46:31.009Z",
-        "lastTickAt": "2026-12-14T18:09:50.871Z",
-        "liveMatches": 45,
+        "lastTickAt": "2026-12-15T17:19:23.142Z",
+        "liveMatches": 40,
         "sites": {
           "fotmob-matchs": {
             "status": "bloqué",
@@ -8583,68 +8575,42 @@
       }
     ],
     "unmatchedPlannedLive": {
-      "at": "2026-12-14T14:42:19.750Z",
+      "at": "2026-12-15T17:21:04.608Z",
       "unmatched": [],
       "sourceNames": [
-        "Ben Aknoun - MC Alger",
-        "Turan Tovuz - Araz PFK",
-        "Anagennisi Karditsas - Nestos Chrysoupoli FC",
-        "Kerala Blasters FC - Punjab FC",
-        "Sanat Naft Abadan - Gol Gohar",
-        "Mbeya City - Coastal Union",
-        "Dynamo Dresden - Energie Cottbus",
-        "Difaâ El Jadida - Hassania Agadir",
-        "SC Heerenveen - Go Ahead Eagles",
-        "Palmeiras - Mamelodi Sundowns FC",
-        "Leça - Paredes",
-        "Deportivo Alavés (W) - Real Madrid (W)",
-        "Marítimo - Rio Ave",
-        "Lusitânia Lourosa - Tondela",
-        "Metz - Reims",
-        "Vasas Budapest - Újpest",
-        "Glentoran - Portadown",
-        "CDA Águilas FC - Villarreal B",
-        "Gimnàstic - Antequera",
-        "CD Coria - Logroñés",
-        "Unionistas de Salamanca - Ponferradina",
-        "Young Boys - Lausanne",
-        "FCSB - Sepsi OSK",
-        "Rapid Wien - Ried",
-        "CR Bélouizdad - Red Arrows",
-        "Śląsk Wrocław - Górnik Zabrze",
-        "Francs Borains - Patro Eisden",
-        "ABB - Nacional Potosí",
-        "GV San José - Independiente Petrolero",
-        "Real Tomayapo - Universitario de Vinto",
-        "Sampdoria - Vicenza",
-        "Turan Tovuz - Araz-Nakhchivan",
-        "Police - Bul",
-        "KCC Kampala - Entebbe UPPC",
-        "Kataka FC - Ntugasaze FC",
-        "Béni-Khalled - AS Agareb",
-        "Sfax Railways - Megrine",
-        "AS Gabès - Union Tataouine",
-        "Sporting Ben Arous - CS M'saken",
-        "Stade Soussien - Oc Kerkennah",
-        "Chebba - BS Bouhajla",
-        "As Soliman - Em Mahdia",
-        "Al Swehly SC - Al Shomooa SC",
-        "Kuwait SC - Fahaheel SC",
-        "Union Sportive d'Abong - Panthere",
-        "Abong-Mbang - Panthère du Ndé",
-        "ChievoVerona - Villa Valle",
-        "Kampala Capital City Authority - Entebbe UPPC",
-        "Uganda Police - BUL Jinja",
-        "Rwanda Police - Gasogi United",
-        "Turan Tovuz - Araz-Naxçıvan"
+        "Atalanta - Genoa",
+        "FC Emmen - Helmond Sport",
+        "FC Volendam - FC Eindhoven",
+        "Al Ahly - Asyut Petroleum",
+        "Pyramids FC - National Bank",
+        "Teplice - Sparta Prague",
+        "Piast Gliwice - Zaglebie Lubin",
+        "Otelul Galati - Petrolul Ploiesti",
+        "VZN FC - N5 FC",
+        "FC Nordsjaelland - Lyngby",
+        "AFC Bournemouth Academy - Sunderland U21",
+        "Birmingham City U21 - Manchester City U21",
+        "Blackburn Rovers U21 - Norwich City U21",
+        "Chelsea U21 - Wolves U21",
+        "Crystal Palace U21 - Burnley U21",
+        "Derby County U21 - Fulham U21",
+        "Leeds United U21 - Brentford Academy",
+        "Reading U21 - West Ham United U21",
+        "West Bromwich Albion U21 - Brighton U21",
+        "Ferencvaros - Puskas FC Academy",
+        "Hapoel Haifa - Hapoel Beer Sheva",
+        "Beitar Jerusalem - Hapoel Tel Aviv",
+        "Benfica B - Vizela",
+        "Felgueiras 1932 - Torreense",
+        "Hapoel Bnei Ashdod - Hapoel Segev Shalom",
+        "Leeds United U21 - Brentford U21",
+        "Blackburn U21 - Norwich U21",
+        "Bournemouth U21 - Sunderland U21",
+        "Ferencváros - Puskás Akadémia"
       ]
     },
     "liveStatsScan": {
-      "lastScan": {
-        "at": "2026-12-14T14:42:19.752Z",
-        "matches": 0,
-        "sources": "6 sources gratuites"
-      },
+      "lastScan": null,
       "todaySamples": {}
     },
     "backupOddsSources": {
@@ -8654,7 +8620,7 @@
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 12
+        "soccer": 1
       },
       "oddsmagnet": {
         "httpStatus": null
@@ -8664,136 +8630,136 @@
       "indexUpdatedAt": "2026-11-30T02:55:12Z",
       "teamsInIndex": 111,
       "summariesCached": 111,
-      "lookups": 738,
-      "withTrend": 107,
-      "unknownTeams": 631,
-      "lastTrendAt": "2026-12-13T22:54:29.613Z",
-      "lastUnknown": "Śląsk Wrocław - Gornik Zabrze"
+      "lookups": 0,
+      "withTrend": 0,
+      "unknownTeams": 0,
+      "lastTrendAt": null,
+      "lastUnknown": null
     },
     "teamStatsUsageLog": [
       {
-        "at": "2026-12-13T23:12:31.298Z",
-        "match": "Pattani FC - Rayong FC",
+        "at": "2026-12-14T18:21:44.202Z",
+        "match": "FC Nordsjaelland - Lyngby",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.389Z",
-        "match": "Polissya Zhytomyr - Chornomorets Odesa",
+        "at": "2026-12-14T18:21:44.735Z",
+        "match": "Piast Gliwice - Zaglebie Lubin",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.455Z",
-        "match": "Polissya Zhytomyr - Chornomorets Odesa",
+        "at": "2026-12-14T18:21:45.602Z",
+        "match": "Bayer Leverkusen W - FC Cologne W",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.548Z",
-        "match": "Varzim - Pacos de Ferreira",
+        "at": "2026-12-14T18:21:46.296Z",
+        "match": "Kifisia FC - OFI Crete",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.613Z",
-        "match": "Varzim - Pacos de Ferreira",
+        "at": "2026-12-14T18:21:47.065Z",
+        "match": "Gaziantep FK - Beşiktaş",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.692Z",
-        "match": "Veres Rivne - FC Kharkiv",
+        "at": "2026-12-14T18:21:47.467Z",
+        "match": "Hapoel Haifa - Hapoel Beer Sheva",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.766Z",
-        "match": "Veres Rivne - FC Kharkiv",
+        "at": "2026-12-14T18:21:49.017Z",
+        "match": "Bnei Yehuda Tel Aviv - Maccabi Bnei Reineh",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.861Z",
-        "match": "Granada W - Athletic Club W",
+        "at": "2026-12-14T18:21:55.504Z",
+        "match": "Gaziantep FK - Beşiktaş",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.929Z",
-        "match": "Granada W - Athletic Club W",
+        "at": "2026-12-14T18:21:55.995Z",
+        "match": "NK Lokomotiva - Dinamo Zagreb",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:31.989Z",
-        "match": "Real Sociedad W - Atletico Madrid W",
+        "at": "2026-12-14T18:21:56.226Z",
+        "match": "Bayer Leverkusen W - FC Cologne W",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.024Z",
-        "match": "Real Sociedad W - Atletico Madrid W",
+        "at": "2026-12-14T18:21:56.482Z",
+        "match": "Pafos FC - Karmiotissa Pano Polemidion",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.102Z",
-        "match": "Athletic Club B - UD Ourense",
+        "at": "2026-12-14T18:21:56.906Z",
+        "match": "Bnei Yehuda Tel Aviv - Maccabi Bnei Reineh",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.164Z",
-        "match": "Athletic Club B - UD Ourense",
+        "at": "2026-12-14T18:21:57.263Z",
+        "match": "Kifisia FC - OFI Crete",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.245Z",
-        "match": "Racing de Ferrol - Cacereno",
+        "at": "2026-12-14T18:21:58.581Z",
+        "match": "Gaziantep FK - Beşiktaş",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.297Z",
-        "match": "Racing de Ferrol - Cacereno",
+        "at": "2026-12-14T18:21:58.902Z",
+        "match": "NK Lokomotiva - Dinamo Zagreb",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.395Z",
-        "match": "SD Amorebieta - Real Oviedo B",
+        "at": "2026-12-14T18:22:00.320Z",
+        "match": "Bayer Leverkusen W - FC Cologne W",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.468Z",
-        "match": "SD Amorebieta - Real Oviedo B",
+        "at": "2026-12-14T18:22:00.702Z",
+        "match": "Pafos FC - Karmiotissa Pano Polemidion",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.584Z",
-        "match": "Barbastro - CF Calamocha",
+        "at": "2026-12-14T18:22:01.062Z",
+        "match": "Bnei Yehuda Tel Aviv - Maccabi Bnei Reineh",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.635Z",
-        "match": "Barbastro - CF Calamocha",
+        "at": "2026-12-14T18:22:01.438Z",
+        "match": "Kifisia FC - OFI Crete",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.711Z",
-        "match": "UD Logrones B - Osasuna B",
+        "at": "2026-12-14T18:22:02.343Z",
+        "match": "Teplice - Sparta Prague",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-13T23:12:32.781Z",
-        "match": "UD Logrones B - Osasuna B",
+        "at": "2026-12-14T18:22:02.611Z",
+        "match": "FC Nordsjaelland - Lyngby",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-14T14:38:49.470Z",
-        "match": "Śląsk Wrocław - Gornik Zabrze",
+        "at": "2026-12-14T18:22:02.920Z",
+        "match": "Piast Gliwice - Zaglebie Lubin",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-14T14:38:49.892Z",
-        "match": "Kuwait SC - Fahaheel SC",
+        "at": "2026-12-14T18:22:03.314Z",
+        "match": "Pyramids FC - National Bank",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-14T14:38:55.170Z",
-        "match": "Kuwait SC - Al Fahaheel",
+        "at": "2026-12-14T18:22:04.345Z",
+        "match": "Al Ahly - Asyut Petroleum",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-14T14:40:19.917Z",
-        "match": "Śląsk Wrocław - Gornik Zabrze",
+        "at": "2026-12-14T18:22:04.968Z",
+        "match": "Hapoel Haifa - Hapoel Beer Sheva",
         "result": "équipe inconnue"
       }
     ],
@@ -8865,7 +8831,7 @@
         "unit": "corners_1h",
         "label": "Corners 1ère mi-temps",
         "verified": 318,
-        "pending": 144,
+        "pending": 156,
         "meanPredicted": 4.2,
         "meanActual": 4.2,
         "meanError": -0.03,
@@ -8893,7 +8859,7 @@
         "unit": "cards_1h",
         "label": "Cartons 1ère mi-temps",
         "verified": 282,
-        "pending": 135,
+        "pending": 144,
         "meanPredicted": 1.3,
         "meanActual": 1.3,
         "meanError": -0.02,
@@ -8921,7 +8887,7 @@
         "unit": "goals_1h",
         "label": "Buts à la pause",
         "verified": 150,
-        "pending": 70,
+        "pending": 76,
         "meanPredicted": 1.3,
         "meanActual": 1.3,
         "meanError": -0.01,
@@ -8949,7 +8915,7 @@
         "unit": "goals_ft",
         "label": "Buts en fin de match",
         "verified": 351,
-        "pending": 87,
+        "pending": 99,
         "meanPredicted": 3.2,
         "meanActual": 3.1,
         "meanError": -0.13,
@@ -8977,7 +8943,7 @@
         "unit": "corners_ft",
         "label": "Corners sur le match",
         "verified": 505,
-        "pending": 45,
+        "pending": 57,
         "meanPredicted": 8.6,
         "meanActual": 8.8,
         "meanError": 0.29,
@@ -9005,7 +8971,7 @@
         "unit": "cards_ft",
         "label": "Cartons sur le match",
         "verified": 473,
-        "pending": 43,
+        "pending": 55,
         "meanPredicted": 3.7,
         "meanActual": 4.1,
         "meanError": 0.35,
@@ -9033,7 +8999,7 @@
         "unit": "fouls_1h",
         "label": "Fautes 1ère mi-temps",
         "verified": 92,
-        "pending": 15,
+        "pending": 19,
         "meanPredicted": 11.4,
         "meanActual": 11.5,
         "meanError": 0.12,
@@ -9061,7 +9027,7 @@
         "unit": "fouls_ft",
         "label": "Fautes sur le match",
         "verified": 146,
-        "pending": 10,
+        "pending": 21,
         "meanPredicted": 24,
         "meanActual": 23.8,
         "meanError": -0.22,
@@ -10557,7 +10523,7 @@
         }
       ],
       "samples": {
-        "pending": 136,
+        "pending": 165,
         "measured": 1015
       }
     },
