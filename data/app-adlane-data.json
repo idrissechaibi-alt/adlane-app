@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-17T16:38:52.861Z",
+  "exportedAt": "2026-12-17T21:09:26.302Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6617,26 +6617,14 @@
   "health": {
     "nativeBackgroundTicks": {
       "lastTickAt": "2026-12-17T14:41:54.578Z",
-      "ticksLast24h": 81
+      "ticksLast24h": 67
     },
     "tickProgress": {
-      "startedAt": "2026-12-17T16:31:02.853Z",
-      "step": "terminé",
-      "at": "2026-12-17T16:34:57.951Z",
+      "startedAt": "2026-12-17T16:38:52.264Z",
+      "step": "scan matinal",
+      "at": "2026-12-17T16:38:52.264Z",
       "stepDurationsSec": {
-        "terminé": 76,
-        "scan matinal": 1,
-        "relevé live partagé": 0,
-        "scan en direct 20e/60e": 31,
-        "bilan de minuit": 11,
-        "marqueurs live": 63,
-        "programme fictif": 40,
-        "univers du jour": 21,
-        "compositions T-90": 0,
-        "bilan Scouting": 0,
-        "consolidation apprentissage": 68,
-        "enrichissement matchs suivis": 0,
-        "vérification accès internet des modèles": 0
+        "terminé": 234
       }
     },
     "lastTick": {
@@ -7246,7 +7234,7 @@
         {
           "name": "Principal",
           "ok": false,
-          "latencyMs": 31,
+          "latencyMs": 11,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 9,
@@ -7255,7 +7243,7 @@
         {
           "name": "Omniroute",
           "ok": false,
-          "latencyMs": 30,
+          "latencyMs": 10,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 6,
@@ -7370,39 +7358,39 @@
     "liveSources": {
       "TheSportsDB": {
         "ok": true,
-        "count": 5,
-        "at": "2026-12-17T16:33:07.856Z",
+        "count": 24,
+        "at": "2026-12-17T21:09:18.937Z",
         "failStreak": 0
       },
       "LiveScore": {
         "ok": true,
-        "count": 2,
-        "at": "2026-12-17T16:33:07.596Z",
+        "count": 24,
+        "at": "2026-12-17T21:09:22.048Z",
         "failStreak": 0
       },
       "ESPN": {
-        "ok": true,
-        "count": 2,
-        "at": "2026-12-17T16:33:07.788Z",
-        "failStreak": 0
+        "ok": false,
+        "error": "HTTP 403",
+        "at": "2026-12-17T21:09:22.898Z",
+        "failStreak": 1
       },
       "365Scores": {
         "ok": true,
-        "count": 17,
-        "at": "2026-12-17T16:33:07.624Z",
+        "count": 24,
+        "at": "2026-12-17T21:09:21.254Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-17T16:33:07.869Z",
+        "at": "2026-12-17T21:09:20.582Z",
         "failStreak": 0
       },
       "FotMob": {
         "ok": false,
         "error": "HTTP 403",
-        "at": "2026-12-17T16:33:09.828Z",
-        "failStreak": 34
+        "at": "2026-12-17T21:09:16.145Z",
+        "failStreak": 35
       }
     },
     "learnedTeamAliases": {
@@ -8292,17 +8280,17 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-17T16:33:07.497Z",
-      "slicesRead": 9663,
-      "samplesAdded": 163217,
+      "lastPullAt": "2026-12-17T16:38:52.179Z",
+      "slicesRead": 9664,
+      "samplesAdded": 163225,
       "lastSlice": "data/server/live/2026-12-17/1630-mxikcfpr.json",
       "server": {
-        "at": "2026-12-17T16:36:53.440Z",
+        "at": "2026-12-17T21:07:47.406Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
         "startedAt": "2026-12-11T05:46:31.009Z",
-        "lastTickAt": "2026-12-17T16:36:42.284Z",
-        "liveMatches": 31,
+        "lastTickAt": "2026-12-17T21:07:25.191Z",
+        "liveMatches": 57,
         "sites": {
           "fotmob-matchs": {
             "status": "bloqué",
@@ -8560,12 +8548,11 @@
       }
     ],
     "unmatchedPlannedLive": {
-      "at": "2026-12-17T16:33:09.843Z",
+      "at": "2026-12-17T21:09:18.952Z",
       "unmatched": [],
       "sourceNames": [
         "Al Riyadh - Al Ittihad",
         "Al Hilal - Abha",
-        "Gazelle - Aigle Royal",
         "Al Riyadh SC - Ittihad Jeddah",
         "Hellas Verona U19 - Sassuolo U19",
         "Al Seeb SC - Oman Club",
@@ -8581,12 +8568,35 @@
         "Al Shamal - Shabab Al Ahly",
         "Al Naft - Al-Qassim",
         "Sekzia Nes Ziona - Hapoel Yeruham",
-        "Canon Yaoundé - Abong-Mbang"
+        "Xelajú - Municipal",
+        "Benfica - Tondela",
+        "Ajax - Getafe",
+        "Jablonec - Iberia 1999",
+        "Granada - Athletic Bilbao",
+        "Lugano - Sint-Truiden",
+        "FC Midtjylland - Hajduk Split",
+        "Crewe Alexandra - Salford City",
+        "CSKA Sofia - Thun",
+        "Inter Club d'Escaldes - AGF Aarhus",
+        "Panathinaikos - Brighton and Hove Albion",
+        "Atalanta - Mjällby",
+        "Borac Banja Luka - Riga FC",
+        "Crvena Zvezda - Trabzonspor",
+        "Monaco - Lincoln Red Imps",
+        "Pafos - Heart of Midlothian",
+        "Twente - Kairat Almaty",
+        "Universitatea Craiova - FC Copenhagen",
+        "Braga - Egnatia",
+        "FC Nordsjælland - KuPS",
+        "Real Ávila - Real Madrid",
+        "Fleetwood Town - Everton",
+        "Gent - Brann",
+        "Kauno Žalgiris - Freiburg"
       ]
     },
     "liveStatsScan": {
       "lastScan": {
-        "at": "2026-12-17T16:33:09.846Z",
+        "at": "2026-12-17T21:09:18.957Z",
         "matches": 0,
         "sources": "6 sources gratuites"
       },
@@ -8599,7 +8609,7 @@
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 1
+        "soccer": 16
       },
       "oddsmagnet": {
         "httpStatus": null
