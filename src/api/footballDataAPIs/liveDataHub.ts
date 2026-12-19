@@ -444,11 +444,11 @@ function mapEspn(e: any): HubMatch | null {
 const espn: Provider = {
   name: 'ESPN',
   async live() {
-    const d = await getJson(`${ESPN}/scoreboard`);
+    const d = await getJson(`${ESPN}/scoreboard`, 30_000); // ~1 Mo : 15 s ne suffisent pas toujours en 4G
     return (d?.events ?? []).map(mapEspn).filter((m: HubMatch | null): m is HubMatch => !!m && ['1H', 'HT', '2H'].includes(m.statusShort));
   },
   async byDate(dateKey) {
-    const d = await getJson(`${ESPN}/scoreboard?dates=${dateKey.replace(/-/g, '')}`);
+    const d = await getJson(`${ESPN}/scoreboard?dates=${dateKey.replace(/-/g, '')}`, 30_000);
     return (d?.events ?? []).map(mapEspn).filter((m: HubMatch | null): m is HubMatch => m !== null);
   },
   async detail(match) {
