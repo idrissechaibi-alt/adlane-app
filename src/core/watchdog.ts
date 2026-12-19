@@ -46,22 +46,31 @@ async function problems(): Promise<Array<{ id: string; text: string }>> {
   return out;
 }
 
+let running = false; // plusieurs tours en parallèle lisaient l'état avant qu'aucun ne l'écrive : 7 messages d'un coup.
+
 /** À appeler à chaque tour rapide : envoie, au plus une fois par 6 h et par type, les anomalies détectées. */
 export async function runWatchdog(): Promise<number> {
-  const found = await problems();
-  if (found.length === 0) return 0;
-  let state: Record<string, number> = {};
+  if (running) return 0;
+  running = true;
   try {
-    state = JSON.parse((await AsyncStorage.getItem(STATE_KEY)) ?? '{}');
-  } catch {
-    state = {};
-  }
-  const due = found.filter((p) => Date.now() - (state[p.id] ?? 0) >= REPEAT_MS);
-  if (due.length === 0) return 0;
-  const sent = await sendTelegramMessage(`⚠️ Alerte APP adlane\n\n${due.map((p) => p.text).join('\n')}`);
-  if (sent) {
+    const found = await problems();
+    if (found.length === 0) return 0;
+    let state: Record<string, number> = {};
+    try {
+      state = JSON.parse((await AsyncStorage.getItem(STATE_KEY)) ?? '{}');
+    } catch {
+      state = {};
+    }
+    const due = found.filter((p) => Date.now() - (state[p.id] ?? 0) >= REPEAT_MS);
+    if (due.length === 0) return 0;
+    // Réservé AVANT l'envoi (annulé si l'envoi échoue) : plus de rafale même si l'écriture tarde.
+    const before = { ...state };
     for (const p of due) state[p.id] = Date.now();
     await AsyncStorage.setItem(STATE_KEY, JSON.stringify(state)).catch(() => {});
+    const sent = await sendTelegramMessage(`⚠️ Alerte APP adlane\n\n${due.map((p) => p.text).join('\n')}`);
+    if (!sent) await AsyncStorage.setItem(STATE_KEY, JSON.stringify(before)).catch(() => {});
+    return sent ? due.length : 0;
+  } finally {
+    running = false;
   }
-  return sent ? due.length : 0;
 }
