@@ -54,7 +54,7 @@ export default function EvolutionScreen() {
    * (toujours fiable), pas sur les courbes par marché (qui dépendent du
    * règlement des scores finaux et peuvent rester vides plus longtemps). */
   const [accuracyTrend, setAccuracyTrend] = useState<AccuracyTrend | null>(null);
-  /** Entraînement du fictif aux combinés (règle : plus de 50 % sur 200 combinés) et combinés réels déjà joués. */
+  /** Entraînement du fictif aux combinés (règle : plus de 65 % sur 500 combinés de 3) et combinés réels déjà joués. */
   const [comboInfo, setComboInfo] = useState<{ progress: Awaited<ReturnType<typeof getComboProgress>>; real: { settled: number; won: number } } | null>(null);
   const [marketSeriesFictional, setMarketSeriesFictional] = useState<MarketDayPoint[]>([]);
   /** Dérivée des paris papier déjà réglés (voir autoLearn.ts) — comble les

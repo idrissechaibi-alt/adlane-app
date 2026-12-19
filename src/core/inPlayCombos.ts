@@ -1630,8 +1630,8 @@ async function processRealSlotCheckpoint(
     return;
   }
 
-  // Plusieurs matchs en direct : des combinés SEULEMENT si une recette validée par le fictif existe (plus de 50 % sur 200
-  // combinés ou plus, voir comboTrainer.ts) ; la même fonction de choix sert à l'entraînement et ici. Sinon, paris simples.
+  // Plusieurs matchs en direct : des combinés SEULEMENT si une recette validée par le fictif existe (plus de 65 % sur 500
+  // combinés de 3 ou plus, voir comboTrainer.ts) ; la même fonction de choix sert à l'entraînement et ici. Sinon, paris simples.
   // (Les combinés réels n'avaient réussi que 20 fois sur 67 avant ce changement, contre 61 % pour les paris simples.)
   const validated = await bestValidatedRecipe().catch(() => null);
   if (validated) {

@@ -2,18 +2,18 @@
 //
 // Constat (20/10) : les combinés réels ne gagnent que 30 % (20 sur 67) quand les paris simples réels gagnent 61 %. Le réel
 // ne propose donc plus de combiné tant que le fictif n'a pas PROUVÉ qu'une façon de les choisir (une « recette ») dépasse
-// 50 % sur 200 combinés ou plus.
+// 65 % sur 500 combinés ou plus (règle du 19/12 : combinés de 3 jambes seulement).
 //
 // Comment le fictif s'entraîne : à partir de ses paris simples (aucun pari de plus, aucun doublon dans les courbes ni la
 // calibration), il compose des combinés VIRTUELS créneau par créneau (matchs du même moment, une jambe par match) avec
 // chacune des recettes ci-dessous, et note si chaque combiné serait passé. Seuls comptent les matchs suivis EN DIRECT à
 // partir du démarrage de l'entraînement (choix de l'utilisateur, 23/10) : aucun rattrapage sur l'historique, les 200 combinés
 // se font sur des matchs à venir. Une recette =
-//   taille (2 ou 3 jambes) · probabilité minimale d'une jambe · familles de marchés autorisées · sens (moins / plus).
+//   taille (3 jambes depuis le 19/12) · probabilité minimale d'une jambe · familles de marchés autorisées · sens (moins / plus).
 // Les jambes sont choisies pour maximiser la probabilité du combiné, avec la cote minimale de l'utilisateur : cote ≥ 1,4,
 // donc probabilité combinée ≤ 71 % (en dessous de 1,4 le combiné n'est pas jouable).
 //
-// Une recette est VALIDÉE pour le réel quand : au moins 200 combinés réglés, plus de 50 % réussis, et plus de 50 % sur les
+// Une recette est VALIDÉE pour le réel quand : au moins 500 combinés réglés, plus de 65 % réussis, et plus de 50 % sur les
 // 100 derniers (pas seulement dans le passé). Elle perd sa validation si, après l'avoir obtenue, elle tombe sous 45 % sur 100
 // combinés ou plus. Le réel utilise la validée dont la borne basse de réussite (intervalle de Wilson) est la plus haute.
 // La même fonction de choix (pickCombos) sert à l'entraînement et au réel : ce qui est mesuré est ce qui est proposé.
@@ -32,12 +32,15 @@ export interface ComboRecipe {
   side: ComboSide;
 }
 
-export const MIN_COMBOS = 200;
-export const MIN_RATE = 0.5;
+export const MIN_COMBOS = 500;
+export const MIN_RATE = 0.65;
+/** Garde-fou sur les 100 derniers combinés (la validation initiale exige MIN_RATE sur tout l'historique). */
+const RECENT_MIN_RATE = 0.5;
 /** Cote minimale d'un combiné jouable : probabilité combinée au plus 1 / 1,4. */
 export const MAX_COMBINED_PROB = 1 / 1.4;
 
-const SIZES: Array<2 | 3> = [2, 3];
+// Combinés de 3 seulement (demande du 19/12) ; les statistiques des anciennes recettes à 2 jambes restent stockées, jamais utilisées.
+const SIZES: Array<2 | 3> = [3];
 const MIN_PROBS = [0.6, 0.65, 0.7, 0.75];
 const FAMILIES: ComboFamily[] = ['tous', 'buts', 'compteurs', 'sans1x2'];
 const SIDES: ComboSide[] = ['tous', 'moins', 'plus'];
@@ -173,7 +176,7 @@ const recentRate = (s: RecipeStats): number => {
 export function isValidated(s: RecipeStats | undefined): boolean {
   if (!s || s.n < MIN_COMBOS) return false;
   if (rateOf(s) <= MIN_RATE) return false;
-  if (s.recent.length >= 100 && recentRate(s) <= MIN_RATE) return false;
+  if (s.recent.length >= 100 && recentRate(s) <= RECENT_MIN_RATE) return false;
   if (s.qualifiedAt && s.postN >= 100 && s.postWon / s.postN < 0.45) return false;
   return true;
 }
