@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-20T19:31:46.094Z",
+  "exportedAt": "2026-12-20T20:12:26.507Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6617,51 +6617,89 @@
   "health": {
     "nativeBackgroundTicks": {
       "lastTickAt": "2026-12-20T18:39:32.550Z",
-      "ticksLast24h": 109
+      "ticksLast24h": 103
     },
     "tickProgress": {
-      "startedAt": "2026-12-20T19:25:43.769Z",
-      "step": "scan matinal",
-      "at": "2026-12-20T19:25:43.769Z",
+      "startedAt": "2026-12-20T19:34:51.649Z",
+      "step": "terminé",
+      "at": "2026-12-20T19:50:49.104Z",
       "stepDurationsSec": {
-        "terminé": 87
+        "terminé": 11,
+        "scan matinal": 305,
+        "relevé live partagé": 0,
+        "scan en direct 20e/60e": 52,
+        "bilan de minuit": 21,
+        "marqueurs live": 17,
+        "programme fictif": 47,
+        "univers du jour": 0,
+        "compositions T-90": 506,
+        "bilan Scouting": 0,
+        "consolidation apprentissage": 10,
+        "enrichissement matchs suivis": 0,
+        "vérification accès internet des modèles": 0
       }
     },
     "lastTick": {
-      "startedAt": "2026-12-20T19:12:44.475Z",
-      "finishedAt": "2026-12-20T19:24:16.948Z",
-      "durationSec": 692,
+      "startedAt": "2026-12-20T19:34:51.649Z",
+      "finishedAt": "2026-12-20T19:50:49.105Z",
+      "durationSec": 957,
       "stepDurationsSec": {
-        "terminé": 194,
-        "scan matinal": 2,
+        "terminé": 11,
+        "scan matinal": 305,
         "relevé live partagé": 0,
-        "scan en direct 20e/60e": 366,
-        "bilan de minuit": 276,
-        "marqueurs live": 39,
-        "programme fictif": 0,
+        "scan en direct 20e/60e": 52,
+        "bilan de minuit": 21,
+        "marqueurs live": 17,
+        "programme fictif": 47,
         "univers du jour": 0,
-        "compositions T-90": 0,
+        "compositions T-90": 506,
         "bilan Scouting": 0,
         "consolidation apprentissage": 10,
         "enrichissement matchs suivis": 0,
         "vérification accès internet des modèles": 0
       },
       "universeSize": 0,
-      "omnirouteConfigured": false,
-      "fictionalProgramSize": 0,
+      "omnirouteConfigured": true,
+      "fictionalProgramSize": 446,
       "fictionalProgramFromFeed": false,
-      "fictionalMatchesAhead": 0,
-      "fictionalCountriesTried": 0,
-      "fictionalCountriesTotal": 0,
-      "fictionalSportmonksMatches": 0,
-      "fictionalSofascoreMatches": 0,
+      "fictionalMatchesAhead": 11,
+      "fictionalNextKickoffUtc": "2026-12-20T19:45:00.000Z",
+      "fictionalCountriesTried": 6,
+      "fictionalCountriesTotal": 60,
+      "fictionalLastTrace": {
+        "country": "Serbie",
+        "attempts": [
+          {
+            "model": "Omniroute · antigravity/gemini-3.5-flash-lite",
+            "outcome": "erreur",
+            "detail": "fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128"
+          },
+          {
+            "model": "Omniroute · antigravity/gemini-3.1-flash-lite",
+            "outcome": "erreur",
+            "detail": "fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128"
+          },
+          {
+            "model": "Omniroute · Clodiko",
+            "outcome": "erreur",
+            "detail": "fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128"
+          },
+          {
+            "model": "Omniroute · Maximus appus",
+            "outcome": "erreur",
+            "detail": "fetch failed: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:20128"
+          }
+        ]
+      },
+      "fictionalSportmonksMatches": 4,
+      "fictionalSofascoreMatches": 442,
       "fictionalOmnirouteMatches": 0,
       "liveFixturesFound": 4,
-      "fictionalLiveFixturesFound": 33,
-      "liveFixturesSource": "api_football",
-      "liveMarkerObserved": 10,
-      "liveMarkerClosed": 10,
-      "freshInPlayProposals": 15,
+      "fictionalLiveFixturesFound": 28,
+      "liveFixturesSource": "sources_live_gratuites",
+      "liveMarkerObserved": 6,
+      "liveMarkerClosed": 5,
+      "freshInPlayProposals": 33,
       "intlBreak": {
         "withinWindow": false,
         "matchesScheduledToday": 0,
@@ -6720,9 +6758,9 @@
       "nightlyReviewPointsCreated": 20
     },
     "lastRealFastTick": {
-      "at": "2026-12-20T19:25:18.384Z",
+      "at": "2026-12-20T19:43:02.094Z",
       "liveFound": 4,
-      "fresh": 0,
+      "fresh": 1,
       "source": "api_football"
     },
     "abortedTicks": [
@@ -6967,16 +7005,16 @@
       {
         "id": "mt-cartons-plus2",
         "name": "2 cartons ou plus en 2e MT (match déjà tendu)",
-        "settled": 106,
-        "won": 74,
-        "hitRate": 0.6981132075471698,
-        "meanPredicted": 0.7283066183551243,
+        "settled": 107,
+        "won": 75,
+        "hitRate": 0.7009345794392523,
+        "meanPredicted": 0.7280521951306216,
         "suspended": false,
         "fictional": {
-          "settled": 104,
-          "won": 72,
-          "hitRate": 0.6923076923076923,
-          "meanPredicted": 0.7287249272359044
+          "settled": 105,
+          "won": 73,
+          "hitRate": 0.6952380952380952,
+          "meanPredicted": 0.7284616739606419
         },
         "realPaused": false
       },
@@ -7035,20 +7073,20 @@
       "won": 4342,
       "lastPlacedAt": "2026-12-20T14:18:09.506Z",
       "lastSettledAt": "2026-12-20T16:59:30.123Z",
-      "placedLast24h": 33,
-      "settledLast24h": 35
+      "placedLast24h": 24,
+      "settledLast24h": 29
     },
     "trainingRows": {
-      "last14Days": 6594,
-      "lastClosedAt": "2026-12-20T19:24:07.130Z",
+      "last14Days": 6614,
+      "lastClosedAt": "2026-12-20T19:41:26.134Z",
       "bySource": {
-        "api_football": 3659,
-        "omniroute": 2935
+        "api_football": 3675,
+        "omniroute": 2939
       }
     },
     "model": {
-      "updatedAt": "2026-12-20T19:24:16.909Z",
-      "totalRows": 6594,
+      "updatedAt": "2026-12-20T19:50:49.053Z",
+      "totalRows": 6614,
       "markerRules": 0,
       "paperBets": {
         "total": 19995,
@@ -7065,7 +7103,7 @@
       "marketExpertise": [
         {
           "market": "corners",
-          "samples": 27231,
+          "samples": 27255,
           "hitRate": 0.652,
           "meanPredicted": 0.644,
           "calibrationFactor": 1.012,
@@ -7074,16 +7112,16 @@
         },
         {
           "market": "total_buts",
-          "samples": 23543,
+          "samples": 23562,
           "hitRate": 0.643,
           "meanPredicted": 0.649,
-          "calibrationFactor": 0.991,
-          "brier": 0.2277,
+          "calibrationFactor": 0.992,
+          "brier": 0.2276,
           "brierSkill": 0.008
         },
         {
           "market": "cartons",
-          "samples": 20217,
+          "samples": 20232,
           "hitRate": 0.624,
           "meanPredicted": 0.642,
           "calibrationFactor": 0.972,
@@ -7092,16 +7130,16 @@
         },
         {
           "market": "btts",
-          "samples": 8690,
+          "samples": 8696,
           "hitRate": 0.629,
           "meanPredicted": 0.656,
           "calibrationFactor": 0.96,
-          "brier": 0.2302,
+          "brier": 0.2301,
           "brierSkill": 0.013
         },
         {
           "market": "buts_equipe",
-          "samples": 7994,
+          "samples": 7998,
           "hitRate": 0.709,
           "meanPredicted": 0.709,
           "calibrationFactor": 1,
@@ -7110,7 +7148,7 @@
         },
         {
           "market": "fautes",
-          "samples": 6865,
+          "samples": 6876,
           "hitRate": 0.666,
           "meanPredicted": 0.68,
           "calibrationFactor": 0.979,
@@ -7119,16 +7157,16 @@
         },
         {
           "market": "1X2",
-          "samples": 6732,
+          "samples": 6738,
           "hitRate": 0.659,
           "meanPredicted": 0.692,
-          "calibrationFactor": 0.953,
-          "brier": 0.2234,
-          "brierSkill": 0.006
+          "calibrationFactor": 0.952,
+          "brier": 0.2236,
+          "brierSkill": 0.005
         },
         {
           "market": "tirs_equipe",
-          "samples": 5008,
+          "samples": 5022,
           "hitRate": 0.657,
           "meanPredicted": 0.659,
           "calibrationFactor": 0.997,
@@ -7137,11 +7175,11 @@
         },
         {
           "market": "corners_equipe",
-          "samples": 3059,
-          "hitRate": 0.724,
+          "samples": 3063,
+          "hitRate": 0.723,
           "meanPredicted": 0.713,
-          "calibrationFactor": 1.015,
-          "brier": 0.2004,
+          "calibrationFactor": 1.014,
+          "brier": 0.2006,
           "brierSkill": -0.002
         },
         {
@@ -7165,14 +7203,14 @@
       ]
     },
     "inPlayProposals": {
-      "real": 184,
-      "fictional": 14153,
-      "fictionalReviewed": 12856,
-      "fictionalSettledLegs": 12430,
-      "lastCreatedAt": "2026-12-20T19:24:16.976Z",
-      "createdLast24h": 2295
+      "real": 187,
+      "fictional": 14225,
+      "fictionalReviewed": 12984,
+      "fictionalSettledLegs": 12530,
+      "lastCreatedAt": "2026-12-20T19:42:59.458Z",
+      "createdLast24h": 2259
     },
-    "predictionOutcomes30d": 28804,
+    "predictionOutcomes30d": 28907,
     "marketSeries": {
       "combined": 560,
       "real": 262,
@@ -7230,7 +7268,7 @@
         {
           "name": "Principal",
           "ok": false,
-          "latencyMs": 17,
+          "latencyMs": 36,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 9,
@@ -7239,7 +7277,7 @@
         {
           "name": "Omniroute",
           "ok": false,
-          "latencyMs": 17,
+          "latencyMs": 35,
           "readyModels": null,
           "configuredReady": null,
           "configuredTotal": 6,
@@ -7250,28 +7288,28 @@
         {
           "label": "Omniroute · antigravity/gemini-3.5-flash-lite",
           "ok": 15339,
-          "fail": 20042,
+          "fail": 20126,
           "avgMs": 992,
           "coolingDown": true
         },
         {
           "label": "Omniroute · antigravity/gemini-3.1-flash-lite",
           "ok": 10276,
-          "fail": 21548,
+          "fail": 21631,
           "avgMs": 623,
           "coolingDown": true
         },
         {
           "label": "Omniroute · Clodiko",
           "ok": 39679,
-          "fail": 8246,
+          "fail": 8329,
           "avgMs": 6250,
           "coolingDown": true
         },
         {
           "label": "Omniroute · Maximus appus",
           "ok": 34352,
-          "fail": 3115,
+          "fail": 3185,
           "avgMs": 10400,
           "coolingDown": true
         },
@@ -7433,13 +7471,13 @@
     "apiUsageToday": {
       "countsToday": {
         "footballData": 4,
-        "apiFootball": 87,
+        "apiFootball": 90,
         "theOddsApi": 16,
         "perplexity": 101,
         "apiFootball-autolearn": 50,
         "sportmonks-autolearn": 7,
         "sofaScore": 0,
-        "sportmonks": 40
+        "sportmonks": 42
       },
       "theOddsApiMonth": {
         "used": 316,
@@ -7449,47 +7487,47 @@
       }
     },
     "apiFootballBudget": {
-      "usedToday": 87,
+      "usedToday": 90,
       "autolearnUsedToday": 50,
-      "autolearnRemaining": 13
+      "autolearnRemaining": 10
     },
     "sofaScore": null,
     "liveSources": {
       "365Scores": {
         "ok": true,
-        "count": 18,
-        "at": "2026-12-20T19:31:45.700Z",
+        "count": 20,
+        "at": "2026-12-20T20:12:21.992Z",
         "failStreak": 0
       },
       "ESPN": {
         "ok": false,
-        "error": "HTTP 403",
-        "at": "2026-12-20T19:31:45.380Z",
-        "failStreak": 314
+        "error": "fetch failed: Fetch request has been canceled",
+        "at": "2026-12-20T20:12:20.745Z",
+        "failStreak": 614
       },
       "TheSportsDB": {
         "ok": true,
-        "count": 16,
-        "at": "2026-12-20T19:28:52.402Z",
+        "count": 18,
+        "at": "2026-12-20T20:12:21.711Z",
         "failStreak": 0
       },
       "LiveScore": {
         "ok": true,
         "count": 13,
-        "at": "2026-12-20T19:31:38.879Z",
+        "at": "2026-12-20T20:12:21.849Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-20T19:31:45.601Z",
+        "at": "2026-12-20T20:12:22.617Z",
         "failStreak": 0
       },
       "FotMob": {
         "ok": false,
         "error": "HTTP 403",
-        "at": "2026-12-20T19:31:45.536Z",
-        "failStreak": 405
+        "at": "2026-12-20T20:12:26.243Z",
+        "failStreak": 673
       }
     },
     "learnedTeamAliases": {
@@ -8010,10 +8048,10 @@
     "voidedLegs": {
       "fictional": 516,
       "real": 1,
-      "pendingNoVerdict": 1213
+      "pendingNoVerdict": 1182
     },
     "teamRegistry": {
-      "teams": 200
+      "teams": 202
     },
     "comboTrainer": {
       "validated": [],
@@ -8023,7 +8061,7 @@
         "rate": 0.5287958115183246,
         "recentRate": 0.53
       },
-      "slotsDone": 1240,
+      "slotsDone": 1241,
       "since": "2026-10-23T20:22:27.614Z"
     },
     "entraineurs": {
@@ -8063,21 +8101,21 @@
         {
           "coach": "Mourinho",
           "league": "La Liga",
-          "verdicts": 167,
-          "settledLegs": 157,
+          "verdicts": 169,
+          "settledLegs": 164,
           "supported": {
-            "n": 46,
+            "n": 47,
             "won": 28
           },
           "contested": {
-            "n": 44,
-            "won": 23
+            "n": 48,
+            "won": 26
           },
           "neutral": {
-            "n": 67,
-            "won": 37
+            "n": 69,
+            "won": 39
           },
-          "edge": 8.6,
+          "edge": 5.4,
           "ai": {
             "legs": 52,
             "supported": {
@@ -8095,8 +8133,8 @@
         {
           "coach": "Klopp",
           "league": "Bundesliga",
-          "verdicts": 145,
-          "settledLegs": 136,
+          "verdicts": 146,
+          "settledLegs": 137,
           "supported": {
             "n": 50,
             "won": 26
@@ -8106,8 +8144,8 @@
             "won": 15
           },
           "neutral": {
-            "n": 54,
-            "won": 35
+            "n": 55,
+            "won": 36
           },
           "edge": 5.1,
           "ai": {
@@ -8189,7 +8227,7 @@
           "ready": false
         }
       ],
-      "total": 733,
+      "total": 736,
       "analysesIA": 166,
       "budgetIAParJour": 160,
       "bilans": {
@@ -8202,13 +8240,13 @@
           "match": "Atalanta BC - SSC Napoli",
           "state": "attente_compo",
           "detail": "2 source(s) seulement ont publié la composition (3 minimum) (LiveScore, 365Scores)",
-          "at": "2026-12-20T19:23:56.298Z"
+          "at": "2026-12-20T20:12:22.633Z"
         },
         {
           "match": "RC Deportivo La Coruña - Real Madrid CF",
           "state": "attente_compo",
           "detail": "2 source(s) seulement ont publié la composition (3 minimum) (LiveScore, 365Scores)",
-          "at": "2026-12-20T19:23:56.815Z"
+          "at": "2026-12-20T20:12:22.637Z"
         }
       ],
       "alimentation": {
@@ -8221,17 +8259,17 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-20T19:25:43.753Z",
-      "slicesRead": 10424,
-      "samplesAdded": 179168,
-      "lastSlice": "data/server/live/2026-12-20/1920-mxus7jhl.json",
+      "lastPullAt": "2026-12-20T19:50:55.431Z",
+      "slicesRead": 10433,
+      "samplesAdded": 179231,
+      "lastSlice": "data/server/live/2026-12-20/1950-mxus7jhl.json",
       "server": {
-        "at": "2026-12-20T19:27:02.888Z",
+        "at": "2026-12-20T20:12:02.974Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
         "startedAt": "2026-12-19T18:59:53.695Z",
-        "lastTickAt": "2026-12-20T19:26:10.562Z",
-        "liveMatches": 49,
+        "lastTickAt": "2026-12-20T20:11:48.824Z",
+        "liveMatches": 44,
         "sites": {
           "fotmob-matchs": {
             "status": "bloqué",
@@ -8241,10 +8279,10 @@
       }
     },
     "patternEngine": {
-      "matches": 9089,
+      "matches": 9098,
       "cells": 3296,
-      "validated": 55,
-      "realReady": 55
+      "validated": 56,
+      "realReady": 56
     },
     "settlementAudit": [
       {
@@ -8489,15 +8527,14 @@
       }
     ],
     "unmatchedPlannedLive": {
-      "at": "2026-12-20T19:25:13.205Z",
+      "at": "2026-12-20T19:50:56.732Z",
       "unmatched": [],
       "sourceNames": [
-        "Getafe - Levante",
         "Schalke 04 - Borussia M'gladbach",
+        "Atalanta - Napoli",
         "PSV Eindhoven - PEC Zwolle",
         "CF Estrela da Amadora - Maritimo",
         "Westerlo - Gent",
-        "Aris - AEK Athens",
         "Dinamo Bucuresti - FC Rapid 1923",
         "USM Alger - CS Sfaxien",
         "ABB - CD Mineros Potosi",
@@ -8505,10 +8542,10 @@
         "Hapoel Beer Sheva - Hapoel Ramat Gan",
         "Renaissance Club Zemamra - KACM",
         "Torreense - Feirense",
+        "Villarreal B - Sant Andreu",
         "K Lierse S.K. - Jong Genk",
         "Dinamo Bucuresti - Rapid Bucuresti",
         "Benfica (W) - Valadares Gaia (W)",
-        "Ihud Umm al-Fahm - Hapoel Migdal HaEmek",
         "CR Khemis Zemamra - Kawkab Marrakech",
         "Lierse SK - Genk U23",
         "Fortuna Düsseldorf - Rot-Weiss Essen",
@@ -8517,27 +8554,29 @@
         "EDF Logroño (W) - FC Barcelona (W)",
         "Academia del Balompie - Mineros Potosí",
         "Alavés - Elche",
+        "Getafe - Levante",
         "Genoa - Udinese",
         "Union St.-Gilloise - Club Brugge",
         "FC Andorra - Cádiz",
         "Sporting Gijón - Leganés",
+        "Aris - AEK Athens",
         "Benfica Women - Valadares Gaia Feminino",
-        "RCA Zemamra - Kawkab Marrakech",
-        "Egnatia - Dinamo City",
-        "Mainz 05 Women - Bayer Leverkusen Women"
+        "RCA Zemamra - Kawkab Marrakech"
       ]
     },
     "liveStatsScan": {
       "lastScan": {
-        "at": "2026-12-20T19:25:17.987Z",
+        "at": "2026-12-20T19:42:54.181Z",
         "matches": 4,
         "sources": "6 sources gratuites"
       },
       "todaySamples": {
-        "Genoa CFC - Udinese Calcio": 100,
-        "Getafe CF - Levante UD": 105,
-        "Deportivo Alavés - Elche CF": 101,
-        "FC Schalke 04 - Borussia Mönchengladbach": 47
+        "Genoa CFC - Udinese Calcio": 103,
+        "Getafe CF - Levante UD": 109,
+        "Deportivo Alavés - Elche CF": 107,
+        "FC Schalke 04 - Borussia Mönchengladbach": 91,
+        "Atalanta BC - SSC Napoli": 27,
+        "RC Deportivo La Coruña - Real Madrid CF": 12
       }
     },
     "backupOddsSources": {
@@ -8547,7 +8586,7 @@
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 0
+        "soccer": 2
       },
       "oddsmagnet": {
         "httpStatus": null
@@ -8557,136 +8596,136 @@
       "indexUpdatedAt": "2026-11-30T02:55:12Z",
       "teamsInIndex": 111,
       "summariesCached": 111,
-      "lookups": 47,
-      "withTrend": 10,
-      "unknownTeams": 37,
-      "lastTrendAt": "2026-12-20T19:23:56.698Z",
-      "lastUnknown": "Ihud Umm al-Fahm - Hapoel Migdal HaEmek"
+      "lookups": 73,
+      "withTrend": 14,
+      "unknownTeams": 59,
+      "lastTrendAt": "2026-12-20T19:42:57.302Z",
+      "lastUnknown": "K Lierse S.K. - Jong Genk"
     },
     "teamStatsUsageLog": [
       {
-        "at": "2026-12-20T18:50:28.580Z",
-        "match": "Adama Kenema - Fasil Ketema",
+        "at": "2026-12-20T19:32:40.859Z",
+        "match": "Benfica Women - Valadares Gaia Feminino",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:50:28.639Z",
-        "match": "Marino Luanco - Arosa SC",
+        "at": "2026-12-20T19:32:40.951Z",
+        "match": "RCA Zemamra - Kawkab Marrakech",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:50:28.689Z",
-        "match": "AEL Limassol - APOEL Nicosia",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:28.745Z",
-        "match": "Sporting Lagos - Shooting Stars",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:28.808Z",
-        "match": "CE Europa - Gimnastic",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:29.368Z",
-        "match": "Valencia Mestalla - CF Intercity",
-        "result": "tendance"
-      },
-      {
-        "at": "2026-12-20T18:50:29.437Z",
-        "match": "Valencia Mestalla - CF Intercity",
-        "result": "tendance"
-      },
-      {
-        "at": "2026-12-20T18:50:29.506Z",
-        "match": "A.E.L. - APOEL Nicosia",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:29.604Z",
-        "match": "Hapoel Azur - F.C Kfar Saba 1928",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:30.523Z",
-        "match": "FC Schalke 04 - Borussia Mönchengladbach",
-        "result": "tendance"
-      },
-      {
-        "at": "2026-12-20T18:50:31.145Z",
-        "match": "KF Egnatia - FC Dinamo City",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:31.294Z",
-        "match": "Aris - AEK Athens",
-        "result": "tendance"
-      },
-      {
-        "at": "2026-12-20T18:50:31.329Z",
-        "match": "Union St.Gilloise - Club Brugge",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:31.349Z",
-        "match": "Mainz 05 - Bayer Leverkusen W",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:31.718Z",
-        "match": "Mainz (W) - Bayer Leverkusen (W)",
-        "result": "équipe inconnue"
-      },
-      {
-        "at": "2026-12-20T18:50:32.109Z",
+        "at": "2026-12-20T19:32:41.758Z",
         "match": "FC Andorra - Cadiz",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:50:32.216Z",
+        "at": "2026-12-20T19:32:42.944Z",
         "match": "Sporting Gijon - Leganes",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:50:33.369Z",
-        "match": "Lincoln Red Imps FC - Mons Calpe SC",
+        "at": "2026-12-20T19:32:44.617Z",
+        "match": "Westerlo - Gent",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:51:18.579Z",
-        "match": "Ittihad Khemisset - Chabab Ben Guerir",
+        "at": "2026-12-20T19:32:44.694Z",
+        "match": "Hapoel Beer Sheva - Hapoel Ramat Gan",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:51:18.627Z",
+        "at": "2026-12-20T19:32:51.878Z",
+        "match": "CF Estrela da Amadora - Maritimo",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:33:45.361Z",
+        "match": "Getafe CF - Levante UD",
+        "result": "tendance"
+      },
+      {
+        "at": "2026-12-20T19:33:53.248Z",
+        "match": "Hapoel Nof Ha'galil - Hapoel Bnei Musmus",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:33:53.304Z",
+        "match": "Hapoel Beer Sheva - Hapoel Ramat Gan",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:33:53.332Z",
+        "match": "Westerlo - Gent",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:33:53.396Z",
+        "match": "Fortuna Dusseldorf - RW Essen",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:33:57.313Z",
+        "match": "ABB - CD Mineros Potosi",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:39:57.933Z",
+        "match": "FC Andorra - Cadiz",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:39:58.349Z",
+        "match": "Lierse SK - Genk U23",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:39:58.466Z",
+        "match": "K Lierse S.K. - Jong Genk",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:40:46.929Z",
         "match": "Deportivo Alaves - Elche",
         "result": "tendance"
       },
       {
-        "at": "2026-12-20T18:51:18.707Z",
+        "at": "2026-12-20T19:40:46.986Z",
         "match": "Getafe - Levante",
         "result": "tendance"
       },
       {
-        "at": "2026-12-20T18:51:18.835Z",
+        "at": "2026-12-20T19:40:47.132Z",
+        "match": "Dinamo Bucuresti - FC Rapid 1923",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:40:47.198Z",
+        "match": "CF Estrela da Amadora - Maritimo",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:40:47.246Z",
         "match": "Torreense - Feirense",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T18:51:18.974Z",
+        "at": "2026-12-20T19:40:47.265Z",
         "match": "Dinamo Bucuresti - Rapid Bucuresti",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T19:12:54.912Z",
-        "match": "Ihud Umm al-Fahm - Hapoel Migdal HaEmek",
+        "at": "2026-12-20T19:40:47.313Z",
+        "match": "PSV Eindhoven - PEC Zwolle",
         "result": "équipe inconnue"
       },
       {
-        "at": "2026-12-20T19:23:56.695Z",
-        "match": "Deportivo Alavés - Elche CF",
+        "at": "2026-12-20T19:40:47.683Z",
+        "match": "K Lierse S.K. - Jong Genk",
+        "result": "équipe inconnue"
+      },
+      {
+        "at": "2026-12-20T19:42:57.301Z",
+        "match": "FC Schalke 04 - Borussia Mönchengladbach",
         "result": "tendance"
       }
     ],
@@ -8757,13 +8796,13 @@
       {
         "unit": "corners_1h",
         "label": "Corners 1ère mi-temps",
-        "verified": 740,
-        "pending": 349,
+        "verified": 751,
+        "pending": 342,
         "meanPredicted": 4.4,
         "meanActual": 4.3,
-        "meanError": -0.09,
+        "meanError": -0.1,
         "meanAbsError": 1.64,
-        "bigMisses": 58,
+        "bigMisses": 59,
         "worst": [
           {
             "match": "Prachuap FC - Uthai Thani FC",
@@ -8785,12 +8824,12 @@
       {
         "unit": "cards_1h",
         "label": "Cartons 1ère mi-temps",
-        "verified": 682,
-        "pending": 337,
+        "verified": 693,
+        "pending": 330,
         "meanPredicted": 1.4,
         "meanActual": 1.3,
-        "meanError": -0.06,
-        "meanAbsError": 0.88,
+        "meanError": -0.07,
+        "meanAbsError": 0.87,
         "bigMisses": 8,
         "worst": [
           {
@@ -8813,36 +8852,36 @@
       {
         "unit": "goals_1h",
         "label": "Buts à la pause",
-        "verified": 393,
-        "pending": 273,
+        "verified": 392,
+        "pending": 266,
         "meanPredicted": 1.3,
         "meanActual": 1.3,
-        "meanError": -0.04,
-        "meanAbsError": 0.73,
-        "bigMisses": 5,
+        "meanError": -0.08,
+        "meanAbsError": 0.7,
+        "bigMisses": 2,
         "worst": [
-          {
-            "match": "Southampton U21 - Stoke City U21",
-            "predicted": 0.8,
-            "actual": 5
-          },
           {
             "match": "Hyeres - Lyon Duchère",
             "predicted": 0.8,
             "actual": 4
           },
           {
-            "match": "Broendby W - Kolding IF W",
-            "predicted": 1.8,
-            "actual": 5
+            "match": "Stade Nyonnais - Yverdon",
+            "predicted": 2.8,
+            "actual": 6
+          },
+          {
+            "match": "Woking - Eastleigh",
+            "predicted": 1.1,
+            "actual": 4
           }
         ]
       },
       {
         "unit": "goals_ft",
         "label": "Buts en fin de match",
-        "verified": 863,
-        "pending": 323,
+        "verified": 873,
+        "pending": 321,
         "meanPredicted": 3.1,
         "meanActual": 3,
         "meanError": -0.11,
@@ -8869,8 +8908,8 @@
       {
         "unit": "corners_ft",
         "label": "Corners sur le match",
-        "verified": 1173,
-        "pending": 177,
+        "verified": 1175,
+        "pending": 181,
         "meanPredicted": 8.7,
         "meanActual": 9.1,
         "meanError": 0.45,
@@ -8897,11 +8936,11 @@
       {
         "unit": "cards_ft",
         "label": "Cartons sur le match",
-        "verified": 1081,
-        "pending": 154,
+        "verified": 1085,
+        "pending": 161,
         "meanPredicted": 3.8,
         "meanActual": 3.9,
-        "meanError": 0.14,
+        "meanError": 0.13,
         "meanAbsError": 1.58,
         "bigMisses": 72,
         "worst": [
@@ -8925,12 +8964,12 @@
       {
         "unit": "fouls_1h",
         "label": "Fautes 1ère mi-temps",
-        "verified": 311,
-        "pending": 52,
-        "meanPredicted": 11.4,
-        "meanActual": 11.3,
-        "meanError": -0.11,
-        "meanAbsError": 2.17,
+        "verified": 319,
+        "pending": 47,
+        "meanPredicted": 11.5,
+        "meanActual": 11.4,
+        "meanError": -0.15,
+        "meanAbsError": 2.16,
         "bigMisses": 1,
         "worst": [
           {
@@ -8953,12 +8992,12 @@
       {
         "unit": "fouls_ft",
         "label": "Fautes sur le match",
-        "verified": 412,
-        "pending": 30,
+        "verified": 413,
+        "pending": 36,
         "meanPredicted": 23.3,
         "meanActual": 23.7,
-        "meanError": 0.45,
-        "meanAbsError": 3.44,
+        "meanError": 0.42,
+        "meanAbsError": 3.47,
         "bigMisses": 1,
         "worst": [
           {
@@ -8983,14 +9022,14 @@
       {
         "unit": "corners_1h",
         "label": "Corners 1ère mi-temps",
-        "samples": 433,
-        "maeBase": 1.6346965901249322,
-        "maeNew": 1.638759426490096,
+        "samples": 441,
+        "maeBase": 1.6119468025298977,
+        "maeNew": 1.6136021423787146,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -2
+            "pct": -4
           },
           {
             "name": "intensité récente 20 min",
@@ -8998,7 +9037,7 @@
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": 2
+            "pct": 0
           },
           {
             "name": "force du favori",
@@ -9006,11 +9045,11 @@
           },
           {
             "name": "favori mené",
-            "pct": 6
+            "pct": 7
           },
           {
             "name": "favori devant",
-            "pct": -14
+            "pct": -15
           },
           {
             "name": "écart de buts",
@@ -9018,7 +9057,7 @@
           },
           {
             "name": "cartons rouges",
-            "pct": 5
+            "pct": 4
           },
           {
             "name": "qualité des occasions",
@@ -9034,29 +9073,29 @@
           },
           {
             "name": "chaleur ou froid",
-            "pct": 18
+            "pct": 17
           }
         ]
       },
       {
         "unit": "cards_1h",
         "label": "Cartons 1ère mi-temps",
-        "samples": 384,
-        "maeBase": 0.8357262688988013,
-        "maeNew": 0.8224979610536864,
+        "samples": 390,
+        "maeBase": 0.8297772049646582,
+        "maeNew": 0.8134215003942774,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": 0
+            "pct": -2
           },
           {
             "name": "intensité récente 20 min",
-            "pct": 2
+            "pct": 4
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": -3
+            "pct": -2
           },
           {
             "name": "force du favori",
@@ -9064,15 +9103,15 @@
           },
           {
             "name": "favori mené",
-            "pct": 4
+            "pct": 5
           },
           {
             "name": "favori devant",
-            "pct": 7
+            "pct": 5
           },
           {
             "name": "écart de buts",
-            "pct": -10
+            "pct": -12
           },
           {
             "name": "cartons rouges",
@@ -9080,7 +9119,7 @@
           },
           {
             "name": "qualité des occasions",
-            "pct": -5
+            "pct": -4
           },
           {
             "name": "pluie",
@@ -9092,16 +9131,16 @@
           },
           {
             "name": "chaleur ou froid",
-            "pct": 4
+            "pct": 3
           }
         ]
       },
       {
         "unit": "goals_1h",
         "label": "Buts à la pause",
-        "samples": 320,
-        "maeBase": 0.6407873575967503,
-        "maeNew": 0.642756022491135,
+        "samples": 324,
+        "maeBase": 0.6544821435952786,
+        "maeNew": 0.6519317995685427,
         "promoted": false,
         "effects": [
           {
@@ -9110,27 +9149,27 @@
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -7
-          },
-          {
-            "name": "momentum (une équipe domine)",
-            "pct": -7
-          },
-          {
-            "name": "force du favori",
-            "pct": -10
-          },
-          {
-            "name": "favori mené",
             "pct": -6
           },
           {
+            "name": "momentum (une équipe domine)",
+            "pct": -8
+          },
+          {
+            "name": "force du favori",
+            "pct": -13
+          },
+          {
+            "name": "favori mené",
+            "pct": -4
+          },
+          {
             "name": "favori devant",
-            "pct": 8
+            "pct": 10
           },
           {
             "name": "écart de buts",
-            "pct": -12
+            "pct": -13
           },
           {
             "name": "cartons rouges",
@@ -9146,20 +9185,20 @@
           },
           {
             "name": "vent",
-            "pct": 5
+            "pct": 1
           },
           {
             "name": "chaleur ou froid",
-            "pct": 3
+            "pct": -8
           }
         ]
       },
       {
         "unit": "goals_ft",
         "label": "Buts en fin de match",
-        "samples": 669,
-        "maeBase": 1.1427015470299393,
-        "maeNew": 1.1116182848775236,
+        "samples": 677,
+        "maeBase": 1.1362523171193215,
+        "maeNew": 1.1097853463067668,
         "promoted": false,
         "effects": [
           {
@@ -9176,7 +9215,7 @@
           },
           {
             "name": "force du favori",
-            "pct": -9
+            "pct": -10
           },
           {
             "name": "favori mené",
@@ -9184,7 +9223,7 @@
           },
           {
             "name": "favori devant",
-            "pct": -3
+            "pct": -2
           },
           {
             "name": "écart de buts",
@@ -9215,18 +9254,18 @@
       {
         "unit": "corners_ft",
         "label": "Corners sur le match",
-        "samples": 674,
-        "maeBase": 2.3491078267672676,
-        "maeNew": 2.3421603885692353,
+        "samples": 679,
+        "maeBase": 2.38500385711984,
+        "maeNew": 2.3916127865392567,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -3
+            "pct": -2
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -8
+            "pct": -9
           },
           {
             "name": "momentum (une équipe domine)",
@@ -9273,9 +9312,9 @@
       {
         "unit": "cards_ft",
         "label": "Cartons sur le match",
-        "samples": 564,
-        "maeBase": 1.4909902714794536,
-        "maeNew": 1.427114363289076,
+        "samples": 571,
+        "maeBase": 1.47505556935556,
+        "maeNew": 1.4174339148233763,
         "promoted": true,
         "effects": [
           {
@@ -9284,7 +9323,7 @@
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -15
+            "pct": -16
           },
           {
             "name": "momentum (une équipe domine)",
@@ -9292,15 +9331,15 @@
           },
           {
             "name": "force du favori",
-            "pct": -13
+            "pct": -15
           },
           {
             "name": "favori mené",
-            "pct": -14
+            "pct": -13
           },
           {
             "name": "favori devant",
-            "pct": -7
+            "pct": -5
           },
           {
             "name": "écart de buts",
@@ -9308,7 +9347,7 @@
           },
           {
             "name": "cartons rouges",
-            "pct": -18
+            "pct": -20
           },
           {
             "name": "qualité des occasions",
@@ -9316,7 +9355,7 @@
           },
           {
             "name": "pluie",
-            "pct": 0
+            "pct": -1
           },
           {
             "name": "vent",
@@ -9331,22 +9370,22 @@
       {
         "unit": "fouls_1h",
         "label": "Fautes 1ère mi-temps",
-        "samples": 306,
-        "maeBase": 2.371323490426211,
-        "maeNew": 2.2609852660544227,
+        "samples": 313,
+        "maeBase": 2.3180426871288886,
+        "maeNew": 2.230245862373256,
         "promoted": true,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -3
+            "pct": -4
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -6
+            "pct": -5
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": 5
+            "pct": 4
           },
           {
             "name": "force du favori",
@@ -9354,15 +9393,15 @@
           },
           {
             "name": "favori mené",
-            "pct": 10
+            "pct": 11
           },
           {
             "name": "favori devant",
-            "pct": 17
+            "pct": 13
           },
           {
             "name": "écart de buts",
-            "pct": -3
+            "pct": -5
           },
           {
             "name": "cartons rouges",
@@ -9370,7 +9409,7 @@
           },
           {
             "name": "qualité des occasions",
-            "pct": -13
+            "pct": -11
           },
           {
             "name": "pluie",
@@ -9382,25 +9421,25 @@
           },
           {
             "name": "chaleur ou froid",
-            "pct": 0
+            "pct": 1
           }
         ]
       },
       {
         "unit": "fouls_ft",
         "label": "Fautes sur le match",
-        "samples": 425,
-        "maeBase": 3.549835254231192,
-        "maeNew": 3.737226402210826,
+        "samples": 432,
+        "maeBase": 3.5487643438657557,
+        "maeNew": 3.7379530394765665,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -4
+            "pct": 0
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -12
+            "pct": -20
           },
           {
             "name": "momentum (une équipe domine)",
@@ -9408,19 +9447,19 @@
           },
           {
             "name": "force du favori",
-            "pct": 2
+            "pct": 3
           },
           {
             "name": "favori mené",
-            "pct": -5
+            "pct": -4
           },
           {
             "name": "favori devant",
-            "pct": 0
+            "pct": -4
           },
           {
             "name": "écart de buts",
-            "pct": 16
+            "pct": 17
           },
           {
             "name": "cartons rouges",
@@ -10250,195 +10289,195 @@
       "corrections": [
         {
           "unit": "corners_1h",
-          "factor": 0.9975126773073422,
+          "factor": 0.9827745914845317,
           "samples": 400,
-          "meanDelta": -0.07621709606075637,
-          "meanAbsDelta": 1.6691364071043169,
-          "dispersion": 1.4607418192877992,
+          "meanDelta": -0.11700514263241545,
+          "meanAbsDelta": 1.6542879596203262,
+          "dispersion": 1.4422844082599904,
           "bins": [
             {
               "upTo": 1.9047619047619044,
-              "factor": 1.349516898103361,
+              "factor": 1.2919508104326674,
               "samples": 133
             },
             {
               "upTo": 2.7654320987654324,
-              "factor": 1.2250382790972982,
+              "factor": 1.2179901549864944,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 0.7262756710101542,
+              "factor": 0.7220856839017973,
               "samples": 134
             }
           ]
         },
         {
           "unit": "cards_1h",
-          "factor": 1.2317247145673254,
+          "factor": 1.2154306321782864,
           "samples": 400,
-          "meanDelta": -0.12317340949138668,
-          "meanAbsDelta": 0.901691326512459,
-          "dispersion": 1.0378642383489656,
+          "meanDelta": -0.1332358972235911,
+          "meanAbsDelta": 0.8990608991124792,
+          "dispersion": 1.040266325165675,
           "bins": [
             {
               "upTo": 0.5555555555555556,
-              "factor": 1.7887301571542784,
+              "factor": 1.7415493480642315,
               "samples": 133
             },
             {
               "upTo": 0.761904761904762,
-              "factor": 1.627436685980418,
+              "factor": 1.6237789783889756,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 0.8017295566964324,
+              "factor": 0.7954889625813271,
               "samples": 134
             }
           ]
         },
         {
           "unit": "fouls_1h",
-          "factor": 1.027117754722392,
-          "samples": 317,
-          "meanDelta": -0.10256619610994704,
-          "meanAbsDelta": 2.244995825063697,
-          "dispersion": 1.1539091152989158,
+          "factor": 1.019493104802407,
+          "samples": 324,
+          "meanDelta": -0.14501218140429922,
+          "meanAbsDelta": 2.239308175949529,
+          "dispersion": 1.1593329055303985,
           "bins": [
             {
-              "upTo": 5.333333333333333,
-              "factor": 1.166367072326826,
-              "samples": 105
+              "upTo": 5.40909090909091,
+              "factor": 1.155251143412491,
+              "samples": 108
             },
             {
               "upTo": 7.063063063063061,
-              "factor": 1.0415682296081246,
-              "samples": 106
+              "factor": 1.0287057292225328,
+              "samples": 108
             },
             {
               "upTo": null,
-              "factor": 0.9483804571379191,
-              "samples": 106
+              "factor": 0.9451017496686628,
+              "samples": 108
             }
           ]
         },
         {
           "unit": "corners_ft",
-          "factor": 0.9840550218241899,
+          "factor": 0.9859914401893911,
           "samples": 400,
-          "meanDelta": -0.12685023775431062,
-          "meanAbsDelta": 1.8992533032630063,
-          "dispersion": 1.2769778897023973,
+          "meanDelta": -0.1378447123003918,
+          "meanAbsDelta": 1.9061029277848354,
+          "dispersion": 1.3003459405945152,
           "bins": [
             {
               "upTo": 2.8714107365792767,
-              "factor": 1.6589244214716585,
+              "factor": 1.666811683146911,
               "samples": 133
             },
             {
-              "upTo": 4.11111111111111,
-              "factor": 1.0067603389881463,
+              "upTo": 4.0932249322493215,
+              "factor": 1.0127553564687224,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 0.7222123612430981,
+              "factor": 0.7134750100473751,
               "samples": 134
             }
           ]
         },
         {
           "unit": "cards_ft",
-          "factor": 1.4902395280398277,
+          "factor": 1.4960616820277874,
           "samples": 400,
-          "meanDelta": 0.0287245336604119,
-          "meanAbsDelta": 1.450374110281204,
-          "dispersion": 1.4033399736354542,
+          "meanDelta": 0.021491413840246013,
+          "meanAbsDelta": 1.4501611256985383,
+          "dispersion": 1.4683318854663503,
           "bins": [
             {
-              "upTo": 0.8717948717948717,
+              "upTo": 0.8717948717948719,
               "factor": 3,
               "samples": 133
             },
             {
-              "upTo": 1.4444444444444444,
-              "factor": 1.7873914851504766,
+              "upTo": 1.4444444444444442,
+              "factor": 1.7451665410523423,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 0.8771674111189847,
+              "factor": 0.9011900449806836,
               "samples": 134
             }
           ]
         },
         {
           "unit": "fouls_ft",
-          "factor": 1.0075435148983187,
+          "factor": 1.0102288635853565,
           "samples": 400,
-          "meanDelta": 0.43802865448775335,
-          "meanAbsDelta": 3.4807634439873745,
-          "dispersion": 2.0257876866864977,
+          "meanDelta": 0.4812149266359204,
+          "meanAbsDelta": 3.4816304087941194,
+          "dispersion": 2.0565324188103866,
           "bins": [
             {
               "upTo": 8.565400843881855,
-              "factor": 1.1433237150812778,
+              "factor": 1.1438146348060618,
               "samples": 133
             },
             {
-              "upTo": 12.166666666666668,
-              "factor": 0.987811298329121,
+              "upTo": 12.166666666666666,
+              "factor": 0.9973381985823656,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 0.9667084404064508,
+              "factor": 0.9660489893266506,
               "samples": 134
             }
           ]
         },
         {
           "unit": "goals_1h",
-          "factor": 1.3062897871634833,
+          "factor": 1.2436855105510864,
           "samples": 400,
-          "meanDelta": -0.03444659476669432,
-          "meanAbsDelta": 0.7303481171290681,
-          "dispersion": 1.0010369991865797,
+          "meanDelta": -0.07451822501354488,
+          "meanAbsDelta": 0.7071425010439478,
+          "dispersion": 1,
           "bins": [
             {
-              "upTo": 0.5979999999999999,
-              "factor": 1.2720764503853592,
+              "upTo": 0.5951999999999997,
+              "factor": 1.197362511719719,
               "samples": 133
             },
             {
-              "upTo": 0.7247211538461539,
-              "factor": 1.2575589819571857,
+              "upTo": 0.7279999999999998,
+              "factor": 1.1702739382895793,
               "samples": 133
             },
             {
               "upTo": null,
-              "factor": 1.348207643492109,
+              "factor": 1.319477592944609,
               "samples": 134
             }
           ]
         },
         {
           "unit": "goals_ft",
-          "factor": 1.1932685218585888,
+          "factor": 1.1801399667132744,
           "samples": 400,
-          "meanDelta": -0.14454827755036828,
-          "meanAbsDelta": 1.2847533641867563,
-          "dispersion": 1.0372438581085237,
+          "meanDelta": -0.16192611576350868,
+          "meanAbsDelta": 1.2641682204447613,
+          "dispersion": 1.0240938034380198,
           "bins": [
             {
-              "upTo": 2.0020000000000002,
-              "factor": 1.2800366435176334,
+              "upTo": 1.9839999999999998,
+              "factor": 1.255735385998288,
               "samples": 133
             },
             {
               "upTo": 2.1364519230769234,
-              "factor": 1.1569164717912226,
+              "factor": 1.1403976019476119,
               "samples": 133
             },
             {
@@ -10450,8 +10489,8 @@
         }
       ],
       "samples": {
-        "pending": 218,
-        "measured": 2628
+        "pending": 167,
+        "measured": 2642
       }
     },
     "configured": {
