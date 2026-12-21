@@ -8,7 +8,7 @@ import { namesLikelyMatch, normalizeTeamName } from './teamNameMatch';
 
 const TEAM_BASE = 'https://raw.githubusercontent.com/idrissechaibi-alt/adlane-app/main/data/team-stats';
 const ESPN = 'https://site.api.espn.com/apis/v2/sports/soccer';
-const STANDINGS_TTL_MS = 3 * 3600_000;
+const STANDINGS_TTL_MS = 15 * 60_000;
 const TEAM_TTL_MS = 6 * 3600_000;
 
 export interface LeagueDef {

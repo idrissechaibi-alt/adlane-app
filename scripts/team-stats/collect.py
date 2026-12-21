@@ -11,7 +11,7 @@ Incrémental : un match déjà présent dans le fichier d'une équipe n'est pas
 re-téléchargé. Usage : python3 collect.py [--season-start 2026-07-01] [--limit-teams N]
 """
 import argparse, json, os, re, sys, time, urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'team-stats')
 REF_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'referees')
@@ -345,6 +345,8 @@ def match_note(m):
     elif m.get('redCards') and m['redCards'][1]:
         parts.append("adversaire réduit à dix")
     ht = m['halftime']
+    if m.get('noHalftime'):
+        ht = {'for': 0, 'against': 0}
     if ht['for'] < ht['against'] and f > a:
         parts.append("retournement après la pause")
     elif ht['for'] > ht['against'] and f < a:
@@ -382,8 +384,8 @@ def build_analysis(matches):
         return {'matches': len(v), 'pointsPerGame': _r(pts / len(v)), 'goalsFor': _r(_avg([m['goals']['for'] for m in v])), 'goalsAgainst': _r(_avg([m['goals']['against'] for m in v]))}
 
     # Timing des buts
-    gf = [x for m in ms for x in m['goalMinutes']['for']]
-    ga = [x for m in ms for x in m['goalMinutes']['against']]
+    gf = [x for m in ms if not m.get('noHalftime') for x in m['goalMinutes']['for']]
+    ga = [x for m in ms if not m.get('noHalftime') for x in m['goalMinutes']['against']]
     buckets = ['0-15', '16-30', '31-45', '46-60', '61-75', '76-90+']
 
     def bucket_counts(lst):
@@ -425,10 +427,10 @@ def build_analysis(matches):
         if len(vals) < 4:
             return None
         return {str(l): {'over': sum(1 for v in vals if v > l), 'of': len(vals)} for l in lines}
-    goals_1h = [m['halftime']['for'] + m['halftime']['against'] for m in ms]
+    goals_1h = [m['halftime']['for'] + m['halftime']['against'] for m in ms if not m.get('noHalftime')]
     lines = {
         'goals_ft': {str(l): {'over': sum(1 for t in tot if t > l), 'of': n} for l in (1.5, 2.5, 3.5)},
-        'goals_1h': {str(l): {'over': sum(1 for t in goals_1h if t > l), 'of': n} for l in (0.5, 1.5)},
+        'goals_1h': {str(l): {'over': sum(1 for t in goals_1h if t > l), 'of': len(goals_1h)} for l in (0.5, 1.5)},
         'corners_ft': line_rates('ft', 'corners', (8.5, 9.5, 10.5, 11.5)),
         'corners_1h': line_rates('h1', 'corners', (3.5, 4.5, 5.5)),
         'cards_ft': line_rates('ft', None, (3.5, 4.5, 5.5), _cards),
@@ -561,10 +563,46 @@ def load_team(tid):
     return None
 
 
+def fallback_ronde(args):
+    """FotMob injoignable (403) : la ronde (ESPN puis 365Scores) met à jour les équipes déjà suivies."""
+    import ronde
+    with open(os.path.join(ROOT, 'index.json')) as f:
+        prev_index = json.load(f)
+    tracked = {t['id']: t for t in prev_index['teams']}
+    store = {tid: load_team(tid) for tid in tracked}
+    last = min(((t.get('lastMatch') or args.season_start)[:10] for t in tracked.values()))
+    since = max(datetime.fromisoformat(last).date() - timedelta(days=2), (datetime.now(timezone.utc) - timedelta(days=args.max_days)).date())
+    print(f'FotMob indisponible : ronde de sources depuis {since}')
+    added = ronde.run(store, tracked, since)
+    if not added:
+        print('ronde : rien de nouveau', file=sys.stderr)
+        if args.strict:
+            sys.exit(1)
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    index = {'updatedAt': now if added else prev_index['updatedAt'], 'source': 'FotMob+ESPN+365Scores', 'seasonStart': args.season_start, 'teams': []}
+    for tid, t in tracked.items():
+        st = store[tid]
+        ms = sorted(st['matches'], key=lambda m: m['date'] or '')
+        changed = len(ms) != t['matches']
+        for m in ms:
+            m['note'] = match_note(m)
+        st.update({'matches': ms, 'analysis': build_analysis(ms), 'updatedAt': now if changed else t.get('updatedAt', now)})
+        if changed:
+            with open(os.path.join(ROOT, 'teams', f'{tid}.json'), 'w') as f:
+                json.dump(st, f, separators=(',', ':'), ensure_ascii=False)
+        index['teams'].append({**t, 'matches': len(ms), 'lastMatch': ms[-1]['date'] if ms else None, 'updatedAt': st['updatedAt']})
+    with open(os.path.join(ROOT, 'index.json'), 'w') as f:
+        json.dump(index, f, separators=(',', ':'), ensure_ascii=False)
+    build_referees(store)
+    print(f'terminé (ronde) : {added} fiches ajoutées')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--season-start', default='2026-07-01')
     ap.add_argument('--limit-teams', type=int, default=0)
+    ap.add_argument('--max-days', type=int, default=60)
+    ap.add_argument('--strict', action='store_true')
     args = ap.parse_args()
     os.makedirs(os.path.join(ROOT, 'teams'), exist_ok=True)
 
@@ -589,6 +627,8 @@ def main():
             if lname not in e['leagues']:
                 e['leagues'].append(lname)
         print(f'{lname}: {len(rows)} équipes')
+    if not teams:
+        return fallback_ronde(args)
     ids = sorted(teams)
     if args.limit_teams:
         ids = ids[:args.limit_teams]
