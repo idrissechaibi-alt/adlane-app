@@ -15,7 +15,7 @@ import {
 import { AppState, Dimensions, InteractionManager, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MarketTrendChart from '../components/MarketTrendChart';
-import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readPredictionOutcomes, historyDays, readAccuracySnapshots } from '../core/learnStore';
+import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, getTrendReport, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readPredictionOutcomes, historyDays, readAccuracySnapshots } from '../core/learnStore';
 import { getAllBets, getAllLessons, getAllCalibrations, getDailyReports } from '../database/storage';
 import { MARKET_TITLES, computeAllBetsCalibrations } from '../core/calibration';
 import { LegExplanation, Pattern, describePattern, getPatterns, patternStatus, readExplanations } from '../core/patternEngine';
@@ -257,6 +257,25 @@ export default function EvolutionScreen() {
       })}
     </View>
   );
+
+  const renderTrendReport = () => {
+    const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` : '—');
+    const line = (name: string, g: { n: number; won: number; predicted: number }) =>
+      `${name} : ${g.n} paris · réussite ${pct(g.won, g.n)}${g.n > 0 ? ` (annoncé ${Math.round((g.predicted / g.n) * 100)} %)` : ''}`;
+    return (
+      <View style={styles.oddsCard}>
+        <Text style={styles.oddsTitle}>Tendances des équipes : ça aide ?</Text>
+        <Text style={styles.oddsLine}>Paris de comptage réglés (corners, cartons, fautes, buts…) à cote 1,40 ou plus, selon que la tendance des deux équipes a servi au calcul.</Text>
+        {getTrendReport().map((r) => (
+          <View key={r.label} style={{ marginTop: 6 }}>
+            <Text style={styles.oddsWhy}>{r.label}</Text>
+            <Text style={styles.oddsLine}>{line('Avec tendance', r.withTrend)}</Text>
+            <Text style={styles.oddsLine}>{line('Sans tendance', r.withoutTrend)}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  };
 
   const refreshLiveCounters = () => {
     void refreshWebAccess();
@@ -575,6 +594,7 @@ export default function EvolutionScreen() {
       {renderOddsAlignment()}
       {renderExactDeltas()}
       {renderSituation()}
+      {renderTrendReport()}
       {fictionalCounter && (
         <View style={styles.liveCounterRow}>
           <Ionicons name="radio-button-on" size={10} color="#7BD88F" />

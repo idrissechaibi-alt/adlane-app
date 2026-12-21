@@ -605,6 +605,33 @@ export interface InPlayProposal {
   strategy?: string;
 }
 
+/** Réussite des paris de comptage selon que la tendance des deux équipes (fichiers de stats) a servi ou non au calcul. */
+export interface TrendReportRow {
+  label: string;
+  real: boolean;
+  withTrend: { n: number; won: number; predicted: number };
+  withoutTrend: { n: number; won: number; predicted: number };
+}
+
+export function getTrendReport(): TrendReportRow[] {
+  const acc = (real: boolean) => {
+    const w = { n: 0, won: 0, predicted: 0 };
+    const o = { n: 0, won: 0, predicted: 0 };
+    for (const p of readInPlayProposals()) {
+      if ((p.real !== false) !== real) continue;
+      for (const l of p.legs) {
+        if (!l.settled || l.voided || !l.projection || legOdds(l) < CURVE_MIN_ODDS) continue; // marchés de comptage seulement
+        const t = l.evidence.includes('Tendance des deux équipes') ? w : o;
+        t.n++;
+        t.predicted += l.prob;
+        if (l.won) t.won++;
+      }
+    }
+    return { withTrend: w, withoutTrend: o };
+  };
+  return [{ label: 'Pipe réel', real: true, ...acc(true) }, { label: 'Fictif', real: false, ...acc(false) }];
+}
+
 // ==================== COURBE D'ÉVOLUTION PAR MARCHÉ ====================
 
 /** Un point de courbe : une journée, un marché. */
