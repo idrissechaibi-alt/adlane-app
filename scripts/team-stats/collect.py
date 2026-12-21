@@ -583,10 +583,11 @@ def fallback_ronde(args):
     for tid, t in tracked.items():
         st = store[tid]
         ms = sorted(st['matches'], key=lambda m: m['date'] or '')
-        changed = len(ms) != t['matches']
         for m in ms:
             m['note'] = match_note(m)
-        st.update({'matches': ms, 'analysis': build_analysis(ms), 'updatedAt': now if changed else t.get('updatedAt', now)})
+        analysis = build_analysis(ms)
+        changed = len(ms) != t['matches'] or analysis != st.get('analysis')   # xG ajouté après coup compris
+        st.update({'matches': ms, 'analysis': analysis, 'updatedAt': now if changed else t.get('updatedAt', now)})
         if changed:
             with open(os.path.join(ROOT, 'teams', f'{tid}.json'), 'w') as f:
                 json.dump(st, f, separators=(',', ':'), ensure_ascii=False)

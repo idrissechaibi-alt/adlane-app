@@ -311,6 +311,46 @@ def s365_records(src, stub, resolve):
 
 
 # ---------------------------------------------------------------------------
+# football-data.co.uk : xG par match des 5 grands championnats (≈ 1 semaine de retard), pour compléter les fiches ESPN/365Scores.
+FD_CSV = ['E0', 'SP1', 'I1', 'D1', 'F1']
+
+
+def enrich_xg(store, resolve, src):
+    import csv
+    import io
+    done = 0
+    for code in FD_CSV:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'https://www.football-data.co.uk/mmz4281/2627/{code}.csv', headers=UA), timeout=30) as r:
+                text = r.read().decode('utf-8', 'ignore').lstrip('\ufeff')
+        except Exception as e:  # noqa: BLE001
+            print(f'  ! xG {code}: {e}', file=sys.stderr)
+            continue
+        for row in csv.DictReader(io.StringIO(text)):
+            try:
+                d = datetime.strptime(row['Date'], '%d/%m/%Y').date()
+                hx, ax = float(row['HxG']), float(row['AxG'])
+            except (KeyError, ValueError):
+                continue
+            ids = [resolve(row['HomeTeam']), resolve(row['AwayTeam'])]
+            for i, tid in enumerate(ids):
+                if tid not in store or ids[1 - i] is None:
+                    continue
+                for m in store[tid]['matches']:
+                    ft = (m.get('stats') or {}).get('ft')
+                    if ft is None or 'expected_goals_xg' in ft or m['opponent']['id'] != ids[1 - i]:
+                        continue
+                    try:
+                        md = datetime.fromisoformat(m['date'].replace('Z', '+00:00')).date()
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if abs((md - d).days) <= 1:
+                        ft['expected_goals_xg'] = [hx, ax] if i == 0 else [ax, hx]
+                        m['xgSource'] = 'football-data.co.uk'
+                        done += 1
+    return done
+
+
 def run(store, tracked, since, log=print):
     """Ajoute à `store` ({tid: {'matches': [...]}}) les matchs terminés depuis `since` (date). Retourne le nombre de fiches ajoutées."""
     resolve = Resolver(tracked)
@@ -377,5 +417,7 @@ def run(store, tracked, since, log=print):
                 store[tid]['matches'].append(rec)
                 added += 1
         day += timedelta(days=1)
+    xg = enrich_xg(store, resolve, None)
+    log(f'xG ajouté à {xg} fiches (football-data.co.uk)')
     log(f'ronde : {added} fiches ajoutées — ' + ', '.join(f'{s.name}: {s.served} matchs' + (' (hors service)' if s.benched else '') for s in (espn, s365)))
     return added
