@@ -2,14 +2,14 @@
 //
 // Constat (20/10) : les combinés réels ne gagnent que 30 % (20 sur 67) quand les paris simples réels gagnent 61 %. Le réel
 // ne propose donc plus de combiné tant que le fictif n'a pas PROUVÉ qu'une façon de les choisir (une « recette ») dépasse
-// 65 % sur 500 combinés ou plus (règle du 19/12 : combinés de 3 jambes seulement).
+// 65 % sur 500 combinés ou plus (règle du 19/12 pour les combinés de 3, étendue aux combinés de 2 le 21/12).
 //
 // Comment le fictif s'entraîne : à partir de ses paris simples (aucun pari de plus, aucun doublon dans les courbes ni la
 // calibration), il compose des combinés VIRTUELS créneau par créneau (matchs du même moment, une jambe par match) avec
 // chacune des recettes ci-dessous, et note si chaque combiné serait passé. Seuls comptent les matchs suivis EN DIRECT à
 // partir du démarrage de l'entraînement (choix de l'utilisateur, 23/10) : aucun rattrapage sur l'historique, les 200 combinés
 // se font sur des matchs à venir. Une recette =
-//   taille (3 jambes depuis le 19/12) · probabilité minimale d'une jambe · familles de marchés autorisées · sens (moins / plus).
+//   taille (2 ou 3 jambes) · probabilité minimale d'une jambe · familles de marchés autorisées · sens (moins / plus).
 // Les jambes sont choisies pour maximiser la probabilité du combiné, avec la cote minimale de l'utilisateur : cote ≥ 1,4,
 // donc probabilité combinée ≤ 71 % (en dessous de 1,4 le combiné n'est pas jouable).
 //
@@ -39,8 +39,8 @@ const RECENT_MIN_RATE = 0.5;
 /** Cote minimale d'un combiné jouable : probabilité combinée au plus 1 / 1,4. */
 export const MAX_COMBINED_PROB = 1 / 1.4;
 
-// Combinés de 3 seulement (demande du 19/12) ; les statistiques des anciennes recettes à 2 jambes restent stockées, jamais utilisées.
-const SIZES: Array<2 | 3> = [3];
+// Combinés de 3 (demande du 19/12) et de 2 (demande du 21/12) : même règle de validation, chaque taille compte à part.
+const SIZES: Array<2 | 3> = [2, 3];
 const MIN_PROBS = [0.6, 0.65, 0.7, 0.75];
 const FAMILIES: ComboFamily[] = ['tous', 'buts', 'compteurs', 'sans1x2'];
 const SIDES: ComboSide[] = ['tous', 'moins', 'plus'];
@@ -257,8 +257,11 @@ export async function trainCombos(maxSlots = 800): Promise<{ slots: number; comb
 }
 
 /** Avancée vers la règle des combinés (plus de 50 % sur 200 combinés ou plus) : meilleure recette du moment, même très jeune. */
+type Leader = { id: string; n: number; won: number; rate: number; recentRate: number | null };
 export async function getComboProgress(): Promise<{
-  leader: { id: string; n: number; won: number; rate: number; recentRate: number | null } | null;
+  leader: Leader | null;
+  /** Meilleure recette de chaque taille (combinés de 2 et de 3 jambes comptés à part). */
+  bySize: Record<number, { leader: Leader | null; validated: number; recipes: number }>;
   needed: number;
   target: number;
   validated: number;
@@ -274,7 +277,18 @@ export async function getComboProgress(): Promise<{
     // Meilleure borne basse de Wilson : une recette à 3 sur 3 ne passe pas devant une recette à 60 % sur 150.
     if (!leader || wilsonLow(s.won, s.n) > wilsonLow(leader.won, leader.n)) leader = { id: r.id, n: s.n, won: s.won, rate: rateOf(s), recentRate: s.recent.length >= 20 ? recentRate(s) : null };
   }
-  return { leader, needed: MIN_COMBOS, target: MIN_RATE, validated: RECIPES.filter((r) => isValidated(st.recipes[r.id])).length, recipes: RECIPES.length, slotsDone: st.done.length, since: st.startedAt };
+  const bySize: Record<number, { leader: Leader | null; validated: number; recipes: number }> = {};
+  for (const size of SIZES) {
+    let l: Leader | null = null;
+    const rs = RECIPES.filter((r) => r.size === size);
+    for (const r of rs) {
+      const x = st.recipes[r.id];
+      if (!x || x.n === 0) continue;
+      if (!l || wilsonLow(x.won, x.n) > wilsonLow(l.won, l.n)) l = { id: r.id, n: x.n, won: x.won, rate: rateOf(x), recentRate: x.recent.length >= 20 ? recentRate(x) : null };
+    }
+    bySize[size] = { leader: l, validated: rs.filter((r) => isValidated(st.recipes[r.id])).length, recipes: rs.length };
+  }
+  return { leader, bySize, needed: MIN_COMBOS, target: MIN_RATE, validated: RECIPES.filter((r) => isValidated(st.recipes[r.id])).length, recipes: RECIPES.length, slotsDone: st.done.length, since: st.startedAt };
 }
 
 /** Résumé pour le rapport du soir et le diagnostic : meilleure recette (même non validée) et recettes validées. */

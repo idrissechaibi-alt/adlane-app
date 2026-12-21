@@ -67,7 +67,7 @@ async function bilanMessage(day: string, todays: InPlayProposal[]): Promise<stri
     lines.push('', `🧩 COMBINÉS (entraînement du fictif sur les matchs en direct depuis le ${since})`);
     if (c.validated.length) {
       const top = [...c.validated].sort((a, b) => b.rate - a.rate)[0];
-      lines.push(`✅ ${c.validated.length} recette(s) validée(s) pour le réel (plus de 65 % sur 500+ combinés de 3). Meilleure : ${label(top.id)} → ${Math.round(top.rate * 100)} % sur ${top.n}.`);
+      lines.push(`✅ ${c.validated.length} recette(s) validée(s) pour le réel (plus de 65 % sur 500+ combinés). Meilleure : ${label(top.id)} → ${Math.round(top.rate * 100)} % sur ${top.n}.`);
     } else if (c.best) {
       lines.push(`⏳ Aucune recette validée : le réel ne propose que des paris simples. La plus proche : ${label(c.best.id)} → ${Math.round(c.best.rate * 100)} % sur ${c.best.n} combinés (${Math.round(c.best.recentRate * 100)} % sur les 100 derniers).`);
     } else {

@@ -54,7 +54,7 @@ export default function EvolutionScreen() {
    * (toujours fiable), pas sur les courbes par marché (qui dépendent du
    * règlement des scores finaux et peuvent rester vides plus longtemps). */
   const [accuracyTrend, setAccuracyTrend] = useState<AccuracyTrend | null>(null);
-  /** Entraînement du fictif aux combinés (règle : plus de 65 % sur 500 combinés de 3) et combinés réels déjà joués. */
+  /** Entraînement du fictif aux combinés (règle : plus de 65 % sur 500 combinés) et combinés réels déjà joués. */
   const [comboInfo, setComboInfo] = useState<{ progress: Awaited<ReturnType<typeof getComboProgress>>; real: { settled: number; won: number } } | null>(null);
   const [marketSeriesFictional, setMarketSeriesFictional] = useState<MarketDayPoint[]>([]);
   /** Dérivée des paris papier déjà réglés (voir autoLearn.ts) — comble les
@@ -1007,11 +1007,17 @@ export default function EvolutionScreen() {
               <View style={styles.comboBarBg}>
                 <View style={[styles.comboBarFill, { width: `${Math.round(done * 100)}%` }]} />
               </View>
-              <Text style={styles.infoText}>
-                {counted} / {c.needed} combinés comptés pour la meilleure recette
-                {c.leader ? ` · réussite ${pct(c.leader.rate)} (objectif plus de ${pct(c.target)})` : ''}
-                {c.leader?.recentRate != null ? ` · 200 derniers : ${pct(c.leader.recentRate)}` : ''}
-              </Text>
+              {[3, 2].map((size) => {
+                const z = c.bySize[size];
+                return (
+                  <Text key={size} style={styles.infoText}>
+                    Combinés de {size} : {z?.leader?.n ?? 0} / {c.needed} comptés pour la meilleure recette
+                    {z?.leader ? ` · réussite ${pct(z.leader.rate)} (objectif plus de ${pct(c.target)})` : ''}
+                    {z?.leader?.recentRate != null ? ` · 100 derniers : ${pct(z.leader.recentRate)}` : ''}
+                    {z && z.validated > 0 ? ` · ${z.validated} validée(s) pour le réel` : ''}
+                  </Text>
+                );
+              })}
               <Text style={styles.infoText}>
                 Recettes validées : {c.validated} sur {c.recipes} · {c.slotsDone} créneaux comptés depuis le {c.since.slice(0, 10)}.
               </Text>
