@@ -50,8 +50,8 @@ export interface CoachAnalysis {
 const STORE_KEY = '@coach_analyses_v1';
 const BUDGET_KEY = '@coach_ai_budget_v1';
 const MAX_STORED = 600;
-/** Plafond d'appels IA par jour : au-delà, le coach local reste seul (quotas gratuits protégés). */
-export const DAILY_AI_BUDGET = 160;
+/** Plafond d'appels IA par jour (Omniroute est auto-hébergé, sans quota à protéger : c'est seulement un garde-fou anti-boucle). Un appel échoué est rendu. */
+export const DAILY_AI_BUDGET = 1000;
 
 const MARKETS: AiMarket[] = ['total_buts', 'buts_1ere_mt', 'btts', 'corners', 'cartons', 'fautes', '1X2'];
 const DIRECTIONS: AiDirection[] = ['plus', 'moins', 'domicile', 'nul', 'exterieur', 'oui', 'non'];
@@ -191,6 +191,15 @@ export async function takeBudget(): Promise<boolean> {
   }
 }
 
+/** Rend un appel dont l'IA n'a rien produit d'exploitable : un échec ne doit pas vider le budget du jour. */
+export async function refundBudget(): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const b = JSON.parse((await AsyncStorage.getItem(BUDGET_KEY)) ?? 'null');
+    if (b?.day === day && b.used > 0) await AsyncStorage.setItem(BUDGET_KEY, JSON.stringify({ day, used: b.used - 1 }));
+  } catch {}
+}
+
 /** Consigne courte (les modèles gratuits ont un contexte limité) : style du coach, règles du verdict, format de réponse. */
 function compactSystemPrompt(coach: CoachProfile): string {
   return [
@@ -307,7 +316,10 @@ export async function runCoachAnalysis(input: AnalyzeInput): Promise<CoachAnalys
       (before ? `TON AVIS D'AVANT-MATCH (à confronter au jeu observé : dis ce qui se confirme et ce qui est démenti)\n${before}\n\n` : '') +
       `DOSSIER DU MATCH\n${briefing.context}`;
     const result = await askOmnirouteUsable(compactSystemPrompt(coach), user, config, (raw) => parseAnalysis(raw));
-    if (!result) return null;
+    if (!result) {
+      await refundBudget();
+      return null;
+    }
     const analysis: CoachAnalysis = {
       key,
       day: input.day,

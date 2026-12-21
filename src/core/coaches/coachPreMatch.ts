@@ -15,7 +15,7 @@ import { clubCoachOf } from './clubCoaches';
 import { coachBriefing } from './knowledgeBase';
 import { loadNotes } from './clubNotes';
 import { loadKnowledgeFeed } from './knowledgeFeed';
-import { parseAnalysis, loadConfig, takeBudget, type AiOpinion } from './coachAnalysis';
+import { parseAnalysis, loadConfig, takeBudget, refundBudget, type AiOpinion } from './coachAnalysis';
 import { gatherMatchWebContext, type WebSource } from './coachWeb';
 import { PREMATCH_STORE_KEY } from './preMatchMemory';
 
@@ -246,6 +246,7 @@ export async function generatePreMatchOpinion(input: PreMatchInput): Promise<Pre
     const trace: OmnirouteAttempt[] = [];
     const res = await askOmnirouteUsable(systemPrompt(coach), parts.join('\n\n'), config, (raw) => parsePreMatch(raw), trace, false, 6, 150_000);
     if (!res) {
+      await refundBudget();
       const why = trace.slice(0, 3).map((a) => `${a.model} : ${a.outcome === 'erreur' ? 'erreur' : a.outcome === 'sans_contenu_utile' ? 'réponse inexploitable' : a.outcome} — ${String(a.detail ?? '').replace(/\s+/g, ' ').slice(0, 90)}`).join(' | ');
       lastFailure.set(key, { at: Date.now(), reason: why ? `aucune réponse exploitable des IA (${why})` : 'aucune réponse exploitable des IA (délai dépassé)' });
       note(key, label, 'echec_ia', lastFailure.get(key)!.reason);
