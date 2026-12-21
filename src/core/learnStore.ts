@@ -555,6 +555,8 @@ export interface InPlayProposalLeg {
   scoreLabel: string;
   /** Valeur projetée vs réelle (marchés de comptage) — voir deltaLearning.ts. */
   projection?: LegProjection;
+  /** Prix Polymarket du même pari au moment de la proposition (lecture seule, sert à comparer : jamais utilisé dans le calcul). */
+  poly?: { p: number; volume: number };
   /** Cote estimée sous le plancher : à poser seulement quand la cote du bookmaker atteint ce minimum. */
   waitForOdds?: { min: number; estimated: number };
   /** Cote estimée au moment de la proposition (celle qui a servi au filtre du plancher) : affichée telle quelle. */
@@ -630,6 +632,23 @@ export function getTrendReport(): TrendReportRow[] {
     return { withTrend: w, withoutTrend: o };
   };
   return [{ label: 'Pipe réel', real: true, ...acc(true) }, { label: 'Fictif', real: false, ...acc(false) }];
+}
+
+/** Paris de l'app qui avaient un prix Polymarket : qui avait raison, l'app ou le marché ? (lecture seule, aucun effet sur les paris). */
+export function getPolyReport(): { n: number; won: number; brierApp: number; brierPoly: number; tiers: { label: string; n: number; poly: number; hit: number }[] } {
+  const rows: { app: number; poly: number; vol: number; y: number }[] = [];
+  for (const p of readInPlayProposals()) {
+    for (const l of p.legs) {
+      if (l.settled && !l.voided && l.poly) rows.push({ app: l.prob, poly: l.poly.p, vol: l.poly.volume, y: l.won ? 1 : 0 });
+    }
+  }
+  const n = rows.length;
+  const avg = (f: (r: (typeof rows)[number]) => number, g = rows) => (g.length ? g.reduce((a, r) => a + f(r), 0) / g.length : 0);
+  const tiers = [[0, 20_000, 'moins de 20 k$'], [20_000, 100_000, '20 à 100 k$'], [100_000, Infinity, 'plus de 100 k$']].map(([lo, hi, label]) => {
+    const g = rows.filter((r) => r.vol >= (lo as number) && r.vol < (hi as number));
+    return { label: label as string, n: g.length, poly: avg((r) => r.poly, g), hit: avg((r) => r.y, g) };
+  });
+  return { n, won: rows.filter((r) => r.y).length, brierApp: avg((r) => (r.app - r.y) ** 2), brierPoly: avg((r) => (r.poly - r.y) ** 2), tiers };
 }
 
 // ==================== COURBE D'ÉVOLUTION PAR MARCHÉ ====================

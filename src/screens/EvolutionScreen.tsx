@@ -15,7 +15,7 @@ import {
 import { AppState, Dimensions, InteractionManager, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MarketTrendChart from '../components/MarketTrendChart';
-import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, getTrendReport, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readPredictionOutcomes, historyDays, readAccuracySnapshots } from '../core/learnStore';
+import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, getTrendReport, getPolyReport, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readPredictionOutcomes, historyDays, readAccuracySnapshots } from '../core/learnStore';
 import { getAllBets, getAllLessons, getAllCalibrations, getDailyReports } from '../database/storage';
 import { MARKET_TITLES, computeAllBetsCalibrations } from '../core/calibration';
 import { LegExplanation, Pattern, describePattern, getPatterns, patternStatus, readExplanations } from '../core/patternEngine';
@@ -257,6 +257,47 @@ export default function EvolutionScreen() {
       })}
     </View>
   );
+
+  const [polyHistory, setPolyHistory] = useState<any | null>(null);
+  useEffect(() => {
+    fetch('https://raw.githubusercontent.com/idrissechaibi-alt/adlane-app/main/data/polymarket/summary.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setPolyHistory(j))
+      .catch(() => {});
+  }, []);
+
+  const renderPolymarket = () => {
+    const live = getPolyReport();
+    return (
+      <View style={styles.oddsCard}>
+        <Text style={styles.oddsTitle}>Polymarket : le marché a-t-il raison ? (lecture seule)</Text>
+        <Text style={styles.oddsLine}>Prix Polymarket = probabilité directe, sans marge. Rien n'est utilisé dans tes paris : on mesure d'abord.</Text>
+        <Text style={styles.oddsWhy}>Sur tes paris</Text>
+        {live.n === 0 ? (
+          <Text style={styles.oddsLine}>Aucun pari réglé avec un prix Polymarket pour l'instant (1X2 et total de buts, quand le match est coté).</Text>
+        ) : (
+          <>
+            <Text style={styles.oddsLine}>{live.n} paris réglés · {Math.round((live.won / live.n) * 100)} % gagnés</Text>
+            <Text style={styles.oddsLine}>Erreur (Brier, plus bas = mieux) : app {live.brierApp.toFixed(3)} · Polymarket {live.brierPoly.toFixed(3)}</Text>
+            {live.tiers.filter((t) => t.n > 0).map((t) => (
+              <Text key={t.label} style={styles.oddsLine}>↳ {t.label} : {t.n} paris · marché {Math.round(t.poly * 100)} % · réussite {Math.round(t.hit * 100)} %</Text>
+            ))}
+          </>
+        )}
+        {polyHistory && (
+          <>
+            <Text style={[styles.oddsWhy, { marginTop: 8 }]}>Historique Polymarket ({polyHistory.n} marchés, prix ~22 h avant le match)</Text>
+            <Text style={styles.oddsLine}>1X2 selon l'argent engagé (écart = réussite réelle − prix) :</Text>
+            {(polyHistory.byVolume1x2 ?? []).map((b: any) => (
+              <Text key={b.range} style={styles.oddsLine}>
+                ↳ {b.range.replace('-1000000000', '+').replace(/-/, ' à ')} $ : {b.n} marchés · prix {Math.round(b.predicted * 100)} % · réel {Math.round(b.hit * 100)} % ({b.gap > 0 ? '+' : ''}{Math.round(b.gap * 100)} pt)
+              </Text>
+            ))}
+          </>
+        )}
+      </View>
+    );
+  };
 
   const renderTrendReport = () => {
     const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` : '—');
@@ -595,6 +636,7 @@ export default function EvolutionScreen() {
       {renderExactDeltas()}
       {renderSituation()}
       {renderTrendReport()}
+      {renderPolymarket()}
       {fictionalCounter && (
         <View style={styles.liveCounterRow}>
           <Ionicons name="radio-button-on" size={10} color="#7BD88F" />

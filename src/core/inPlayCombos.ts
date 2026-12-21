@@ -114,6 +114,7 @@ import { StrategyContext, evaluateStrategies, oddsFromExpectedGoals } from './st
 import { SofaPeriodStats } from '../api/footballDataAPIs/sofaScore';
 import { DeltaUnit, LegProjection, PLAUSIBLE_MAX, describeCorrection, ensureDeltaSamplesLoaded, flushShadowProjections, getDeltaCorrection, projectFullMatchCount, recordShadowProjection, factorForRemaining, situationMultiplier } from './deltaLearning';
 import { getRefOdds, legLineOffered, refOddsForLeg } from '../api/footballDataAPIs/refOdds';
+import { polyForLeg, refreshPolymarket } from './polymarket';
 import { backupTotalGoalsOdds } from '../api/footballDataAPIs/backupOdds';
 import { ensureRefCorrections, recordRefComparison } from './oddsLoop';
 import { toX1Odds, CountInfo, MIN_ESTIMATED_ODDS, OddsContext, ensureOddsLoaded, estimateLegOdds, featuresOf, parseLine, setOddsWatch } from './oddsLearning';
@@ -1122,6 +1123,7 @@ function toProposalLeg(item: LegWithContext): InPlayProposalLeg {
     awayTeam: item.match.awayTeam,
     scoreLabel: `${item.live.homeGoals}-${item.live.awayGoals}`,
     projection: item.leg.projection,
+    poly: polyForLeg(item.match.homeTeam, item.match.awayTeam, item.leg.market, item.leg.selection),
     waitForOdds: item.leg.waitForOdds,
     estOdds: item.leg.estOdds,
   };
@@ -2147,6 +2149,7 @@ export async function runLiveStatsScan(liveFixtures: LiveFixture[]): Promise<num
 }
 
 export async function runRealInPlayTick(liveFixtures: LiveFixture[]): Promise<number> {
+  void refreshPolymarket(); // lecture seule, sans attendre : le cache sert aux propositions de ce tour ou du suivant
   await ensureDeltaSamplesLoaded();
   await runLiveStatsScan(liveFixtures).catch(() => 0);
   await ensureRemovedLoaded();
@@ -2195,6 +2198,7 @@ export async function runInPlayComboTick(
   /** false au tour rapide (réel) : programme fictif relu tel quel (jamais reconstruit) et vérifications bornées à 75 s. */
   withFictionalProgram = true
 ): Promise<InPlayComboTickResult> {
+  void refreshPolymarket();
   xgNewThisTick = 0;
   // Budget du scan fictif : au-delà, plus aucun nouveau match n'est lancé
   // (les autres passent au tour suivant) — le tour doit aller jusqu'au bilan.
