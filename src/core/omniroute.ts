@@ -238,7 +238,9 @@ async function callSingleAgent(
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     parsed = JSON.parse(jsonMatch ? jsonMatch[0] : content);
   } catch {
-    parsed = { generalAnalysis: content, markets: [], lessonsApplied: [] };
+    // Pas de JSON : le fournisseur a renvoyé un message d'erreur en guise de réponse (ex. « version non supportée »).
+    // On échoue pour que la ronde passe à la route suivante au lieu d'afficher ce texte comme une analyse.
+    throw new Error(`réponse sans analyse exploitable : ${content.slice(0, 140).replace(/\s+/g, ' ')}`);
   }
 
   return {
