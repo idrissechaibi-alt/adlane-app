@@ -124,7 +124,7 @@ const auMoinsUn = (l) => 1 - Math.exp(-l);
 export function lecture(m, M, t = m.minute) {
   if (!M || !(t >= 5 && t <= 88) || m.joueurs.filter((j) => j.tit).length !== 22 || !m.tirs.length) return null;
   const s = etat(m, t), lam = [0, 1].map((e) => point(signaux(m, s, e, M.V), M.w.avec));
-  const joueurs = m.joueurs.filter((j) => s.la[j.e].has(j.id) && j.poste !== 'Goalkeeper').map((j) => { const f = signauxJoueur(j, s, M.V, lam[j.e]), d = s.duJoueur(j.id); return { id: j.id, nom: j.nom, e: j.e, min: M.V.joueur(j).min, tirs: d.t, tc: d.tc, xg: +d.xg.toFixed(2), but: auMoinsUn(point(f, M.w.b)), cadre: auMoinsUn(point(f, M.w.tc)) }; });
+  const joueurs = m.joueurs.filter((j) => s.la[j.e].has(j.id) && j.poste !== 'Goalkeeper').map((j) => { const f = signauxJoueur(j, s, M.V, lam[j.e]), d = s.duJoueur(j.id); return { id: j.id, nom: j.nom, e: j.e, min: M.V.joueur(j).min, buts: butsDe(m, j.id, t), tirs: d.t, tc: d.tc, xg: +d.xg.toFixed(2), but: auMoinsUn(point(f, M.w.b)), cadre: auMoinsUn(point(f, M.w.tc)) }; });
   return { minute: t, lam, joueurs, sortis: m.ev.filter((v) => v.k === CHANGEMENT && v.t <= t).map((v) => m.joueurs.find((j) => j.id === v.x[0])).filter((j) => j && M.V.joueur(j).xg90 >= 0.3).map((j) => ({ nom: j.nom, e: j.e })) };
 }
 /** Ce que Claude lit sur les joueurs d'un grand match. */
@@ -132,6 +132,9 @@ export function raconter(l) {
   const eq = (e) => l.joueurs.filter((j) => j.e === e).sort((a, b) => b.but - a.but).slice(0, 4).map((j) => `${j.nom} (${j.tirs} tir(s), ${j.tc} cadré(s), xG ${j.xg} ; chance de marquer encore ${Math.round(100 * j.but)} %)`).join(', ');
   return `Joueurs dangereux sur le terrain, domicile : ${eq(0)}\nextérieur : ${eq(1)}${l.sortis.length ? `\nAttaquants importants déjà sortis : ${l.sortis.map((j) => `${j.nom} (${j.e ? 'extérieur' : 'domicile'})`).join(', ')}` : ''}\nButs encore attendus d'après les joueurs : ${l.lam[0].toFixed(2)} - ${l.lam[1].toFixed(2)}`;
 }
+const butsDe = (m, id, t = 200) => m.ev.filter((v) => v.k === BUT && v.s !== CSC && v.j === id && v.t <= t).length;
+/** Buts du joueur sur tout le match fini (hors csc) ; null si le match ou le joueur manque. */
+export const butsFinal = (m, id) => (m?.joueurs.some((j) => j.id === id && j.min > 0) ? butsDe(m, id) : null);
 /** Tirs cadrés du joueur sur tout le match fini ; null si le match ou le joueur manque. */
 export const cadresFinal = (m, id) => (m?.joueurs.some((j) => j.id === id && j.min > 0) ? m.tirs.filter((x) => x.j === id && cadre(x)).length : null);
 
@@ -145,6 +148,7 @@ function test() {
   assert.deepEqual([etat(m, 45).la[0].has(2), etat(m, 90).but], [true, [1, 1]]); // rien de ce qui suit la minute n'est vu
   assert.deepEqual([apres(m, 1, 50), apres(m, 3, 50)], [{ b: 0, tc: 1 }, { b: 0, tc: 0 }]); // un csc n'est pas un but du joueur
   assert.deepEqual([cadresFinal(m, 1), cadresFinal(m, 99), cadresFinal(undefined, 1)], [2, null, null]);
+  assert.deepEqual([butsFinal(m, 1), butsFinal(m, 3), butsFinal(undefined, 1)], [1, 0, null]);
   const V = new Valeurs(), avant = V.joueur(m.joueurs[0]).xg90; for (let i = 0; i < 30; i++) V.apprendre({ ...m, joueurs: m.joueurs.map((j) => ({ ...j, xg: j.id === 1 ? 0.9 : 0 })) });
   assert.ok(V.joueur(m.joueurs[0]).xg90 > avant && V.joueur(m.joueurs[1]).xg90 < avant);
   assert.equal(modele([m]), null); assert.equal(lecture(m, null), null);

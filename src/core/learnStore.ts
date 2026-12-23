@@ -49,6 +49,7 @@ export const TRACKED_MARKETS = [
   { key: 'corners_equipe', label: 'Corners par équipe' },
   { key: 'tirs_equipe', label: 'Tirs cadrés par équipe' },
   { key: 'prochain_but', label: 'Prochain but' },
+  { key: 'buteur', label: 'Buteur' },
 ] as const;
 
 export type TrackedMarket = (typeof TRACKED_MARKETS)[number]['key'];

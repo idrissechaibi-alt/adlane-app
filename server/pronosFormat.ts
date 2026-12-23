@@ -18,7 +18,7 @@ export function selectionDe(b: PariPc, home: string, away: string): string {
   if (quoi === 'buts') return `${cote} de ${ligne} buts (total match)`;
   if (quoi === 'dom') return `${cote} de ${ligne} but(s) — ${home} (domicile)`;
   if (quoi === 'ext') return `${cote} de ${ligne} but(s) — ${away} (extérieur)`;
-  if (quoi.startsWith('tc:')) return b.affirmation ?? `${cote} de ${ligne} tir(s) cadré(s)`;
+  if (quoi.startsWith('tc:') || quoi.startsWith('bu:')) return b.affirmation ?? 'Pari sur un joueur';
   if (quoi.startsWith('prochain:')) { const eq = quoi === 'prochain:dom' ? home : away; return oui ? `Prochain but : ${eq}` : `Prochain but : pas ${eq}`; }
   if (quoi === 'mt') return `${cote} de ${ligne} but(s) en 1ère mi-temps`;
   if (quoi === 'cd') return `${cote} de ${ligne} corners — ${home} (domicile)`;

@@ -252,6 +252,7 @@ export default function DailyPlanScreen() {
     corners_equipe: 'corners',
     tirs_equipe: 'shots_on_target',
     prochain_but: 'OU_2_5',
+    buteur: 'OU_2_5',
   };
 
   /**

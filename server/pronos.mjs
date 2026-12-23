@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
-import { cadresFinal, completer, enCours, lecture, lireMatch, lireMatchs, modele, raconter } from './joueurs.mjs';
+import { butsFinal, cadresFinal, completer, enCours, lecture, lireMatch, lireMatchs, modele, raconter } from './joueurs.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 
@@ -398,6 +398,7 @@ function test() {
   assert.deepEqual([verite('mt>1.5', finB), verite('cd>4.5', finB, 2), verite('ce>4.5', finB, 1), verite('fautes>21.5', finB, 9)], [false, true, false, false]);
   const lj = { minute: 40, joueurs: [{ id: 7, nom: 'A', e: 0, min: 900, tirs: 2, tc: 1, cadre: 0.61 }, { id: 8, nom: 'B', e: 1, min: 90, tirs: 0, tc: 0, cadre: 0.64 }, { id: 9, nom: 'C', e: 1, min: 900, tirs: 0, tc: 0, cadre: 0.3 }] }, mj = { id: 'M', league: 'L', home: 'H', away: 'X', score: '0-0' };
   assert.deepEqual([pariJoueur(mj, lj, 5).q, pariJoueur(mj, lj, 5).reel, pariJoueur(mj, lj, 5, { ...REGLES_DEPART, joueurs: true }).reel], ['tc:7>1.5', false, true]);
+  const bj = (but) => pariButeur(mj, { minute: 40, joueurs: [{ ...lj.joueurs[0], but, buts: 1, xg: 0.5 }] }, 5); assert.deepEqual([bj(0.3).q, bj(0.3).reel, bj(0.24)], ['bu:7>1.5', false, null]);
   assert.equal(calculerRegles(fb(200, 0.6, 120, 'tirs_cadres')).joueurs, true); assert.equal(calculerRegles(fb(199, 0.6, 120, 'tirs_cadres')).joueurs, false);
   assert.deepEqual(limiter([{ match: 'M', q: 'tc:7>1.5', reel: false }], Array.from({ length: 4 }, (_, i) => ({ match: 'M', q: `k${i}`, reel: true }))).length, 1); // un pari fictif ne prend pas la place d'un réel
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.58, REGLES_DEPART)], [true, false, false, false, false, true]);
@@ -506,6 +507,12 @@ export function pariJoueur(m, l, idMatch, R = REGLES_DEPART) {
   const q = `tc:${j.id}>${j.tc + 0.5}`;
   return { id: `${m.id}|${l.minute}|${q}|o`, match: m.id, quand: l.minute, ligue: m.league, reel, minute: l.minute, score: m.score, marche: 'tirs_cadres', affirmation: `Plus de ${j.tc + 0.5} tir(s) cadré(s) — ${j.nom} (${j.e ? m.away : m.home})`, sens: 'o', prob: +j.cadre.toFixed(3), raison: `${j.tirs} tir(s) dont ${j.tc} cadré(s) à la ${l.minute}e`, q, n0: j.tc, j365: idMatch };
 }
+/** Pari « ce joueur marque (encore) » : toujours fictif, le plus probable du match, à partir de 25 % (choix de l'utilisateur, 23/12). */
+export function pariButeur(m, l, idMatch) {
+  const [j] = l.joueurs.filter((k) => k.min >= 450 && k.but >= 0.25 && k.but <= 1 / 1.5).sort((a, b) => b.but - a.but); if (!j) return null;
+  const q = `bu:${j.id}>${j.buts + 0.5}`;
+  return { id: `${m.id}|${l.minute}|${q}|o`, match: m.id, quand: l.minute, ligue: m.league, reel: false, minute: l.minute, score: m.score, marche: 'buteur', affirmation: `Buteur : ${j.nom} marque${j.buts ? ' encore' : ''} (${j.e ? m.away : m.home})`, sens: 'o', prob: +j.but.toFixed(3), raison: `${j.tirs} tir(s), xG ${j.xg} à la ${l.minute}e`, q, n0: j.buts, j365: idMatch };
+}
 /** 4 paris au plus par match, un seul par type de pari : jamais deux fois le même, jamais deux qui se contredisent. */
 export function limiter(nouveaux, dejaPris) {
   const pris = [...dejaPris], ok = [];
@@ -554,7 +561,7 @@ async function direct() {
     const F365 = new Map(lireMatchs().slice(-400).map((m) => [m.id, m]));
     for (const d of [-5, -4, -3, -2, -1, 0]) {
       const l = lireParis(jourUTC(d)); let n = 0;
-      const apres = l.map((b) => { const tc = b.gagne == null && b.j365 ? cadresFinal(F365.get(b.j365), Number(b.q.slice(3).split('>')[0])) : null; if (tc != null) { n++; return { ...b, gagne: tc > Number(b.q.split('>')[1]) }; } const v = b.gagne == null && !b.j365 && F.has(b.match) ? verite(b.q, F.get(b.match), b.n0, S.get(b.match)?.filter((x) => x.ts > b.at)) : null; if (v == null) return b; n++; return { ...b, gagne: (b.sens === 'o') === v }; });
+      const apres = l.map((b) => { const tc = b.gagne == null && b.j365 ? (b.marche === 'buteur' ? butsFinal : cadresFinal)(F365.get(b.j365), Number(b.q.slice(3).split('>')[0])) : null; if (tc != null) { n++; return { ...b, gagne: tc > Number(b.q.split('>')[1]) }; } const v = b.gagne == null && !b.j365 && F.has(b.match) ? verite(b.q, F.get(b.match), b.n0, S.get(b.match)?.filter((x) => x.ts > b.at)) : null; if (v == null) return b; n++; return { ...b, gagne: (b.sens === 'o') === v }; });
       if (n) { ecrireParis(jourUTC(d), apres); dire(`${n} pari(s) réglé(s) du ${jourUTC(d)}`); }
     }
     K = apprendreCorrection(tousParis());
@@ -619,7 +626,7 @@ async function direct() {
       const textes = reperes.map((d) => `Schéma mesuré sur ${d.schema.n} cas : ${nommer(d.schema)}${d.eq == null ? '' : ` (${d.eq ? t.match.away : t.match.home})`} → ${ISSUES[d.schema.issue]} : ${(100 * d.schema.obtenu).toFixed(1)} % au lieu de ${(100 * d.schema.habituel).toFixed(1)} % d'habitude.`);
       for (const e of prets) if (e.m.id === id) e.schemas = textes;
       const tr = trancheDe(s), lj = joueursDe(id, s);
-      if (lj && tr && GRAND(t.match)) { const b = pariJoueur({ id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }, lj.l, lj.id365, R); if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
+      if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
       if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr });
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
@@ -629,7 +636,7 @@ async function direct() {
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
       const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam } : {}) }, q = questions(m, x, tranche, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
     }
-    for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === 'tirs_cadres')) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
+    for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
     if (calculs.length && Date.now() - dernierCalcul > 5 * 60_000) {
       dernierCalcul = Date.now(); const at = new Date().toISOString(), neufs = [], compte = {}; for (const b of tousParis()) if (b.calcul) compte[b.marche] = (compte[b.marche] ?? 0) + 1;

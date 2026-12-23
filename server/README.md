@@ -108,7 +108,7 @@ les buts encore attendus selon les joueurs présents, et la chance de chacun de 
 Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 55 à 67 % (cote 1,50 au moins), tous les
 marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
 Un marché dont le fictif réussit nettement moins qu'annoncé est coupé en réel et revient seul. Tirs cadrés d'un joueur : fictif d'abord,
-réel après 200 résultats fiables. Buteur : estimé pour lire le match, jamais proposé (rarement plus de 30 % de chances).
+réel après 200 résultats fiables. Buteur : fictif seulement, un par match, à partir de 25 % de chances.
 
 ## Entraînement fictif non-stop
 
