@@ -145,6 +145,10 @@ La marge est retirée, les sites sont comparés, et la probabilité finale suit 
 novembre jamais vus, les cotes étaient nettement plus justes que notre calcul (z 4,8). Chaque règlement refait la comparaison ;
 une famille de marchés où les cotes se trompent nettement plus que nous n'est plus corrigée par elles.
 
+Mouvements de cotes (`signaux-cotes.mjs`, test en fictif seulement) : règles fixes, sans apprentissage. Chaque pari fictif note si sa
+cote monte, baisse, s'enchaîne (3 pas) ou est retirée ; aucun pari n'est changé. Le bilan avec et sans la règle est dans
+`<adlane-server>/pronos/signaux-cotes.json` et dans le journal des pronos. Rien ne passe au réel sans l'accord de l'utilisateur.
+
 Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
 minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
 

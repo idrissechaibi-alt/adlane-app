@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
+import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
 import { detecterSituations, direSituation, FICHIER as FICHIER_SITUATIONS, lireSituations, photoDirect } from './situations.mjs';
 import { FICHIER as FICHIER_TOUT } from './tout.mjs';
 import { detecterRythme, direRythme, FICHIER as FICHIER_RYTHME, lireRythme } from './rythme.mjs';
@@ -294,7 +295,7 @@ export function rattacher(lot, rep) {
     const e = lot[r.n - 1];
     if (!e || r.p.length !== e.q.length || r.p.some((p) => !(p >= 0 && p <= 1))) return [];
     return [{ id: e.m.id, quand: e.quand, ligue: e.m.league, reel: GRAND(e.m), minute: e.x.minute, score: `${e.x.home}-${e.x.away}`, modele: rep.modele,
-      q: e.q.map((q, i) => ({ id: q.id, marche: q.marche, texte: q.texte, repere: q.repere, n0: q.n0, claude: r.p[i], vrai: q.vrai, ...(q.pc ? { pc: q.pc, cote: q.cote } : {}) })),
+      q: e.q.map((q, i) => ({ id: q.id, marche: q.marche, texte: q.texte, repere: q.repere, n0: q.n0, claude: r.p[i], vrai: q.vrai, ...(q.pc ? { pc: q.pc, cote: q.cote } : {}), ...(q.mv ? { mv: q.mv } : {}) })),
       choix: r.choix.filter((c) => e.q[c.q - 1]).map((c) => ({ q: c.q - 1, sens: c.sens, raison: c.raison })) }];
   });
 }
@@ -417,6 +418,8 @@ function test() {
   assert.equal(calculerRegles(fb(200, 0.6, 120, 'tirs_cadres')).joueurs, true); assert.equal(calculerRegles(fb(199, 0.6, 120, 'tirs_cadres')).joueurs, false);
   assert.deepEqual(limiter([{ match: 'M', q: 'tc:7>1.5', reel: false }], Array.from({ length: 4 }, (_, i) => ({ match: 'M', q: `k${i}`, reel: true }))).length, 1); // un pari fictif ne prend pas la place d'un réel
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.58, REGLES_DEPART)], [true, false, false, false, false, true]);
+  { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.6, claude: 0.6, n0: 0, mv: 'baisse' }], choix: [{ q: 0, sens: 'o', raison: '' }] }, P = apprendreMelange([]); // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
+    const [a] = retenir({ ...r, reel: false }, P), [b] = retenir({ ...r, reel: true }, P); assert.deepEqual([a.mv, b.mv, a.prob === b.prob], ['contre', undefined, true]); }
   console.log('tests bons');
 }
 
@@ -488,9 +491,9 @@ const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fond
 /** Un pari retenu : choix de Claude dont la probabilité corrigée respecte les règles. */
 export function retenir(r, w, R = REGLES_DEPART) {
   return r.choix.flatMap((c) => {
-    const q = r.q[c.q], m = corriger(melanger(w, q), q, R), p = c.sens === 'o' ? m : 1 - m, cote = q.cote?.[c.sens === 'o' ? 0 : 1];
+    const q = r.q[c.q], m = corriger(melanger(w, q), q, R), p = c.sens === 'o' ? m : 1 - m, cote = q.cote?.[c.sens === 'o' ? 0 : 1], mv = r.reel ? null : vuDuPari(q.mv, c.sens); // mouvement : fictif seulement
     if (!permis(r.reel, q.marche, p, R, cote)) return [];
-    return [{ id: `${r.id}|${r.quand}|${q.id}|${c.sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens: c.sens, prob: +p.toFixed(3), ...(cote ? { cote } : {}), raison: c.raison, q: q.id, n0: q.n0, at: r.at }];
+    return [{ id: `${r.id}|${r.quand}|${q.id}|${c.sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens: c.sens, prob: +p.toFixed(3), ...(cote ? { cote } : {}), ...(mv ? { mv } : {}), raison: c.raison, q: q.id, n0: q.n0, at: r.at }];
   });
 }
 const passes = () => [...lire(ESSAI), ...lire(REGLES)].flatMap((r) => r.q).filter((q) => q.vrai !== null);
@@ -516,7 +519,7 @@ export const apprendreCorrection = (paris) => { const l = paris.filter((b) => b.
 export function pariCalcul(m, x, q, K, pris = [], compte = {}, R = REGLES_DEPART) {
   const [b] = q.flatMap((k) => ['o', 'n'].map((sens) => { const brut = sens === 'o' ? k.repere : 1 - k.repere; const n = sig(K[0] + K[1] * lgt(brut)), p = corriger(sens === 'o' ? n : 1 - n, k, R); return { k, sens, brut, p: sens === 'o' ? p : 1 - p, cote: k.cote?.[sens === 'o' ? 0 : 1] }; }))
     .filter((e) => permis(false, e.k.marche, e.p, REGLES_DEPART, e.cote) && !pris.some((d) => genre(d.q) === genre(e.k.id))).sort((a, c) => (compte[a.k.marche] ?? 0) - (compte[c.k.marche] ?? 0) || c.p - a.p);
-  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
+  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), ...(b.k.mv ? { mv: vuDuPari(b.k.mv, b.sens) } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
 }
 const genre = (q) => (q === 'dom' || q === 'ext' ? '1X2' : q.split(/[>:]/)[0]); // « prochain:dom » et « prochain:ext », « tc:<joueur> » : un seul par match
 /** Pari « ce joueur cadre encore un tir » : le plus sûr du match, fictif tant que les règles ne l'ouvrent pas au réel. */
@@ -590,6 +593,7 @@ async function direct() {
     const avantR = JSON.stringify(R), etat = path.join(OUT, 'regles.json'); let dejaPasse = false; try { dejaPasse = JSON.parse(fs.readFileSync(etat, 'utf8')).bascule; } catch {}
     R = { ...calculerRegles(tousParis(), dejaPasse), sansCotes }; fs.writeFileSync(etat, JSON.stringify({ le: new Date().toISOString(), ...R }));
     if (JSON.stringify(R) !== avantR) dire(`règles : réel à ${R.bascule ? '1,50' : '1,40'} ; fictif le plus sûr ${R.reussis}/${R.surs} ; marchés coupés en réel : ${R.coupes.join(', ') || 'aucun'}`);
+    const bs = bilanSignaux(tousParis()); if (bs) { const f = path.join(OUT, 'signaux-cotes.json'), t = JSON.stringify(bs); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== t) { fs.writeFileSync(f, t); dire(direSignaux(bs)); } }
     if (!neufs.length) return;
     fs.appendFileSync(REGLES, neufs.map((r) => JSON.stringify(r) + '\n').join(''));
     w = apprendreMelange(passes()); // Claude est corrigé dès que de nouveaux résultats arrivent
@@ -663,7 +667,7 @@ async function direct() {
         // Un même match arrive parfois sous deux noms (« Athletic Club » / « Athletic Bilbao ») : un seul prono.
         const memes = (o) => o.quand === quand && o.day === t.day && (memeEquipe(o.home, m.home) || memeEquipe(o.away, m.away));
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
-        const q = avecCotes(questions(m, x, quand, rep, GRAND(m)), c); if (q.length >= 5) prets.push({ m, x, quand, q, joueurs: lj && raconter(lj.l) });
+        const q = avecCotes(questions(m, x, quand, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand, q, joueurs: lj && raconter(lj.l) });
       }
       const reperes = Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecter(h.slice(0, -1), s, schemas) : [];
       for (const d of reperes) { const k = `${id}|${nommer(d.schema)}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) continue; schemasVus.set(k, s.minute); fs.appendFileSync(path.join(OUT, 'schemas-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, schema: nommer(d.schema), issue: d.schema.issue, equipe: d.eq, obtenu: d.schema.obtenu, habituel: d.schema.habituel }) + '\n'); }
@@ -686,7 +690,7 @@ async function direct() {
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
       const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
@@ -699,7 +703,7 @@ async function direct() {
         if (pris.filter((b) => b.match === e.m.id && b.calcul).length >= 2) continue;
         if (pris.some((b) => b.match !== e.m.id && b.match.startsWith(e.m.day) && (memeEquipe(noms(b.match)[0], e.m.home) || memeEquipe(noms(b.match)[1], e.m.away)))) continue; // même match sous un autre nom
         poserForme(connus.filter((k) => k.day < e.m.day), [e.m]);
-        const b = pariCalcul(e.m, e.x, avecCotes(questions(e.m, e.x, e.tr, rep, true), e.c), K, pris.filter((d) => d.match === e.m.id), compte, R); if (b) { neufs.push(...limiter([{ ...b, at }], pris)); compte[b.marche] = (compte[b.marche] ?? 0) + 1; }
+        const b = pariCalcul(e.m, e.x, avecCotes(questions(e.m, e.x, e.tr, rep, true), e.c, e.x), K, pris.filter((d) => d.match === e.m.id), compte, R); if (b) { neufs.push(...limiter([{ ...b, at }], pris)); compte[b.marche] = (compte[b.marche] ?? 0) + 1; }
       }
       for (const jour of new Set(neufs.map((b) => b.match.slice(0, 10)))) ecrireParis(jour, [...lireParis(jour), ...neufs.filter((b) => b.match.startsWith(jour))]);
       const f = tousParis().filter((b) => b.calcul && b.gagne != null);

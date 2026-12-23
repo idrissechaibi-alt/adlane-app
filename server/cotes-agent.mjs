@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { etatCote, garder } from './signaux-cotes.mjs';
 
 const RACINE = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server');
 const SITES = path.join(RACINE, 'cotes-agent.json'), DOSSIER = path.join(RACINE, 'cotes', 'agent');
@@ -62,8 +63,8 @@ export function cotesDe(D, id, s, maintenant = Date.now()) {
 }
 // Poids [nous, cotes] mesurés sur 408 matchs de novembre jamais vus : 0,05 et 1,04 (z 4,8 en faveur des cotes). Nous gardons un dixième.
 export const fondre = (nous, cotes) => sig(0.1 * lgt(Math.min(0.98, Math.max(0.02, nous))) + 0.9 * lgt(cotes));
-/** Ajoute à chaque question la probabilité des cotes (`pc`) et la cote réellement proposée [oui, non]. */
-export const avecCotes = (q, c) => (c?.q ? q.map((k) => (c.q[k.id] ? { ...k, pc: c.q[k.id].p, ...(c.q[k.id].c ? { cote: c.q[k.id].c } : {}) } : k)) : q);
+/** Ajoute à chaque question la probabilité des cotes (`pc`), la cote réellement proposée [oui, non] et son mouvement (`mv`, noté pour le test fictif). */
+export const avecCotes = (q, c, x = null) => (c?.q ? q.map((k) => { const mv = x && etatCote(c.h, k, x); return { ...k, ...(c.q[k.id] ? { pc: c.q[k.id].p, ...(c.q[k.id].c ? { cote: c.q[k.id].c } : {}) } : {}), ...(mv ? { mv } : {}) }; }) : q);
 
 // ---------- Réseau
 const etats = new Map(); // site → { regles, reglesLe, pause }
@@ -126,7 +127,7 @@ async function tour(sites, avant) {
     catch (x) { e.pause = Date.now() + (x.refus ? 30 : 5) * 60_000; if (e.dit !== x.message) { e.dit = x.message; dire(`${site.nom} : ${x.message}, nouvel essai dans ${x.refus ? 30 : 5} min`); } return null; }
   }));
   const D = Object.fromEntries(Object.entries(avant).filter(([, c]) => Date.now() - Date.parse(c.at) < 10 * 60_000));
-  for (const m of matchs) { const l = lus.map((R) => R?.get(m.id)).filter(Boolean), z = l.find((x) => x.score); if (!z) continue; D[m.id] = { at: new Date(z.at).toISOString(), score: z.score, st: z.st, sites: l.length, q: accord(l.map((x) => x.q)) }; }
+  for (const m of matchs) { const l = lus.map((R) => R?.get(m.id)).filter(Boolean), z = l.find((x) => x.score); if (!z) continue; const c = { at: new Date(z.at).toISOString(), score: z.score, st: z.st, sites: l.length, q: accord(l.map((x) => x.q)) }; D[m.id] = { ...c, h: garder(avant[m.id]?.h, c) }; }
   return { D, matchs: matchs.length };
 }
 async function tourner() {
@@ -137,7 +138,7 @@ async function tourner() {
     const debut = Date.now(); try {
       const sites = fs.existsSync(SITES) ? JSON.parse(fs.readFileSync(SITES, 'utf8')).sites.filter((s) => LIRE[s.type] && /^https:\/\//.test(s.base)) : [], r = await tour(sites, D);
       const neuves = Object.entries(r.D).filter(([id, c]) => D[id]?.at !== c.at); D = r.D; fs.writeFileSync(DERNIERES + '.tmp', JSON.stringify(D)); fs.renameSync(DERNIERES + '.tmp', DERNIERES);
-      if (neuves.length) fs.appendFileSync(path.join(DOSSIER, `${new Date().toISOString().slice(0, 10)}.jsonl`), neuves.map(([id, c]) => JSON.stringify({ id, ...c }) + '\n').join(''));
+      if (neuves.length) fs.appendFileSync(path.join(DOSSIER, `${new Date().toISOString().slice(0, 10)}.jsonl`), neuves.map(([id, { h, ...c }]) => JSON.stringify({ id, ...c }) + '\n').join(''));
       const h = new Date().toISOString().slice(0, 13); if (neuves.length && h !== heure) { heure = h; dire(`${neuves.length} match(s) coté(s) sur ${r.matchs} suivi(s)`); } dernier = '';
     } catch (e) { if (e.message !== dernier) { dernier = e.message; dire(`erreur : ${e.message.slice(0, 200)}`); } }
     await new Promise((ok) => setTimeout(ok, Math.max(5_000, 30_000 - (Date.now() - debut))));
