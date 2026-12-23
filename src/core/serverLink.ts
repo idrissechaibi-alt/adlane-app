@@ -15,7 +15,7 @@ import { FREE_LLM_PROVIDERS } from './freeLLMProviders';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetchRepoText, getServerStatus, listRepoDir, phoneShouldStandBy, putRepoText } from './gitAutoSync';
 import { isRunningOnServer } from './serverMode';
-import { readAllLearningFiles, replaceLearningFile, setLegBookOdds } from './learnStore';
+import { readLearningFile, replaceLearningFile, setLegBookOdds } from './learnStore';
 import { recordOddsAndLearn } from './oddsLoop';
 import { markLineAvailable, markLineUnavailable, markMarketOff } from './lineLimits';
 import { saveBet } from '../database/storage';
@@ -172,7 +172,7 @@ export function pullServerData(force = false): Promise<number> {
       for (let i = 1; i <= parts; i++) text += partFile(`${name}.part${i}`).textSync();
       if (name.startsWith('files/')) {
         // Garde-fou : jamais remplacer un fichier local par une version deux fois plus petite (copie du serveur incomplète).
-        const local = readAllLearningFiles().find((f) => `files/${f.name}` === name)?.text;
+        const local = readLearningFile(name.slice('files/'.length));
         if (local && local.length > 1_000_000 && text.length * 2 < local.length) continue;
         replaceLearningFile(name.slice('files/'.length), text);
       }

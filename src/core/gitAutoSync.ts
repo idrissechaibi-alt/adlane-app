@@ -7,7 +7,7 @@ import AsyncStorage from './kvStore';
 import { isRunningOnServer } from './serverMode';
 import { getAllBets, getAllCalibrations, getAllLessons, getDailyReports, restoreSnapshot } from '../database/storage';
 import { fetchWithTimeout } from './httpTimeout';
-import { readAllLearningFiles } from './learnStore';
+import { learningFileNames, readLearningFile } from './learnStore';
 
 const SYNC_CONFIG_KEY = '@github_data_sync_config';
 const LAST_SYNC_KEY = '@last_github_data_sync';
@@ -617,48 +617,67 @@ export async function syncFullBackupToGitHub(force = false): Promise<{ uploaded:
     const last = Number(await AsyncStorage.getItem(FULL_BACKUP_LAST_KEY)) || 0;
     if (!force && Date.now() - last < FULL_BACKUP_MIN_INTERVAL_MS) return { uploaded: 0, unchanged: 0, failed: 0, skipped: 'trop récent' };
 
-    const entries: Array<{ name: string; text: string }> = readAllLearningFiles().map((f) => ({ name: `files/${f.name}`, text: f.text }));
     const keys = (await AsyncStorage.getAllKeys()).filter((k) => LEARNING_KEY.test(k) && !SECRET_KEY.test(k));
-    for (const [k, v] of await AsyncStorage.multiGet(keys)) if (v && v.length > 2) entries.push({ name: `storage/${k.replace(/[^A-Za-z0-9_.-]/g, '_')}`, text: v });
+    // Lus un par un au moment de l'envoi : charger tout l'historique d'un coup sature la mémoire du téléphone.
+    const entries: Array<{ name: string; read: () => Promise<string | null> }> = [
+      ...learningFileNames().map((n) => ({ name: `files/${n}`, read: async () => readLearningFile(n) })),
+      ...keys.map((k) => ({ name: `storage/${k.replace(/[^A-Za-z0-9_.-]/g, '_')}`, read: () => AsyncStorage.getItem(k) })),
+    ];
 
     const hashes: Record<string, string> = JSON.parse((await AsyncStorage.getItem(FULL_BACKUP_HASHES_KEY)) ?? '{}');
     const base = `${normalizeFolderPath(config.dataFolderPath)}/full-backup`;
-    // Garde-fou : un fichier deux fois plus petit que sa copie sur GitHub (reprise ratée, fichier perdu) ne remplace jamais
-    // la copie — sinon les paris de plusieurs semaines disparaîtraient de la sauvegarde et du téléphone qui la relit.
-    try {
-      const remote: { parts?: Record<string, number> } | null = await fetchRepoJson(`${base}/manifest.json`);
-      for (let i = entries.length - 1; i >= 0; i--) {
-        const remoteParts = remote?.parts?.[entries[i].name] ?? 0;
-        const localParts = Math.ceil(entries[i].text.length / CHUNK_CHARS);
-        if (remoteParts >= 4 && localParts * 2 < remoteParts) {
-          console.warn(`Sauvegarde complète : ${entries[i].name} (${localParts} morceaux) bien plus petit que la copie GitHub (${remoteParts}) : non envoyé.`);
-          entries.splice(i, 1);
-        }
-      }
-    } catch {
-      // manifeste illisible : pas de comparaison possible
-    }
+    const remote: { parts?: Record<string, number> } | null = await fetchRepoJson(`${base}/manifest.json`);
+    // Manifeste injoignable alors qu'une sauvegarde existe : on réessaiera, plutôt que d'en publier un qui oublie des fichiers.
+    if (!remote?.parts && Object.keys(hashes).length > 0) return { uploaded: 0, unchanged: 0, failed: 1, skipped: 'manifeste GitHub injoignable' };
+    const before = remote?.parts ?? {};
+    // Le manifeste part de l'ancien : un fichier d'apprentissage absent ou illisible ici reste listé (sa copie est toujours
+    // sur GitHub). L'ancien fichier unique des paris, lui, est remplacé par les fichiers par jour.
     const manifest: Record<string, number> = {};
+    for (const [name, parts] of Object.entries(before)) if (name.startsWith('files/')) manifest[name] = parts;
+    if (entries.some((e) => e.name.startsWith('files/inplay-proposals-'))) delete manifest['files/inplay-proposals.json'];
+    const pending: string[] = [];
     let uploaded = 0, unchanged = 0, failed = 0;
     const deadline = Date.now() + 120_000;
     for (const entry of entries) {
-      const parts = Math.max(1, Math.ceil(entry.text.length / CHUNK_CHARS));
-      manifest[entry.name] = parts;
-      for (let i = 0; i < parts; i++) {
-        const chunk = entry.text.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS);
-        const id = `${entry.name}.part${i + 1}`;
-        const h = hashText(chunk);
-        if (hashes[id] === h) { unchanged++; continue; }
-        if (Date.now() > deadline) { failed++; continue; }
-        const ok = await putRepoFile(config, token, `${base}/${id}.txt`, chunk, `[APP adlane] Sauvegarde complète ${id}`).catch(() => false);
-        if (ok) { hashes[id] = h; uploaded++; } else failed++;
+      const text = await entry.read();
+      if (!text || text.length <= 2) continue;
+      const parts = Math.ceil(text.length / CHUNK_CHARS);
+      // Garde-fou : un fichier deux fois plus petit que sa copie sur GitHub (reprise ratée, fichier perdu) ne remplace jamais
+      // la copie — sinon les paris de plusieurs semaines disparaîtraient de la sauvegarde et du téléphone qui la relit.
+      const remoteParts = before[entry.name] ?? 0;
+      if (remoteParts >= 4 && parts * 2 < remoteParts) {
+        console.warn(`Sauvegarde complète : ${entry.name} (${parts} morceaux) bien plus petit que la copie GitHub (${remoteParts}) : non envoyé.`);
+        manifest[entry.name] = remoteParts;
+        continue;
+      }
+      const chunks = Array.from({ length: parts }, (_, i) => text.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS));
+      const todo = chunks.map((chunk, i) => ({ chunk, id: `${entry.name}.part${i + 1}`, h: hashText(chunk) })).filter((c) => hashes[c.id] !== c.h);
+      unchanged += parts - todo.length;
+      // Le temps n'est vérifié qu'ENTRE deux fichiers : un fichier commencé est envoyé en entier, jamais à moitié à jour.
+      let ok = todo.length === 0 || Date.now() <= deadline;
+      if (ok) {
+        for (const { chunk, id, h } of todo) {
+          ok = await putRepoFile(config, token, `${base}/${id}.txt`, chunk, `[APP adlane] Sauvegarde complète ${id}`).catch(() => false);
+          if (!ok) break;
+          uploaded++;
+          hashes[id] = h;
+          // Noté au fur et à mesure : une app coupée en plein envoi reprend où elle en était.
+          await AsyncStorage.setItem(FULL_BACKUP_HASHES_KEY, JSON.stringify(hashes));
+        }
+      }
+      if (ok) manifest[entry.name] = parts;
+      else {
+        failed++;
+        pending.push(entry.name);
+        if (remoteParts) manifest[entry.name] = remoteParts;
       }
     }
-    await AsyncStorage.setItem(FULL_BACKUP_HASHES_KEY, JSON.stringify(hashes));
-    if (failed === 0) {
-      await AsyncStorage.setItem(FULL_BACKUP_LAST_KEY, String(Date.now()));
-      await putRepoFile(config, token, `${base}/manifest.json`, JSON.stringify({ updatedAt: new Date().toISOString(), parts: manifest }), '[APP adlane] Sauvegarde complète : manifeste').catch(() => false);
+    // Manifeste écrit à chaque passage : il décrit ce qui est réellement sur GitHub. `pending` = fichiers à finir au prochain.
+    if (uploaded > 0 || failed === 0) {
+      const ok = await putRepoFile(config, token, `${base}/manifest.json`, JSON.stringify({ updatedAt: new Date().toISOString(), parts: manifest, ...(pending.length ? { pending } : {}) }), '[APP adlane] Sauvegarde complète : manifeste').catch(() => false);
+      if (!ok) failed++;
     }
+    if (failed === 0) await AsyncStorage.setItem(FULL_BACKUP_LAST_KEY, String(Date.now()));
     return { uploaded, unchanged, failed };
   } catch (error) {
     console.warn('Sauvegarde complète GitHub échouée:', safeErrorMessage(error));

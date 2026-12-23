@@ -7,7 +7,8 @@ module.exports = {
       tsconfig: {
         module: 'commonjs',
         target: 'es2020',
-        esModuleInterop: true
+        esModuleInterop: true,
+        types: ['node', 'jest']
       }
     }]
   }

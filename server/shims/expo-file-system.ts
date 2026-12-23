@@ -48,7 +48,7 @@ export class Directory {
 }
 
 export class File {
-  readonly path: string;
+  path: string;
   constructor(...parts: PathPart[]) {
     this.path = join(parts);
   }
@@ -99,6 +99,13 @@ export class File {
   }
   async base64(): Promise<string> {
     return (await fs.promises.readFile(this.path)).toString('base64');
+  }
+  /** Comme sur le téléphone : refuse d'écraser un fichier existant, et l'objet suit le nouveau nom. */
+  rename(newName: string): void {
+    const to = path.join(path.dirname(this.path), newName);
+    if (fs.existsSync(to)) throw new Error(`${newName} existe déjà`);
+    fs.renameSync(this.path, to);
+    this.path = to;
   }
   delete(): void {
     fs.rmSync(this.path, { force: true });

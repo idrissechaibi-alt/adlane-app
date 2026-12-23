@@ -10,7 +10,8 @@
 // migrateAsyncStorage() déplace tout au démarrage, ce qui libère la base SQLite.
 
 import RNAsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, EncodingType, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import { isSideFile, readText, removeFile, writeText } from './safeFile';
 
 let dirMemo: Directory | null = null;
 function kvDir(): Directory {
@@ -24,21 +25,17 @@ function kvDir(): Directory {
 // Nom de fichier réversible : « % » → « _ » après avoir encodé les « _ » d'origine (%5F).
 const toName = (key: string) => encodeURIComponent(key).replace(/_/g, '%5F').replace(/%/g, '_');
 const fromName = (name: string) => decodeURIComponent(name.replace(/_/g, '%'));
-const fileFor = (key: string) => new File(kvDir(), toName(key));
 
 function readFile(key: string): string | null {
   try {
-    const f = fileFor(key);
-    return f.exists ? f.textSync() : null;
+    return readText(kvDir(), toName(key));
   } catch {
     return null;
   }
 }
 
 function writeFile(key: string, value: string): void {
-  const f = fileFor(key);
-  if (!f.exists) f.create({ intermediates: true });
-  f.write(value, { encoding: EncodingType.UTF8 });
+  writeText(kvDir(), toName(key), value);
 }
 
 async function getItem(key: string): Promise<string | null> {
@@ -65,8 +62,7 @@ async function setItem(key: string, value: string): Promise<void> {
 
 async function removeItem(key: string): Promise<void> {
   try {
-    const f = fileFor(key);
-    if (f.exists) f.delete();
+    removeFile(kvDir(), toName(key));
   } catch {
     // déjà absent
   }
@@ -76,7 +72,7 @@ async function removeItem(key: string): Promise<void> {
 async function getAllKeys(): Promise<string[]> {
   const keys = new Set<string>();
   try {
-    for (const entry of kvDir().list()) if (entry instanceof File) keys.add(fromName(entry.name));
+    for (const entry of kvDir().list()) if (entry instanceof File && !isSideFile(entry.name)) keys.add(fromName(entry.name));
   } catch {
     // dossier illisible : seulement les clés restantes d'AsyncStorage
   }
