@@ -280,27 +280,42 @@ export default function EvolutionScreen() {
     );
   }
 
-  /** Un tableau par origine : taux réel, taux prédit, écart (réel − prédit) et nombre de paris réglés, marché par marché. */
-  const renderStatsTable = (title: string, rows: MarketStat[]) => (
-    <View style={styles.statsTable}>
-      <View style={styles.statsRow}>
-        <Text style={[styles.statsTitle, styles.statsMarket]}>{title}</Text>
-        {['Réel', 'Prédit', 'Écart', 'Nombre'].map((h) => (
-          <Text key={h} style={styles.statsHead}>{h}</Text>
-        ))}
-      </View>
+  /** Une carte par marché : prédictions (et réussies), taux prédit, taux réel, écart (réel − prédit). */
+  const renderStatsCards = (title: string, rows: MarketStat[]) => (
+    <View>
+      <Text style={styles.sectionTitle}>{title}</Text>
       {rows.length === 0 && <Text style={styles.statsEmpty}>Aucun pari réglé</Text>}
       {rows.map((r) => {
-        const actual = Math.round(r.actual * 100);
-        const predicted = Math.round(r.predicted * 100);
-        const gap = actual - predicted;
+        const gap = (r.actual - r.predicted) * 100;
+        const statusColor = r.n < 5 ? '#8C8376' : gap < -15 ? '#FF9F5A' : '#7BD88F';
+        const statusLabel = r.n < 5 ? 'Échantillon faible' : gap < -15 ? 'Suspect' : 'Calibré';
         return (
-          <View key={r.market} style={[styles.statsRow, styles.statsLine]}>
-            <Text style={[styles.statsMarket, styles.statsName]}>{marketLabel(r.market)}</Text>
-            <Text style={[styles.statsCell, styles.statsActual]}>{actual} %</Text>
-            <Text style={styles.statsCell}>{predicted} %</Text>
-            <Text style={[styles.statsCell, gap < 0 ? styles.negative : gap > 0 ? styles.positive : null]}>{gap > 0 ? '+' : ''}{gap}</Text>
-            <Text style={styles.statsCell}>{r.n}</Text>
+          <View key={r.market} style={styles.calibrationCard}>
+            <View style={styles.calibrationHeader}>
+              <Text style={styles.marketLabel}>{marketLabel(r.market)}</Text>
+              <View style={[styles.statusBadge, { borderColor: statusColor }]}>
+                <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+              </View>
+            </View>
+            <View style={styles.calibrationStats}>
+              <View style={styles.statItem}>
+                <Text style={styles.statLabel}>Prédictions</Text>
+                <Text style={styles.statValue}>{r.n}</Text>
+                <Text style={styles.statSub}>{r.won} réussies</Text>
+              </View>
+              <View style={styles.statItem}>
+                <Text style={styles.statLabel}>Taux Prédit</Text>
+                <Text style={styles.statValue}>{(r.predicted * 100).toFixed(1)}%</Text>
+              </View>
+              <View style={styles.statItem}>
+                <Text style={styles.statLabel}>Taux Réel</Text>
+                <Text style={[styles.statValue, { color: statusColor }]}>{(r.actual * 100).toFixed(1)}%</Text>
+              </View>
+              <View style={styles.statItem}>
+                <Text style={styles.statLabel}>Écart</Text>
+                <Text style={[styles.statValue, gap < 0 ? styles.negative : styles.positive]}>{gap > 0 ? '+' : ''}{gap.toFixed(1)}</Text>
+              </View>
+            </View>
           </View>
         );
       })}
@@ -310,8 +325,8 @@ export default function EvolutionScreen() {
   const renderCalibrationView = () =>
     stats && (
       <View>
-        {renderStatsTable('Fictif', stats.fictif)}
-        {renderStatsTable('Réel', stats.reel)}
+        {renderStatsCards('Fictif', stats.fictif)}
+        {renderStatsCards('Réel', stats.reel)}
       </View>
     );
 
@@ -714,15 +729,65 @@ export default function EvolutionScreen() {
 }
 
 const styles = StyleSheet.create({
-  statsTable: { backgroundColor: '#1E1B17', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 16 },
-  statsRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  statsLine: { borderTopWidth: 1, borderTopColor: '#3A352D' },
-  statsMarket: { flex: 1, paddingRight: 6 },
-  statsTitle: { color: '#F5B83D', fontSize: 17, fontWeight: '800' },
-  statsName: { color: '#F5EFE6', fontSize: 14 },
-  statsHead: { width: 54, textAlign: 'right', color: '#A39A8C', fontSize: 12 },
-  statsCell: { width: 54, textAlign: 'right', color: '#D9D2C6', fontSize: 14, fontVariant: ['tabular-nums'] },
-  statsActual: { color: '#F5EFE6', fontWeight: '800' },
+  calibrationCard: {
+    backgroundColor: '#1E1B17',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#3A352D',
+  },
+  calibrationHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  marketLabel: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#F5EFE6',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    gap: 4,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  calibrationStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  statItem: {
+    flex: 1,
+    backgroundColor: '#141210',
+    borderRadius: 6,
+    padding: 8,
+    alignItems: 'center',
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#8C8376',
+    marginBottom: 2,
+  },
+  statValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#F5EFE6',
+  },
+  statSub: {
+    fontSize: 12,
+    color: '#8C8376',
+    marginTop: 1,
+  },
   statsEmpty: { color: '#A39A8C', fontSize: 14, paddingVertical: 12 },
   patternChip: {
     color: '#D9D2C6',
