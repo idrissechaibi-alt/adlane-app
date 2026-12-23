@@ -123,3 +123,15 @@ export function marketStats(bets: Bet[], proposals: StatProposal[]): { fictif: M
     [...m].map(([market, e]) => ({ market, n: e.n, won: e.won, predicted: e.prob / e.n, actual: e.won / e.n })).sort((x, y) => y.n - x.n);
   return { fictif: list(sums.fictif), reel: list(sums.reel) };
 }
+
+/** Départ du compteur de la nouvelle méthode (paris du PC), demandé par l'utilisateur le 23/12 à 15 h 50. */
+export const PC_COUNT_START = Date.parse('2026-12-23T14:50:00Z');
+
+/** Paris du PC depuis ce départ : combien placés, combien réussis, fictif et réel séparés. */
+export function pcCounter(proposals: Array<{ id: string; createdAt: string; real?: boolean; legs: Array<{ settled?: boolean; won?: boolean }> }>) {
+  const count = (real: boolean) => {
+    const l = proposals.filter((p) => p.id.startsWith('pc-') && (p.real !== false) === real && Date.parse(p.createdAt) >= PC_COUNT_START);
+    return { placed: l.length, won: l.filter((p) => p.legs.every((x) => x.settled && x.won)).length };
+  };
+  return { fictif: count(false), reel: count(true) };
+}

@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MarketTrendChart from '../components/MarketTrendChart';
 import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readAccuracySnapshots } from '../core/learnStore';
 import { getAllBets, getAllLessons, getDailyReports } from '../database/storage';
-import { MarketStat, marketStats } from '../core/calibration';
+import { MarketStat, marketStats, pcCounter } from '../core/calibration';
 import { LegExplanation, Pattern, describePattern, getPatterns, patternStatus, readExplanations } from '../core/patternEngine';
 import { generateImprovementReport } from '../core/reporter';
 import { Lesson, Bet, DailyReport } from '../types';
@@ -34,7 +34,7 @@ import Hero from '../components/Hero';
 
 export default function EvolutionScreen() {
   const isFocused = useIsFocused();
-  const [stats, setStats] = useState<ReturnType<typeof marketStats> | null>(null);
+  const [stats, setStats] = useState<(ReturnType<typeof marketStats> & { pc: ReturnType<typeof pcCounter> }) | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [bets, setBets] = useState<Bet[]>([]);
   const [loading, setLoading] = useState(true);
@@ -148,7 +148,10 @@ export default function EvolutionScreen() {
       console.warn('Paris fictifs indisponibles:', error);
     }
     getAllBets()
-      .then((all) => setStats(marketStats(all, readInPlayProposals())))
+      .then((all) => {
+        const proposals = readInPlayProposals();
+        setStats({ ...marketStats(all, proposals), pc: pcCounter(proposals) });
+      })
       .catch((error) => console.warn('Stats par marché indisponibles:', error));
     try {
       const allProps = readInPlayProposals();
@@ -325,6 +328,23 @@ export default function EvolutionScreen() {
   const renderCalibrationView = () =>
     stats && (
       <View>
+        {([['Fictif', stats.pc.fictif], ['Réel', stats.pc.reel]] as const).map(([title, n]) => (
+            <View key={title} style={styles.calibrationCard}>
+              <View style={styles.calibrationHeader}>
+                <Text style={styles.marketLabel}>{title}</Text>
+              </View>
+              <View style={styles.calibrationStats}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statLabel}>Paris placés</Text>
+                  <Text style={styles.counterValue}>{n.placed}</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statLabel}>Réussis</Text>
+                  <Text style={[styles.counterValue, styles.positive]}>{n.won}</Text>
+                </View>
+              </View>
+            </View>
+        ))}
         {renderStatsCards('Fictif', stats.fictif)}
         {renderStatsCards('Réel', stats.reel)}
       </View>
@@ -783,6 +803,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#F5EFE6',
   },
+  counterValue: { fontSize: 24, fontWeight: '800', color: '#F5EFE6' },
   statSub: {
     fontSize: 12,
     color: '#8C8376',
