@@ -27,7 +27,7 @@ console.log('app.js prêt');
 if (process.argv.includes('--installer')) {
   const bureau = path.join(process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server'), 'bureau');
   fs.mkdirSync(path.join(bureau, 'app'), { recursive: true });
-  for (const f of ['app.js', 'main.cjs', 'donnees.cjs', 'index.html', 'package.json', 'adlane.ico']) fs.copyFileSync(path.join(ici, f), path.join(bureau, 'app', f));
+  for (const f of ['app.js', 'main.cjs', 'donnees.cjs', 'index.html', 'package.json', 'app.ico']) fs.copyFileSync(path.join(ici, f), path.join(bureau, 'app', f));
   const exe = path.join(ici, 'node_modules', 'electron', 'dist');
   if (!fs.existsSync(path.join(bureau, 'electron', 'electron.exe')) && fs.existsSync(path.join(exe, 'electron.exe'))) fs.cpSync(exe, path.join(bureau, 'electron'), { recursive: true });
   console.log('app desktop installée');

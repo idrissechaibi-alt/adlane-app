@@ -12,7 +12,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { setRunningOnServer, setServerHttp } from '../src/core/serverMode';
 import { curlGet } from './curl';
 setRunningOnServer();
@@ -110,6 +110,16 @@ function every(name: string, ms: number, fn: () => Promise<unknown>, runNow = tr
   setInterval(run, ms);
 }
 
+/** App desktop installée sur ce PC : reconstruite avec ce code à chaque démarrage, pour rester identique au téléphone. */
+function majAppDesktop(): void {
+  if (!fs.existsSync(path.join(serverRoot(), 'bureau', 'app'))) return;
+  const p = spawn('npm install --no-audit --no-fund --silent --ignore-scripts --legacy-peer-deps && node build.mjs --installer', { cwd: path.join(__dirname, '..', 'desktop'), shell: true, windowsHide: true });
+  let sortie = '';
+  for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (sortie = (sortie + d).slice(-300)));
+  p.on('error', (e) => log(`App desktop non mise à jour : ${e.message}`));
+  p.on('close', (code) => log(code === 0 ? 'App desktop à jour.' : `App desktop non mise à jour (code ${code}) : ${sortie.trim()}`));
+}
+
 /** Archive locale du jour : copie à jour de la sauvegarde du téléphone, puis archive de tout le dossier de données. */
 async function dailyArchive(force = false): Promise<void> {
   if (!force && !backupDueToday()) return;
@@ -192,6 +202,7 @@ async function main(): Promise<void> {
   every('Banques de données', 6 * 3_600_000, () => refreshBanks());
   every('Sauvegarde locale', 3_600_000, () => dailyArchive());
   every('Nettoyage des journaux', 24 * 3_600_000, async () => pruneLogs());
+  majAppDesktop();
   log('Serveur démarré.');
 }
 

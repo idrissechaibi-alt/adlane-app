@@ -23,6 +23,11 @@ async function depot(base) {
     await git(d, 'config', 'core.autocrlf', 'false');
     await git(d, 'sparse-checkout', 'set', '--no-cone', '/data/full-backup/', '!/data/full-backup/files/inplay-proposals.json.part*');
   }
+  // App fermée en pleine relecture : le verrou laissé par git bloquerait toutes les suivantes.
+  for (const v of ['index.lock', 'shallow.lock']) {
+    const f = path.join(d, '.git', v);
+    if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs > 6 * 60_000) fs.rmSync(f, { force: true });
+  }
   await git(d, 'fetch', '-q', '--depth', '1', 'origin', 'main');
   await git(d, 'checkout', '-q', '--force', '--detach', 'FETCH_HEAD');
   return path.join(d, 'data', 'full-backup');
@@ -89,6 +94,8 @@ async function rapatrier(serveur, base) {
 module.exports = { rapatrier, assembler, nomKv };
 
 if (require.main === module) {
-  const os = require('node:os'), s = path.join(os.homedir(), 'adlane-server');
-  rapatrier(s, path.join(s, 'bureau')).then((r) => console.log(r), (e) => { console.error(e); process.exit(1); });
+  // Lancé par main.cjs (réponse par message), ou à la main (réponse affichée).
+  const s = process.argv[2] ?? path.join(require('node:os').homedir(), 'adlane-server');
+  const dire = (r) => (process.send ? process.send(r, () => process.exit(0)) : console.log(r));
+  rapatrier(s, process.argv[3] ?? path.join(s, 'bureau')).then(dire, (e) => dire({ erreur: e.message }));
 }

@@ -24,12 +24,6 @@ while ($true) {
   Push-Location (Join-Path $Repo 'server')
   & npm.cmd install --no-audit --no-fund --silent 2>&1 | Out-File -Append -Encoding utf8 $Console
   & node build.mjs 2>&1 | Out-File -Append -Encoding utf8 $Console
-  # App desktop installee sur ce PC : reconstruite avec le code du telephone, pour rester identique a lui.
-  if (Test-Path (Join-Path $env:USERPROFILE 'adlane-server\bureau\app')) {
-    Set-Location desktop
-    & npm.cmd install --no-audit --no-fund --silent --ignore-scripts --legacy-peer-deps 2>&1 | Out-File -Append -Encoding utf8 $Console
-    & node build.mjs --installer 2>&1 | Out-File -Append -Encoding utf8 $Console
-  }
   Pop-Location
   Note 'Demarrage du serveur'
   # Sorties brutes du serveur dans leurs propres fichiers (UTF-8 intact) ; son journal lisible reste serveur-AAAA-MM-JJ.log.

@@ -5,7 +5,17 @@ const { app, BrowserWindow, session, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { rapatrier } = require('./donnees.cjs');
+const { fork } = require('node:child_process');
+
+/** Relecture des données (80 Mo) dans un programme à part : faite ici, elle figeait la fenêtre 5 à 9 s toutes les 10 min (23/12). */
+const rapatrier = (...dossiers) => new Promise((ok, ko) => {
+  const p = fork(path.join(__dirname, 'donnees.cjs'), dossiers, { windowsHide: true, stdio: 'ignore' });
+  p.on('message', (m) => (m.erreur ? ko(new Error(m.erreur)) : ok(m)));
+  p.on('error', ko);
+  p.on('exit', (code) => ko(new Error(`relecture arrêtée (code ${code})`))); // sans effet après une réponse
+});
+/** La fenêtre passe avant les montages vidéo, qui prennent tout le processeur. */
+const prioritaire = () => { for (const { pid } of app.getAppMetrics()) try { os.setPriority(pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* priorité inchangée */ } };
 
 const SERVEUR = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server');
 const BASE = path.join(SERVEUR, 'bureau');
@@ -14,6 +24,7 @@ process.env.ADLANE_BUREAU_SERVEUR = SERVEUR;
 process.env.ADLANE_SERVER_DIR = BASE;
 process.env.ADLANE_DATA_DIR = path.join(BASE, 'donnees');
 app.setPath('userData', path.join(BASE, 'fenetre'));
+app.setAppUserModelId('adlane.app'); // sa propre icône dans la barre des tâches
 
 // GitHub en lecture seule, pas de Telegram (le PC et le téléphone s'en chargent déjà). FotMob et SofaScore refusent les
 // robots sur ce PC : non contactés d'ici non plus, leurs données viennent du téléphone et du serveur.
@@ -31,7 +42,7 @@ else {
   app.whenReady().then(async () => {
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => cb({ cancel: !RESEAU(d) }));
     win = new BrowserWindow({
-      width: 480, height: 940, minWidth: 360, minHeight: 600, backgroundColor: '#141210', autoHideMenuBar: true, title: 'adlane', icon: path.join(__dirname, 'adlane.ico'),
+      width: 480, height: 940, minWidth: 360, minHeight: 600, backgroundColor: '#141210', autoHideMenuBar: true, title: 'adlane', icon: path.join(__dirname, 'app.ico'),
       // Page locale uniquement (toute navigation est refusée ci-dessous) : elle lit les fichiers du PC comme l'app lit ceux du téléphone.
       webPreferences: { nodeIntegration: true, contextIsolation: false, webSecurity: false, backgroundThrottling: false },
     });
@@ -48,6 +59,7 @@ else {
       await lire();
     }
     await win.loadFile(path.join(__dirname, 'index.html'));
+    prioritaire();
     const tour = async () => { const r = await lire(); if (r?.nouveau && !win.isDestroyed()) win.webContents.send('donnees'); };
     void tour();
     setInterval(tour, 10 * 60_000);
