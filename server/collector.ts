@@ -1,7 +1,7 @@
 // COLLECTE (serveur PC) : stats de chaque match en direct, minute par minute, et résultat final de chaque match terminé.
 // Publiées pour le téléphone dans data/server/live/<jour UTC>/<tranche>.json (lu par src/core/serverFeed.ts), toutes les
 // 2 min. Tout match qui a des statistiques est relevé toutes les 30 s ; un match sans statistiques est réessayé toutes les
-// 5 min. Chaque changement est gardé sur le PC (<serveur>/direct/<jour>.jsonl) ; le téléphone reçoit comme avant les matchs
+// 2 min. Chaque changement est gardé sur le PC (<serveur>/direct/<jour>.jsonl) ; le téléphone reçoit comme avant les matchs
 // réels en entier et un relevé toutes les 5 min pour les autres (le dépôt GitHub ne grossit pas). Les paris sont faits par server/pronos.mjs.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -134,8 +134,6 @@ interface Tracked {
   lastHeatAt?: number;
   /** Dernier relevé envoyé au téléphone. */
   queuedAt?: number;
-  /** Dernière écriture sur le PC avec toutes les statistiques. */
-  moreAt?: number;
   htSample: LiveStatsSample | null;
   seenAt: number;
   finalTries: number;
@@ -165,11 +163,10 @@ function queueFinal(t: Tracked, key: string, f: FeedFinal): void {
 function keepLocal(t: Tracked, key: string, sample: LiveStatsSample): void {
   const { day, lastSample: before } = t;
   const same = (x: LiveStatsSample) => JSON.stringify({ ...x, ts: 0, minute: 0, heat: 0, more: 0 });
-  // Statistiques complètes écrites toutes les 2 min (elles changent sans cesse) ; en mémoire, elles suivent toutes les 30 s.
-  const full = !!sample.more && Date.now() - (t.moreAt ?? 0) >= 110_000;
-  if (!full && before && same(before) === same(sample)) return;
-  const s = full ? sample : { ...sample, more: undefined };
-  if (full) t.moreAt = Date.now();
+  // Statistiques détaillées : seulement celles qui ont bougé depuis le relevé précédent (pronos.mjs les recolle à la lecture).
+  const bouge = Object.entries(sample.more ?? {}).filter(([k, v]) => String(before?.more?.[k]) !== String(v));
+  if (!bouge.length && before && same(before) === same(sample)) return;
+  const s = { ...sample, more: bouge.length ? Object.fromEntries(bouge) : undefined };
   try {
     const dir = path.join(serverRoot(), 'direct');
     fs.mkdirSync(dir, { recursive: true });
@@ -226,7 +223,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
   const due = unique
     .filter(({ key, real }) => {
       const t = tracked.get(key);
-      return !t || now - t.lastSampleAt >= (real || t.lastSample ? 20_000 : 5 * 60_000 - 5_000);
+      return !t || now - t.lastSampleAt >= (real || t.lastSample ? 20_000 : 2 * 60_000 - 5_000);
     })
     .sort((a, b) => Number(b.real) - Number(a.real) || (tracked.get(a.key)?.lastSampleAt ?? 0) - (tracked.get(b.key)?.lastSampleAt ?? 0))
     .slice(0, 40);

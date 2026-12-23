@@ -93,6 +93,13 @@ qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris 
 Statistiques : tirs, corners, cartons, fautes, possession, complétés par tout ce que publie 365Scores pour le match (jusqu'à 45 :
 xG, attaques, tirs dans la surface, grosses occasions…, champ `more`). FotMob refuse les robots (403) : ce blocage n'est pas contourné.
 
+## Schémas avant un but
+
+`schemas.mjs`, une fois par jour : variation de chaque statistique sur 10 minutes (seule ou à deux), comparée à ce qui arrive
+d'habitude à la même minute et au même score. Un schéma n'est gardé que s'il se confirme sur des matchs jamais vus. En direct, chaque
+relevé de 30 s est comparé aux schémas confirmés (`pronos/schemas-direct.jsonl`) ; Claude les reçoit, et un schéma net lui fait
+réanalyser le match.
+
 ## Entraînement fictif non-stop
 
 Le calcul parie seul (sans Claude) sur chaque match suivi qui n'est pas « réel » : deux moments par match (10e à 80e), un pari à

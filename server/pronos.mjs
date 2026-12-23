@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 
@@ -45,7 +46,7 @@ export function chargerMatchs(depuis = '') {
   for (const m of M.values()) delete m.vusTs;
   for (const m of M.values()) {
     m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
-    let v = null; for (const x of m.s) if (x.more) v = x; else if (v && x.status === v.status && x.minute - v.minute <= 3) x.more = v.more; // écrites toutes les 2 min
+    let v = null; for (const x of m.s) if (x.more || v) v = x.more = { ...v, ...x.more }; // seules les statistiques qui bougent sont écrites
   }
   return [...M.values()];
 }
@@ -97,7 +98,8 @@ export const lirePistes = (relire = false) => { if (!pistesLues || relire) { try
 export function variables(x, c, m) {
   const [h, a] = [x.side.h, x.side.a], F = m.forme, d = c === 'bd', eq = d || c === 'be', [p, q] = d ? [h, a] : c === 'be' ? [a, h] : [h.map((v, i) => v + a[i]), h.map((v, i) => Math.abs(v - a[i]))], poss = (x.possessionHome || 50) - 50;
   const plus = (k, f) => { const v = x.more?.[k]; return v ? (d ? v[f] : eq ? v[1 - f] : f ? Math.abs(v[0] - v[1]) : v[0] + v[1]) : 0; };
-  return { un: 1, xg_pour: plus('Expected Goals', 0), xg_contre: plus('Expected Goals', 1), attaques_pour: plus('Attacks', 0), attaques_contre: plus('Attacks', 1), surface_pour: plus('Shots Inside The Box', 0), surface_contre: plus('Shots Inside The Box', 1), minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
+  const r = dixMinutes(x.avant ?? [], x, 10), dix = (i) => { if (!r) return 0; const [u, w] = [x.side.h[i] - r.side.h[i], x.side.a[i] - r.side.a[i]]; return Math.max(0, d ? u : eq ? w : u + w); };
+  return { un: 1, tirs_10min: dix(0), cadres_10min: dix(1), corners_10min: dix(2), xg_pour: plus('Expected Goals', 0), xg_contre: plus('Expected Goals', 1), attaques_pour: plus('Attacks', 0), attaques_contre: plus('Attacks', 1), surface_pour: plus('Shots Inside The Box', 0), surface_contre: plus('Shots Inside The Box', 1), minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
     attaque: d ? F.ha : eq ? F.aa : F.ha + F.aa, defense_adverse: d ? F.ad : eq ? F.hd : F.ad + F.hd, attaque_adverse: d ? F.aa : eq ? F.ha : Math.abs(F.ha - F.aa), forme_corners: F.c, forme_cartons: F.j, repos: d ? F.rh : eq ? F.ra : F.rh + F.ra, repos_adverse: d ? F.ra : eq ? F.rh : Math.abs(F.rh - F.ra), ligue_buts: m.lig.b, ligue_corners: m.lig.c, ligue_cartons: m.lig.j };
 }
 export const OPS = { fois: (a, b) => a * b, divise: (a, b) => a / (Math.abs(b) + 1), moins: (a, b) => a - b, min: Math.min, max: Math.max };
@@ -232,7 +234,7 @@ export const detailler = (more) => Object.entries(DETAILS).filter(([k]) => more?
 export function decrire(e, n) {
   const x = e.x, l = (s) => `tirs ${s.side.h[0]}-${s.side.a[0]}, cadrés ${s.side.h[1]}-${s.side.a[1]}, corners ${s.side.h[2]}-${s.side.a[2]}, jaunes ${s.side.h[3]}-${s.side.a[3]}`;
   const av = x.avant.filter((s) => s.side), pts = [av[Math.floor(av.length / 2)]].filter(Boolean).map((s) => `${s.minute}e ${s.home}-${s.away} (${l(s)})`);
-  return `MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}`).join('\n')}`;
+  return `MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}`).join('\n')}`;
 }
 export function appeler(texte, systeme, schema, outils = '') {
   return new Promise((ok, ko) => {
@@ -462,6 +464,7 @@ async function direct() {
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
   let recents = [], rates = new Set(), rep, w, connus, apprisLe = '', dernierRegle = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1];
+  let schemas = lireSchemas(); const schemasVus = new Map(); // `match|schéma|équipe` → dernière minute signalée
   const regards = new Map(); // match → { at, x, n } : dernier passage de Claude
   const histo = new Map(), essais = new Map(), vus = new Set(lire(DIRECT).map((r) => `${r.id}|${r.quand}`)); // un match n'est pronostiqué qu'une fois par moment
   const fichier = (jour) => path.join(PARIS, `${jour}.json`);
@@ -496,6 +499,14 @@ async function direct() {
     const c = spawn(process.execPath, [labo], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => dire(`laboratoire : ${e.message}`));
     c.on('close', (code) => { lirePistes(true); rep = apprendreRepere(connus); dire(`laboratoire terminé (code ${code}) : ${lirePistes().length} piste(s) adoptée(s)`); });
   };
+  /** Une recherche de schémas par jour (toutes les statistiques et leurs variations), dans un programme à part. */
+  let chercheSchemas = false;
+  const lancerSchemas = () => {
+    if (chercheSchemas || (fs.existsSync(FICHIER_SCHEMAS) && Date.now() - fs.statSync(FICHIER_SCHEMAS).mtimeMs < 20 * 3_600_000)) return;
+    chercheSchemas = true;
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'schemas.mjs')], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => { chercheSchemas = false; dire(`schémas : ${e.message}`); });
+    c.on('close', (code) => { chercheSchemas = false; schemas = lireSchemas(); dire(`recherche de schémas terminée (code ${code}) : ${schemas.length} confirmé(s)`); });
+  };
   let rapportEnCours = false;
   /** Un rapport à la fois, 25 par jour au plus, jamais en retardant les pronos. */
   const suivreRapports = () => {
@@ -508,7 +519,7 @@ async function direct() {
 
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
-    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; lancerLabo(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
+    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports();
     const calculs = [], prets = [], dejaFaits = lire(DIRECT).slice(-600).map((r) => { const n = r.id.slice(11), i = n.indexOf(' - '); return { quand: r.quand, day: r.id.slice(0, 10), home: n.slice(0, i), away: n.slice(i + 3) }; });
@@ -526,15 +537,19 @@ async function direct() {
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
         const q = questions(m, x, quand, rep); if (q.length >= 5) prets.push({ m, x, quand, q });
       }
+      const reperes = Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecter(h.slice(0, -1), s, schemas) : [];
+      for (const d of reperes) { const k = `${id}|${nommer(d.schema)}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) continue; schemasVus.set(k, s.minute); fs.appendFileSync(path.join(OUT, 'schemas-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, schema: nommer(d.schema), issue: d.schema.issue, equipe: d.eq, obtenu: d.schema.obtenu, habituel: d.schema.habituel }) + '\n'); }
+      const textes = reperes.map((d) => `Schéma mesuré sur ${d.schema.n} cas : ${nommer(d.schema)}${d.eq == null ? '' : ` (${d.eq ? t.match.away : t.match.home})`} → ${ISSUES[d.schema.issue]} : ${(100 * d.schema.obtenu).toFixed(1)} % au lieu de ${(100 * d.schema.habituel).toFixed(1)} % d'habitude.`);
+      for (const e of prets) if (e.m.id === id) e.schemas = textes;
       const tr = trancheDe(s);
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
       if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr });
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
       const vu = regards.get(id), tranche = trancheDe(s);
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x); if (!quoi) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1) }, q = questions(m, x, tranche, rep); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi });
+      const x = { ...s, avant: h.slice(0, -1) }, q = questions(m, x, tranche, rep); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes });
     }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
     if (calculs.length && Date.now() - dernierCalcul > 5 * 60_000) {
