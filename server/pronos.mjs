@@ -13,6 +13,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
+import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
+import { detecterSituations, direSituation, FICHIER as FICHIER_SITUATIONS, lireSituations, photoDirect } from './situations.mjs';
 import { FICHIER as FICHIER_TOUT } from './tout.mjs';
 import { detecterRythme, direRythme, FICHIER as FICHIER_RYTHME, lireRythme } from './rythme.mjs';
 import { butsFinal, cadresFinal, completer, enCours, lecture, lireMatch, lireMatchs, modele, raconter } from './joueurs.mjs';
@@ -292,7 +294,7 @@ export function rattacher(lot, rep) {
     const e = lot[r.n - 1];
     if (!e || r.p.length !== e.q.length || r.p.some((p) => !(p >= 0 && p <= 1))) return [];
     return [{ id: e.m.id, quand: e.quand, ligue: e.m.league, reel: GRAND(e.m), minute: e.x.minute, score: `${e.x.home}-${e.x.away}`, modele: rep.modele,
-      q: e.q.map((q, i) => ({ id: q.id, marche: q.marche, texte: q.texte, repere: q.repere, n0: q.n0, claude: r.p[i], vrai: q.vrai })),
+      q: e.q.map((q, i) => ({ id: q.id, marche: q.marche, texte: q.texte, repere: q.repere, n0: q.n0, claude: r.p[i], vrai: q.vrai, ...(q.pc ? { pc: q.pc, cote: q.cote } : {}) })),
       choix: r.choix.filter((c) => e.q[c.q - 1]).map((c) => ({ q: c.q - 1, sens: c.sens, raison: c.raison })) }];
   });
 }
@@ -306,6 +308,10 @@ const famille = (q) => (q.marche === 'corners' || q.marche === 'cartons' ? q.mar
 export const apprendreMelange = (rows) => Object.fromEntries(['buts', 'corners', 'cartons'].map((f) => [f, apprendrePoids(rows.filter((q) => famille(q) === f))]));
 const apprendrePoids = (rows) => (rows.length < 100 ? [0, 0.5, 0.5] : ajuster(rows.map((r) => [1, lgt(r.claude), lgt(r.repere)]), rows.map((r) => (r.vrai ? 1 : 0)), { logistique: true, l2: 25, prior: [0, 0.5, 0.5] }));
 export const melanger = (P, q) => { const w = P[famille(q)]; return sig(w[0] + w[1] * lgt(q.claude) + w[2] * lgt(q.repere)); };
+/** Cotes contre nous, sur les résultats réglés : une famille où elles se trompent nettement plus (z ≤ -2, 200 questions au moins) n'est plus corrigée par elles. */
+export function jugerCotes(rows, w) {
+  const r = {}; for (const f of ['buts', 'corners', 'cartons']) { const l = rows.filter((q) => q.pc && q.vrai != null && famille(q) === f); if (!l.length) continue; let s = 0, v = 0, nous = 0, cotes = 0; for (const q of l) { const a = (melanger(w, q) - q.vrai) ** 2, b = (q.pc - q.vrai) ** 2; nous += a; cotes += b; s += a - b; v += (a - b) ** 2; } r[f] = { n: l.length, nous: +(nous / l.length).toFixed(4), cotes: +(cotes / l.length).toFixed(4), coupe: l.length >= 200 && s / Math.sqrt(v || 1) <= -2 }; } return r;
+}
 const montrer = (P) => Object.entries(P).map(([f, w]) => `${f} ${w.map((v) => v.toFixed(2)).join('/')}`).join(' ; ');
 
 const lire = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -391,6 +397,10 @@ function test() {
   assert.deepEqual([10, 30, 40, 50, 70, 80].filter((t) => momentCalcul('M', t)).length, 2); assert.equal(momentCalcul('M', 20), false);
   const xc = { minute: 33, home: 1, away: 0, side: { h: [5, 2, 3, 0, 0], a: [1, 0, 0, 0, 0] } }, qc = [{ id: 'btts', marche: 'btts', texte: '', repere: 0.4, n0: 0 }, { id: 'buts>2.5', marche: 'total_buts', texte: '', repere: 0.66, n0: 1 }, { id: 'dom', marche: '1X2', texte: '', repere: 0.9, n0: 0 }];
   assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1]).q, 'buts>2.5'); assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1], [{ q: 'buts>1.5' }]).sens, 'n');
+  const qk = [{ ...qc[1], pc: 0.6, cote: [1.58, 2.3] }], pk = pariCalcul({ id: 'M' }, xc, qk, [0, 1]); assert.deepEqual([pk.sens, pk.cote, pk.prob < 0.61], ['o', 1.58, true]); // les cotes corrigent le calcul
+  assert.equal(pariCalcul({ id: 'M' }, xc, [{ ...qk[0], cote: [1.45, 2.6] }], [0, 1]), null); // cote réelle sous 1,50 : refusé
+  assert.equal(pariCalcul({ id: 'M' }, xc, [{ ...qk[0], repere: 0.4, pc: 0.4, cote: [2.4, 1.55] }], [0, 1]).cote, 1.55);
+  assert.deepEqual(jugerCotes(Array.from({ length: 300 }, (_, i) => ({ marche: 'btts', claude: 0.7, repere: 0.7, pc: 0.3, vrai: i % 10 < 7 })), apprendreMelange([])).buts.coupe, true);
   assert.deepEqual(apprendreCorrection([]), [0, 1]); assert.ok(apprendreCorrection(Array.from({ length: 2000 }, (_, i) => ({ calcul: true, brut: 0.7, gagne: i % 2 === 0 })))[0] < 0);
   assert.equal(detailler({ 'Expected Goals': [0.38, 0.02], Attacks: [26, 38], 'Hit Woodwork': [0, 0] }), 'xG 0.38-0.02, attaques 26-38'); assert.equal(detailler(undefined), '');
   const vm = { forme: {}, lig: {} }, vx = { minute: 30, home: 0, away: 0, side: { h: [0, 0, 0, 0, 0], a: [0, 0, 0, 0, 0] }, more: { Attacks: [26, 38] } };
@@ -471,13 +481,16 @@ export function calculerRegles(paris, dejaBascule = false) {
   return { bascule, coupes, surs: surs.length, reussis, joueurs };
 }
 const REGLES_DEPART = { bascule: false, coupes: [] };
-const permis = (reel, marche, p, R) => (reel ? p >= 0.6 && p <= (R.bascule ? 1 / 1.5 : MAX_PROB) && !R.coupes.includes(marche) : p >= MIN_PROB && p <= 1 / 1.5);
+/** `cote` : cote vraiment proposée, quand l'agent des cotes la connaît ; elle doit aussi atteindre le minimum. */
+const permis = (reel, marche, p, R, cote = null) => { const mini = reel ? (R.bascule ? 1.5 : 1.4) : 1.5; return p >= (reel ? 0.6 : MIN_PROB) && p <= 1 / mini && (cote == null || cote >= mini) && !(reel && R.coupes.includes(marche)); };
+/** Notre probabilité (sens « oui »), corrigée par les cotes du moment quand il y en a. */
+const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fondre(p, q.pc) : p);
 /** Un pari retenu : choix de Claude dont la probabilité corrigée respecte les règles. */
 export function retenir(r, w, R = REGLES_DEPART) {
   return r.choix.flatMap((c) => {
-    const q = r.q[c.q], m = melanger(w, q), p = c.sens === 'o' ? m : 1 - m;
-    if (!permis(r.reel, q.marche, p, R)) return [];
-    return [{ id: `${r.id}|${r.quand}|${q.id}|${c.sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens: c.sens, prob: +p.toFixed(3), raison: c.raison, q: q.id, n0: q.n0, at: r.at }];
+    const q = r.q[c.q], m = corriger(melanger(w, q), q, R), p = c.sens === 'o' ? m : 1 - m, cote = q.cote?.[c.sens === 'o' ? 0 : 1];
+    if (!permis(r.reel, q.marche, p, R, cote)) return [];
+    return [{ id: `${r.id}|${r.quand}|${q.id}|${c.sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens: c.sens, prob: +p.toFixed(3), ...(cote ? { cote } : {}), raison: c.raison, q: q.id, n0: q.n0, at: r.at }];
   });
 }
 const passes = () => [...lire(ESSAI), ...lire(REGLES)].flatMap((r) => r.q).filter((q) => q.vrai !== null);
@@ -500,10 +513,10 @@ export const momentCalcul = (id, tranche) => { const i = MOMENTS_CALCUL.indexOf(
 /** Correction [biais, pente] apprise sur les paris du calcul déjà réglés ; aucune avant 200 résultats. */
 export const apprendreCorrection = (paris) => { const l = paris.filter((b) => b.calcul && b.gagne != null); return l.length < 200 ? [0, 1] : ajuster(l.map((b) => [1, lgt(b.brut)]), l.map((b) => (b.gagne ? 1 : 0)), { logistique: true, l2: 25, prior: [0, 1] }); };
 /** Le pari du calcul à cet instant : le marché le moins testé d'abord (tous sont essayés), puis le plus sûr ; d'un type pas encore pris sur ce match ; null s'il n'y en a pas. */
-export function pariCalcul(m, x, q, K, pris = [], compte = {}) {
-  const [b] = q.flatMap((k) => ['o', 'n'].map((sens) => { const brut = sens === 'o' ? k.repere : 1 - k.repere; return { k, sens, brut, p: sig(K[0] + K[1] * lgt(brut)) }; }))
-    .filter((e) => permis(false, e.k.marche, e.p, REGLES_DEPART) && !pris.some((d) => genre(d.q) === genre(e.k.id))).sort((a, c) => (compte[a.k.marche] ?? 0) - (compte[c.k.marche] ?? 0) || c.p - a.p);
-  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
+export function pariCalcul(m, x, q, K, pris = [], compte = {}, R = REGLES_DEPART) {
+  const [b] = q.flatMap((k) => ['o', 'n'].map((sens) => { const brut = sens === 'o' ? k.repere : 1 - k.repere; const n = sig(K[0] + K[1] * lgt(brut)), p = corriger(sens === 'o' ? n : 1 - n, k, R); return { k, sens, brut, p: sens === 'o' ? p : 1 - p, cote: k.cote?.[sens === 'o' ? 0 : 1] }; }))
+    .filter((e) => permis(false, e.k.marche, e.p, REGLES_DEPART, e.cote) && !pris.some((d) => genre(d.q) === genre(e.k.id))).sort((a, c) => (compte[a.k.marche] ?? 0) - (compte[c.k.marche] ?? 0) || c.p - a.p);
+  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
 }
 const genre = (q) => (q === 'dom' || q === 'ext' ? '1X2' : q.split(/[>:]/)[0]); // « prochain:dom » et « prochain:ext », « tc:<joueur> » : un seul par match
 /** Pari « ce joueur cadre encore un tir » : le plus sûr du match, fictif tant que les règles ne l'ouvrent pas au réel. */
@@ -532,8 +545,9 @@ async function direct() {
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
   let recents = [], rates = new Set(), rep, w, connus, apprisLe = '', dernierRegle = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
-  let mesuresRythme = lireRythme(); const rythmesVus = new Map(); // match → changements de rythme signalés
+  let mesuresRythme = lireRythme(); const situationsVues = new Map(), rythmesVus = new Map(); // match → changements de rythme signalés
   let schemas = lireSchemas(); const schemasVus = new Map(); // `match|schéma|équipe` → dernière minute signalée
+  let situations = lireSituations(); // situations confirmées (situations.mjs)
   const regards = new Map(); // match → { at, x, n } : dernier passage de Claude
   const histo = new Map(), essais = new Map(), vus = new Set(lire(DIRECT).map((r) => `${r.id}|${r.quand}`)); // un match n'est pronostiqué qu'une fois par moment
   const fichier = (jour) => path.join(PARIS, `${jour}.json`);
@@ -559,6 +573,7 @@ async function direct() {
   /** Lecture des joueurs valable pour ce relevé : récente et au même score. */
   const joueursDe = (id, x) => { const v = lectures.get(id); return v && Date.now() - v.at < 180_000 && v.score === `${x.home}-${x.away}` ? v : null; };
 
+  let sansCotes = [];
   const regler = () => {
     recupererTranches();
     recents = chargerMatchs(jourUTC(-5));
@@ -573,11 +588,13 @@ async function direct() {
     }
     K = apprendreCorrection(tousParis());
     const avantR = JSON.stringify(R), etat = path.join(OUT, 'regles.json'); let dejaPasse = false; try { dejaPasse = JSON.parse(fs.readFileSync(etat, 'utf8')).bascule; } catch {}
-    R = calculerRegles(tousParis(), dejaPasse); fs.writeFileSync(etat, JSON.stringify({ le: new Date().toISOString(), ...R }));
+    R = { ...calculerRegles(tousParis(), dejaPasse), sansCotes }; fs.writeFileSync(etat, JSON.stringify({ le: new Date().toISOString(), ...R }));
     if (JSON.stringify(R) !== avantR) dire(`règles : réel à ${R.bascule ? '1,50' : '1,40'} ; fictif le plus sûr ${R.reussis}/${R.surs} ; marchés coupés en réel : ${R.coupes.join(', ') || 'aucun'}`);
     if (!neufs.length) return;
     fs.appendFileSync(REGLES, neufs.map((r) => JSON.stringify(r) + '\n').join(''));
     w = apprendreMelange(passes()); // Claude est corrigé dès que de nouveaux résultats arrivent
+    const jc = jugerCotes(lire(REGLES).flatMap((r) => r.q), w); R.sansCotes = sansCotes = Object.keys(jc).filter((f) => jc[f].coupe);
+    if (Object.keys(jc).length) dire(`cotes contre nous (erreur, plus bas = mieux) : ${Object.entries(jc).map(([f, v]) => `${f} ${v.cotes} contre ${v.nous} sur ${v.n}${v.coupe ? ', cotes coupées' : ''}`).join(' ; ')}`);
     dire(`${neufs.length} match(s) réglé(s) ; poids ${montrer(w)}`);
   };
 
@@ -601,6 +618,13 @@ async function direct() {
     mesuresRythme = lireRythme(); if (fs.existsSync(FICHIER_RYTHME) && Date.now() - fs.statSync(FICHIER_RYTHME).mtimeMs < 20 * 3_600_000) return;
     const c = spawn(process.execPath, [path.join(import.meta.dirname, 'rythme.mjs')], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => dire(`rythme : ${e.message}`)); c.on('close', (code) => { mesuresRythme = lireRythme(); dire(`rythme remesuré (code ${code})`); });
   };
+  /** Chaque jour, les situations qui se répètent sont recherchées de nouveau, matchs récents compris. */
+  let chercheSituations = false;
+  const lancerSituations = () => {
+    if (chercheSituations || (fs.existsSync(FICHIER_SITUATIONS) && Date.now() - fs.statSync(FICHIER_SITUATIONS).mtimeMs < 20 * 3_600_000)) return; chercheSituations = true;
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'situations.mjs')], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* passe après le reste */ } c.on('error', (e) => { chercheSituations = false; dire(`situations : ${e.message}`); });
+    c.on('close', (code) => { chercheSituations = false; situations = lireSituations(); dire(`recherche de situations terminée (code ${code}) : ${situations.length} confirmée(s)`); });
+  };
   /** Chaque jour, toutes les statistiques des grands matchs sont remises à l'épreuve dans un programme à part. */
   let chercheTout = false;
   const lancerTout = () => {
@@ -620,16 +644,17 @@ async function direct() {
 
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
-    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerTout(); lancerRythme(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
+    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
-    const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8'));
+    const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), cotes = lireDernieres();
     await suivreJoueurs(suivis.filter(([, t]) => !t.done && GRAND(t.match) && t.lastSample && Date.now() - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, home: t.match.home, away: t.match.away })));
     const parisJoueurs = [], calculs = [], prets = [], dejaFaits = lire(DIRECT).slice(-600).map((r) => { const n = r.id.slice(11), i = n.indexOf(' - '); return { quand: r.quand, day: r.id.slice(0, 10), home: n.slice(0, i), away: n.slice(i + 3) }; });
     for (const [k, t] of suivis) {
       const s = t.lastSample; if (t.done || !s || !t.match.home.trim() || !t.match.away.trim()) continue;
-      const id = `${t.day}|${k}`, h = histo.get(id) ?? []; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
+      const id = `${t.day}|${k}`, h = histo.get(id) ?? [], c = cotesDe(cotes, id, s); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
       if (Date.now() - Date.parse(s.ts) > 6 * 60_000) continue; // relevé trop vieux : le match a pu changer
+      if (c?.decale) continue; // but déjà vu ailleurs : on attend notre propre relevé
       for (const quand of [20, 60]) {
         if (vus.has(`${id}|${quand}`) || (essais.get(`${id}|${quand}`) ?? 0) >= 2) continue; // 2 essais au plus par moment
         const m = { id, day: t.day, ...t.match, s: [s] }, x = photo(m, quand); if (!x) continue;
@@ -638,7 +663,7 @@ async function direct() {
         // Un même match arrive parfois sous deux noms (« Athletic Club » / « Athletic Bilbao ») : un seul prono.
         const memes = (o) => o.quand === quand && o.day === t.day && (memeEquipe(o.home, m.home) || memeEquipe(o.away, m.away));
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
-        const q = questions(m, x, quand, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand, q, joueurs: lj && raconter(lj.l) });
+        const q = avecCotes(questions(m, x, quand, rep, GRAND(m)), c); if (q.length >= 5) prets.push({ m, x, quand, q, joueurs: lj && raconter(lj.l) });
       }
       const reperes = Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecter(h.slice(0, -1), s, schemas) : [];
       for (const d of reperes) { const k = `${id}|${nommer(d.schema)}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) continue; schemasVus.set(k, s.minute); fs.appendFileSync(path.join(OUT, 'schemas-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, schema: nommer(d.schema), issue: d.schema.issue, equipe: d.eq, obtenu: d.schema.obtenu, habituel: d.schema.habituel }) + '\n'); }
@@ -647,17 +672,21 @@ async function direct() {
       const rythmes = (Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecterRythme(h.slice(0, -1), s) : []).filter((d) => { const k = `${id}|rythme ${d.type}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 8) return false; schemasVus.set(k, s.minute); return true; });
       for (const d of rythmes) { const f = rythmesVus.get(id) ?? []; f.push({ minute: s.minute, texte: direRythme(d, [t.match.home, t.match.away], mesuresRythme) }); rythmesVus.set(id, f); fs.appendFileSync(path.join(OUT, 'rythme-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, ...d }) + '\n'); }
       textes.push(...(rythmesVus.get(id) ?? []).filter((r) => s.minute - r.minute <= 10).slice(-3).map((r) => `${r.minute}e : ${r.texte}`));
+      // Situations qui se répètent (tant de tirs, corners, attaques en 3, 5 ou 10 min) : signalées une fois par 10 minutes.
+      const sits = (Date.now() - Date.parse(s.ts) <= 2 * 60_000 && s.side ? detecterSituations(h.slice(0, -1).filter((y) => y.side && s.minute - y.minute <= 12).map(photoDirect), photoDirect(s), situations) : []).filter((d) => { const k = `${id}|situation ${d.g.r}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) return false; schemasVus.set(k, s.minute); return true; });
+      for (const d of sits) { const texte = direSituation(d, [t.match.home, t.match.away]), f = situationsVues.get(id) ?? []; f.push({ minute: s.minute, texte }); situationsVues.set(id, f); fs.appendFileSync(path.join(OUT, 'situations-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, r: d.g.r, eq: d.eq, obtenu: d.g.obtenu, habituel: d.g.habituel, si: d.g.si }) + '\n'); }
+      textes.push(...(situationsVues.get(id) ?? []).filter((r) => s.minute - r.minute <= 5).slice(-3).map((r) => `${r.minute}e : ${r.texte}`));
       for (const e of prets) if (e.m.id === id) e.schemas = textes;
       const tr = trancheDe(s), lj = joueursDe(id, s);
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
-      if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr });
+      if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr, c });
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
       const vu = regards.get(id), tranche = trancheDe(s);
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null); if (!quoi) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = questions(m, x, tranche, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
@@ -670,7 +699,7 @@ async function direct() {
         if (pris.filter((b) => b.match === e.m.id && b.calcul).length >= 2) continue;
         if (pris.some((b) => b.match !== e.m.id && b.match.startsWith(e.m.day) && (memeEquipe(noms(b.match)[0], e.m.home) || memeEquipe(noms(b.match)[1], e.m.away)))) continue; // même match sous un autre nom
         poserForme(connus.filter((k) => k.day < e.m.day), [e.m]);
-        const b = pariCalcul(e.m, e.x, questions(e.m, e.x, e.tr, rep, true), K, pris.filter((d) => d.match === e.m.id), compte); if (b) { neufs.push(...limiter([{ ...b, at }], pris)); compte[b.marche] = (compte[b.marche] ?? 0) + 1; }
+        const b = pariCalcul(e.m, e.x, avecCotes(questions(e.m, e.x, e.tr, rep, true), e.c), K, pris.filter((d) => d.match === e.m.id), compte, R); if (b) { neufs.push(...limiter([{ ...b, at }], pris)); compte[b.marche] = (compte[b.marche] ?? 0) + 1; }
       }
       for (const jour of new Set(neufs.map((b) => b.match.slice(0, 10)))) ecrireParis(jour, [...lireParis(jour), ...neufs.filter((b) => b.match.startsWith(jour))]);
       const f = tousParis().filter((b) => b.calcul && b.gagne != null);

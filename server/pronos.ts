@@ -49,17 +49,20 @@ export async function bilanDuSoir(): Promise<void> {
   if (await sendTelegramMessage(texteBilan(lireParis(jour), jour))) ecrireEtat({ ...lireEtat(), bilan: jour });
 }
 
-let enfant: ChildProcess | null = null;
-/** Garde le programme de pronos en marche ; il s'arrête tout seul si le serveur disparaît (canal IPC coupé). */
-export function garderPronos(): void {
-  if (enfant) return;
-  const script = path.join(__dirname, '..', 'pronos.mjs');
-  const sortie = fs.openSync(path.join(serverRoot(), 'logs', 'pronos.log'), 'a');
-  const p = spawn(process.execPath, [script, '--direct'], { stdio: ['ignore', sortie, sortie, 'ipc'], windowsHide: true });
+const enfants = new Map<string, ChildProcess>();
+/** Garde un programme en marche ; il s'arrête tout seul si le serveur disparaît (canal IPC coupé). */
+function garder(nom: string, fichier: string, args: string[], journal: string): void {
+  if (enfants.has(nom)) return;
+  const sortie = fs.openSync(path.join(serverRoot(), 'logs', journal), 'a');
+  const p = spawn(process.execPath, [path.join(__dirname, '..', fichier), ...args], { stdio: ['ignore', sortie, sortie, 'ipc'], windowsHide: true });
   fs.closeSync(sortie);
-  enfant = p;
-  const fini = (quoi: string) => { if (enfant === p) { enfant = null; log(`Pronos arrêtés (${quoi}), relance dans une minute.`); } };
+  enfants.set(nom, p);
+  const fini = (quoi: string) => { if (enfants.get(nom) === p) { enfants.delete(nom); log(`${nom} : arrêt (${quoi}), relance dans une minute.`); } };
   p.on('error', (e) => fini(e.message));
   p.on('exit', (code) => fini(`code ${code}`));
-  log('Pronos de Claude lancés.');
+  log(`${nom} : lancé.`);
+}
+export function garderPronos(): void {
+  garder('Pronos de Claude', 'pronos.mjs', ['--direct'], 'pronos.log');
+  garder('Agent des cotes', 'cotes-agent.mjs', [], 'cotes-agent.log'); // autonome, sans Claude
 }

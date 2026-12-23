@@ -136,6 +136,18 @@ Le calcul parie seul (sans Claude) sur chaque match suivi qui n'est pas « réel
 chaque fois, dans la limite des 4 par match. Règlement toutes les 15 min, calcul réappris chaque heure, probabilités corrigées sur ses
 propres résultats dès 200 paris réglés. Mesuré sur 8 344 paris passés : 67,9 % annoncés, 67,7 % obtenus.
 
+## Agent des cotes (`cotes-agent.mjs`)
+
+Programme autonome, sans Claude, lancé par le serveur : toutes les 30 s il lit les cotes publiques des matchs suivis et les écrit
+dans `<adlane-server>/cotes/agent/` (`dernieres.json` pour les pronos, un journal par jour). Lecture seule : aucun compte, aucun
+pari. Les sites sont dans `<adlane-server>/cotes-agent.json` (hors dépôt) ; un site qui refuse les robots est laissé tranquille.
+La marge est retirée, les sites sont comparés, et la probabilité finale suit à 90 % les cotes, à 10 % la nôtre : sur 408 matchs de
+novembre jamais vus, les cotes étaient nettement plus justes que notre calcul (z 4,8). Chaque règlement refait la comparaison ;
+une famille de marchés où les cotes se trompent nettement plus que nous n'est plus corrigée par elles.
+
+Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
+minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
+
 ## App desktop (`server/desktop`)
 
 La même app que le téléphone (`App.tsx` et `src/`, sans l'onglet Bilan) dans une fenêtre Windows, icône « adlane ».
