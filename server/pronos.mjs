@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import { FICHIER as FICHIER_TOUT } from './tout.mjs';
+import { detecterRythme, direRythme, FICHIER as FICHIER_RYTHME, lireRythme } from './rythme.mjs';
 import { butsFinal, cadresFinal, completer, enCours, lecture, lireMatch, lireMatchs, modele, raconter } from './joueurs.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -531,6 +532,7 @@ async function direct() {
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
   let recents = [], rates = new Set(), rep, w, connus, apprisLe = '', dernierRegle = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
+  let mesuresRythme = lireRythme(); const rythmesVus = new Map(); // match → changements de rythme signalés
   let schemas = lireSchemas(); const schemasVus = new Map(); // `match|schéma|équipe` → dernière minute signalée
   const regards = new Map(); // match → { at, x, n } : dernier passage de Claude
   const histo = new Map(), essais = new Map(), vus = new Set(lire(DIRECT).map((r) => `${r.id}|${r.quand}`)); // un match n'est pronostiqué qu'une fois par moment
@@ -594,6 +596,11 @@ async function direct() {
     const c = spawn(process.execPath, [path.join(import.meta.dirname, 'schemas.mjs')], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* recherche longue : passe après le reste */ } c.on('error', (e) => { chercheSchemas = false; dire(`schémas : ${e.message}`); });
     c.on('close', (code) => { chercheSchemas = false; schemas = lireSchemas(); dire(`recherche de schémas terminée (code ${code}) : ${schemas.length} confirmé(s)`); });
   };
+  /** Chaque jour, ce que les changements de rythme annoncent est remesuré avec les nouveaux matchs. */
+  const lancerRythme = () => {
+    mesuresRythme = lireRythme(); if (fs.existsSync(FICHIER_RYTHME) && Date.now() - fs.statSync(FICHIER_RYTHME).mtimeMs < 20 * 3_600_000) return;
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'rythme.mjs')], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => dire(`rythme : ${e.message}`)); c.on('close', (code) => { mesuresRythme = lireRythme(); dire(`rythme remesuré (code ${code})`); });
+  };
   /** Chaque jour, toutes les statistiques des grands matchs sont remises à l'épreuve dans un programme à part. */
   let chercheTout = false;
   const lancerTout = () => {
@@ -613,7 +620,7 @@ async function direct() {
 
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
-    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerTout(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
+    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerTout(); lancerRythme(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
     const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8'));
@@ -636,6 +643,10 @@ async function direct() {
       const reperes = Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecter(h.slice(0, -1), s, schemas) : [];
       for (const d of reperes) { const k = `${id}|${nommer(d.schema)}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) continue; schemasVus.set(k, s.minute); fs.appendFileSync(path.join(OUT, 'schemas-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, schema: nommer(d.schema), issue: d.schema.issue, equipe: d.eq, obtenu: d.schema.obtenu, habituel: d.schema.habituel }) + '\n'); }
       const textes = reperes.map((d) => `Schéma mesuré sur ${d.schema.n} cas : ${nommer(d.schema)}${d.eq == null ? '' : ` (${d.eq ? t.match.away : t.match.home})`} → ${ISSUES[d.schema.issue]} : ${(100 * d.schema.obtenu).toFixed(1)} % au lieu de ${(100 * d.schema.habituel).toFixed(1)} % d'habitude.`);
+      // Rythme : à chaque relevé, comparé au rythme propre du match. Un même changement n'est signalé qu'une fois en 8 minutes.
+      const rythmes = (Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecterRythme(h.slice(0, -1), s) : []).filter((d) => { const k = `${id}|rythme ${d.type}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 8) return false; schemasVus.set(k, s.minute); return true; });
+      for (const d of rythmes) { const f = rythmesVus.get(id) ?? []; f.push({ minute: s.minute, texte: direRythme(d, [t.match.home, t.match.away], mesuresRythme) }); rythmesVus.set(id, f); fs.appendFileSync(path.join(OUT, 'rythme-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, ...d }) + '\n'); }
+      textes.push(...(rythmesVus.get(id) ?? []).filter((r) => s.minute - r.minute <= 10).slice(-3).map((r) => `${r.minute}e : ${r.texte}`));
       for (const e of prets) if (e.m.id === id) e.schemas = textes;
       const tr = trancheDe(s), lj = joueursDe(id, s);
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
@@ -644,7 +655,7 @@ async function direct() {
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
       const vu = regards.get(id), tranche = trancheDe(s);
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null); if (!quoi) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
       const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = questions(m, x, tranche, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
     }

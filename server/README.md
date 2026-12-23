@@ -117,6 +117,11 @@ on ne les contourne pas. `tout.mjs`, une fois par jour : toutes ces statistiques
 ensemble ; elles corrigent les buts attendus seulement si c'est plus juste sur des matchs jamais vus (`joueurs/tout.json`). Au 23/12 :
 244 signaux, gain positif mais pas prouvé (z 0,7 sur 318 matchs), donc pas encore adopté.
 
+`rythme.mjs` : à chaque relevé (30 s), tirs et corners des 2, 4 et 6 dernières minutes comparés au rythme propre de l'équipe : poussée, match
+qui s'emballe, domination qui change de camp, coup d'arrêt. Journal `pronos/rythme-direct.jsonl` ; un changement relance Claude (tous sur le
+réel, seulement la bascule ailleurs, pour ne pas épuiser l'abonnement). Mesure du 23/12 (1 896 matchs, 759 jamais vus) : aucun n'annonce de
+but au-delà du total des tirs ; la bascule est à suivre (17,8 % contre 14,0 %, z 1,3). Claude voit ces chiffres. Remesuré chaque jour.
+
 Planning et Scouting (`matin.ts`) : planning du jour après 1 h du matin (`data/server/planning.json`), analyse de chaque match par
 Claude dès 7 h puis avis d'avant-match à la composition officielle (`data/server/scouting.json`). Le téléphone ne fait qu'afficher.
 
