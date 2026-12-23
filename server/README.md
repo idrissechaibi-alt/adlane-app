@@ -110,6 +110,13 @@ touches dans la surface par joueur n'existent pas chez 365Scores). Claude reçoi
 les tendances des deux équipes (10 derniers matchs) et ce qui a suivi les 300 situations passées les plus semblables. Étude du 23/12 sur
 1 902 matchs : seules les tendances de cartons (équipes et arbitre) se confirment, elles seules entrent dans le calcul (`tendanceCartons`).
 
+Matchs du réel, toutes les 30 s : 365Scores (46 statistiques d'équipe, 44 par joueur, tirs avec position, temps de jeu effectif), ESPN
+(`fil.mjs` : actions avec heure et position, 28 statistiques d'équipe, 14 par joueur) et LiveScore (17 statistiques, notes des joueurs). Tout est
+gardé dans `joueurs/direct/` ; Claude reçoit la variation des 10 dernières minutes. SofaScore, FotMob et MatchEnDirect refusent les robots :
+on ne les contourne pas. `tout.mjs`, une fois par jour : toutes ces statistiques et les habitudes des équipes et des joueurs sont apprises
+ensemble ; elles corrigent les buts attendus seulement si c'est plus juste sur des matchs jamais vus (`joueurs/tout.json`). Au 23/12 :
+244 signaux, gain positif mais pas prouvé (z 0,7 sur 318 matchs), donc pas encore adopté.
+
 Planning et Scouting (`matin.ts`) : planning du jour après 1 h du matin (`data/server/planning.json`), analyse de chaque match par
 Claude dès 7 h puis avis d'avant-match à la composition officielle (`data/server/scouting.json`). Le téléphone ne fait qu'afficher.
 

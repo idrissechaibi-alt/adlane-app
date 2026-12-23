@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
+import { FICHIER as FICHIER_TOUT } from './tout.mjs';
 import { butsFinal, cadresFinal, completer, enCours, lecture, lireMatch, lireMatchs, modele, raconter } from './joueurs.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -593,6 +594,13 @@ async function direct() {
     const c = spawn(process.execPath, [path.join(import.meta.dirname, 'schemas.mjs')], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* recherche longue : passe après le reste */ } c.on('error', (e) => { chercheSchemas = false; dire(`schémas : ${e.message}`); });
     c.on('close', (code) => { chercheSchemas = false; schemas = lireSchemas(); dire(`recherche de schémas terminée (code ${code}) : ${schemas.length} confirmé(s)`); });
   };
+  /** Chaque jour, toutes les statistiques des grands matchs sont remises à l'épreuve dans un programme à part. */
+  let chercheTout = false;
+  const lancerTout = () => {
+    if (chercheTout || (fs.existsSync(FICHIER_TOUT) && Date.now() - fs.statSync(FICHIER_TOUT).mtimeMs < 20 * 3_600_000)) return; chercheTout = true;
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'tout.mjs')], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* passe après le reste */ } c.on('error', (e) => { chercheTout = false; dire(`toutes les stats : ${e.message}`); });
+    c.on('close', (code) => { chercheTout = false; let x = null; try { x = JSON.parse(fs.readFileSync(FICHIER_TOUT, 'utf8')); } catch {} if (M365) M365 = modele(); dire(`toutes les stats (code ${code}) : ${x?.bilan?.tout?.signaux ?? 0} signaux, ${x?.adopte ? 'adoptées' : 'pas encore plus justes'}`); });
+  };
   let rapportEnCours = false;
   /** Un rapport à la fois, 25 par jour au plus, jamais en retardant les pronos. */
   const suivreRapports = () => {
@@ -605,7 +613,7 @@ async function direct() {
 
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
-    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
+    if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerTout(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
     const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8'));
