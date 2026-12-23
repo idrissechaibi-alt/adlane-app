@@ -30,3 +30,11 @@ export function setServerHttp(fn: ServerHttp): void {
 export function getServerHttp(): ServerHttp | null {
   return serverHttp;
 }
+
+/** Claude sur le PC (server/matin.ts) : remplace les anciens fournisseurs IA de l'app. Réponse déjà conforme au schéma JSON. */
+export type ServerAi = (system: string, user: string, schema: object) => Promise<{ value: any; model: string }>;
+let serverAi: ServerAi | null = null;
+export function setServerAi(fn: ServerAi): void {
+  serverAi = fn;
+}
+export const getServerAi = (): ServerAi | null => serverAi;

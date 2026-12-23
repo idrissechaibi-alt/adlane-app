@@ -35,6 +35,7 @@ import { hubLiveEvents, hubLiveStatus } from '../api/footballDataAPIs/liveDataHu
 import { syntheticFixtureId } from './halftimeMonitor';
 import { registerSofaEvents } from '../api/footballDataAPIs/sofaScore';
 import { isDesktop } from './serverMode';
+import { pullPcPlan, pullPcScouting } from './pcScouting';
 import { getDailyPlan, refreshPlanOddsIfDue, runMorningScanIfDue } from './scheduler';
 import { reconcileScoutingAnalyses } from './scoutingReview';
 import { runWatchdog } from './watchdog';
@@ -689,8 +690,8 @@ async function runDisplayTick(mode: TickMode): Promise<AutoLearnTickDiagnostics>
   if (mode !== 'slow') {
     await step('relevés du PC', pullServerLiveFeed);
     await step('paris en attente', flushPendingBets);
-    await step('scan matinal', runMorningScanIfDue);
-    await step('cotes du planning', refreshPlanOddsIfDue);
+    await step('planning du PC', pullPcPlan);
+    await step('scouting du PC', pullPcScouting);
     // Fenêtre du PC : règlement et courbes viennent du téléphone, jamais refaits ici (les deux écrans divergeraient).
     if (!isDesktop()) await step('courbes', async () => {
       try {

@@ -4,6 +4,7 @@
 // officielles comparées au onze habituel, arbitre, météo, cotes du jour, tendances des équipes.
 
 import AsyncStorage from '../kvStore';
+import { getServerAi } from '../serverMode';
 import { askOmnirouteUsable, type OmnirouteAttempt } from '../omniroute';
 import { hubDateKey, hubReferee } from '../../api/footballDataAPIs/liveDataHub';
 import { consensusHash, getLineupConsensus, inPlayers, LINEUP_WINDOW_MIN, type ConsensusSide } from './lineupConsensus';
@@ -95,6 +96,31 @@ async function save(): Promise<void> {
 export async function getPreMatchOpinion(home: string, away: string, day: string): Promise<PreMatchOpinion | null> {
   return (await load())[preMatchKey(home, away, day)] ?? null;
 }
+
+/** Avis rédigés par le PC : enregistrés tels quels sur le téléphone. */
+export async function importPreMatchOpinions(list: PreMatchOpinion[]): Promise<void> {
+  const all = await load();
+  let changed = false;
+  for (const o of list) {
+    if (typeof o?.key !== 'string' || typeof o.summary_fr !== 'string' || !Array.isArray(o.opinions) || !Array.isArray(o.key_duels_fr) || !Array.isArray(o.risks_fr) || all[o.key]?.at === o.at) continue;
+    all[o.key] = o;
+    changed = true;
+  }
+  if (changed) await save();
+}
+
+const TXT = { type: 'string' };
+const TXTS = { type: 'array', items: TXT };
+/** Réponse attendue de Claude sur le PC (mêmes clés que la consigne, plus les pages web lues). */
+const OPINION_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary_fr: TXT, matchup_fr: TXT, key_duels_fr: TXTS, script_fr: TXT, lineup_fr: TXT, risks_fr: TXTS, web_fr: TXT,
+    opinions: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    sources: { type: 'array', items: { type: 'object', properties: { title: TXT, url: TXT }, required: ['title', 'url'] } },
+  },
+  required: ['summary_fr', 'matchup_fr', 'key_duels_fr', 'script_fr', 'lineup_fr', 'risks_fr', 'web_fr', 'opinions', 'sources'],
+};
 
 const clip = (s: string | null | undefined, n: number) => (s ? (s.length > n ? s.slice(0, n - 1) + '…' : s) : '');
 
@@ -210,9 +236,10 @@ export async function generatePreMatchOpinion(input: PreMatchInput): Promise<Pre
   if (inFlight.has(key)) return inFlight.get(key)!;
 
   const job = (async () => {
-    const config = await loadConfig();
+    const ai = getServerAi();
+    const config = ai ? null : await loadConfig();
     note(key, label, 'en_cours', `compositions recoupées : ${consensus.sources.join(', ')}`);
-    if (!config) {
+    if (!config && !ai) {
       lastFailure.set(key, { at: Date.now(), reason: "aucune IA configurée dans Paramètres" });
       return null;
     }
@@ -227,7 +254,7 @@ export async function generatePreMatchOpinion(input: PreMatchInput): Promise<Pre
       hubReferee(input.homeTeam, input.awayTeam, day).catch(() => null),
       getMatchWeather(input.homeTeam, input.awayTeam).catch(() => null),
       getMatchTrend(input.homeTeam, input.awayTeam).catch(() => null),
-      gatherMatchWebContext(input.homeTeam, input.awayTeam, config).catch(() => null),
+      config ? gatherMatchWebContext(input.homeTeam, input.awayTeam, config).catch(() => null) : null,
     ]);
     const briefing = coachBriefing(input.homeTeam, input.awayTeam, coach.league, ['total_buts', 'corners', 'cartons', '1X2'], 6);
     const parts: string[] = [`Match : ${input.homeTeam} (domicile) contre ${input.awayTeam}, ${coach.league}, coup d'envoi ${input.kickoff}.`];
@@ -244,7 +271,21 @@ export async function generatePreMatchOpinion(input: PreMatchInput): Promise<Pre
 
     // Avis long (dossier + compositions + web) : plus de temps et d'essais qu'une analyse en direct, et la cause de l'échec est gardée.
     const trace: OmnirouteAttempt[] = [];
-    const res = await askOmnirouteUsable(systemPrompt(coach), parts.join('\n\n'), config, (raw) => parsePreMatch(raw), trace, false, 6, 150_000);
+    let sources: WebSource[] = web?.sources ?? [];
+    let res: { value: NonNullable<ReturnType<typeof parsePreMatch>>; model: string } | null = null;
+    if (ai) {
+      const r = await ai(systemPrompt(coach), `${parts.join('\n\n')}\n\nCherche sur le web l'actualité du match (absents, enjeu, attentes) avant de répondre, et liste dans sources les pages utilisées.`, OPINION_SCHEMA).catch((e: any) => {
+        trace.push({ model: 'claude', outcome: 'erreur', detail: String(e?.message ?? e) } as OmnirouteAttempt);
+        return null;
+      });
+      const value = r && parsePreMatch(JSON.stringify(r.value));
+      if (r && value) {
+        res = { value, model: r.model };
+        sources = r.value.sources ?? [];
+      }
+    } else {
+      res = await askOmnirouteUsable(systemPrompt(coach), parts.join('\n\n'), config!, (raw) => parsePreMatch(raw), trace, false, 6, 150_000);
+    }
     if (!res) {
       await refundBudget();
       const why = trace.slice(0, 3).map((a) => `${a.model} : ${a.outcome === 'erreur' ? 'erreur' : a.outcome === 'sans_contenu_utile' ? 'réponse inexploitable' : a.outcome} — ${String(a.detail ?? '').replace(/\s+/g, ' ').slice(0, 90)}`).join(' | ');
@@ -264,7 +305,7 @@ export async function generatePreMatchOpinion(input: PreMatchInput): Promise<Pre
       lineupHash: hash,
       at: new Date().toISOString(),
       model: res.model,
-      webSources: web?.sources ?? [],
+      webSources: sources,
       lineup_text: [consensus.home, consensus.away].map((cs, i) => `${i ? input.awayTeam : input.homeTeam} (${cs.formation ?? '?'}) : ${cs.starters.join(', ')}${cs.missing.length ? ` — indisponibles : ${cs.missing.map((m) => m.name).join(', ')}` : ''}`).join(' | '),
       ...res.value,
     };

@@ -110,6 +110,9 @@ touches dans la surface par joueur n'existent pas chez 365Scores). Claude reçoi
 les tendances des deux équipes (10 derniers matchs) et ce qui a suivi les 300 situations passées les plus semblables. Étude du 23/12 sur
 1 902 matchs : seules les tendances de cartons (équipes et arbitre) se confirment, elles seules entrent dans le calcul (`tendanceCartons`).
 
+Planning et Scouting (`matin.ts`) : planning du jour après 1 h du matin (`data/server/planning.json`), analyse de chaque match par
+Claude dès 7 h puis avis d'avant-match à la composition officielle (`data/server/scouting.json`). Le téléphone ne fait qu'afficher.
+
 Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 55 à 67 % (cote 1,50 au moins), tous les
 marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
 Un marché dont le fictif réussit nettement moins qu'annoncé est coupé en réel et revient seul. Tirs cadrés d'un joueur : fictif d'abord,

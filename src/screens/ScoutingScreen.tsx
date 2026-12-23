@@ -15,38 +15,17 @@ import {
   RefreshControl
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { analyzeMatchWithOmniroute, AIAnalysisOutput } from '../core/omniroute';
-import { fetchGoogleSearchContext } from '../core/gemini';
-import { recordScoutingAnalysis, reconcileScoutingAnalysisNow } from '../core/scoutingReview';
-import { ScoutingRecord } from '../core/learnStore';
-import { fetchMatchContext, PerplexitySearchResult } from '../core/perplexity';
-import { getAgentLearningDigest } from '../core/autoLearn';
-import { getFocusNoteByTeams, loadOmnirouteConfig, renderFocusNote } from '../core/focusEnrichment';
-import { getHistoricalPriors } from '../core/footballDataCoUk';
-import { describeMatchTrend, getMatchTrend } from '../core/teamStats';
-import { getSecondOpinion } from '../core/eloRatings';
-import { fetchLiveFixtures } from '../core/halftimeMonitor';
-import { normalizeTeamName, namesLikelyMatch } from '../core/teamNameMatch';
-import { getAPIConfig, getQuotaUsage, incrementRequestCount } from '../api/multiAPIManager';
-import { HISTORICAL_LESSONS } from '../data/historical';
+import type { AIAnalysisOutput } from '../core/omniroute';
+import type { ScoutingRecord } from '../core/learnStore';
+import { pullPcPlan, pullPcScouting } from '../core/pcScouting';
 import { getDailyPlan } from '../core/scheduler';
 import { ScheduledMatchDetail } from '../types/database';
-import * as SecureStore from 'expo-secure-store';
 import { useIsFocused } from '@react-navigation/native';
 import CoachStatsCard from '../components/CoachStatsCard';
-import { preMatchStatus, runPreMatchOpinions, type PreMatchStatus } from '../core/coaches/coachPreMatch';
+import { preMatchStatus, type PreMatchStatus } from '../core/coaches/coachPreMatch';
 import Hero from '../components/Hero';
 
-const GEMINI_KEY_STORAGE = 'app-adlane.gemini-api-key';
-// 90 min + mi-temps + arrêts de jeu, même marge que matchSettlement.ts/
-// scoutingReview.ts : en dessous, un match encore en cours (juste absent du
-// relevé live pour une raison quelconque) serait à tort traité comme terminé.
-const MATCH_FINISHED_BUFFER_MS = 150 * 60 * 1000;
-
-type Engine = 'gemini' | 'freeLLM' | 'omniroute' | 'aucun';
-
 interface AIDiagnostic {
-  engine: Engine;
   status: 'success' | 'error';
   message: string;
   timestamp: string;
@@ -67,14 +46,7 @@ export default function ScoutingScreen() {
   const [calibrationOutcome, setCalibrationOutcome] = useState<ScoutingRecord['outcome'] | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [trendInfo, setTrendInfo] = useState<string | null>(null);
-  const [webSources, setWebSources] = useState<PerplexitySearchResult[]>([]);
-
-  // Formulaire (caché mais utilisé pour l'auto-remplissage/ajustement)
-  const [oddsHome, setOddsHome] = useState('');
-  const [oddsDraw, setOddsDraw] = useState('');
-  const [oddsAway, setOddsAway] = useState('');
-  const [oddsBTTS, setOddsBTTS] = useState('');
-  const [contextInfo, setContextInfo] = useState('');
+  const [webSources, setWebSources] = useState<Array<{ title: string; url: string }>>([]);
 
   useEffect(() => {
     void loadMatches();
@@ -94,21 +66,10 @@ export default function ScoutingScreen() {
     }
   };
 
-  /** Relit l'état des avis (sans réseau) et, dès qu'une composition officielle est publiée, fait rédiger l'avis du coach de la ligue. */
-  const refreshCoachOpinions = async (list: ScheduledMatchDetail[], generate: boolean) => {
+  /** Avis des entraîneurs rédigés par le PC : rapatriés, puis relus sans réseau. */
+  const refreshCoachOpinions = async (list: ScheduledMatchDetail[], pull: boolean) => {
     try {
-      if (generate) {
-        await runPreMatchOpinions(
-          list.map((m) => ({
-            homeTeam: m.homeTeam,
-            awayTeam: m.awayTeam,
-            league: m.leagueName,
-            kickoff: m.kickoff_utc,
-            odds: { home: m.odds?.home, draw: m.odds?.draw, away: m.odds?.away, btts_yes: m.odds?.btts_yes, over_2_5: m.odds?.over_2_5 },
-            context: m.context,
-          }))
-        );
-      }
+      if (pull) await pullPcScouting();
       const next: Record<string, PreMatchStatus> = {};
       for (const m of list) next[m.id] = await preMatchStatus(m);
       setCoachStatus(next);
@@ -119,29 +80,19 @@ export default function ScoutingScreen() {
 
   useEffect(() => {
     if (!isFocused || matches.length === 0) return;
-    void refreshCoachOpinions(matches, false);
-    void refreshCoachOpinions(matches, true);
+    void refreshCoachOpinions(matches, false).then(() => refreshCoachOpinions(matches, true));
     const timer = setInterval(() => void refreshCoachOpinions(matches, true), 3 * 60_000);
-    // L'état (en cours, prêt, indisponible) se relit toutes les 15 s : un avis terminé apparaît sans attendre la fin des autres.
-    const statusTimer = setInterval(() => void refreshCoachOpinions(matches, false), 15_000);
-    return () => {
-      clearInterval(timer);
-      clearInterval(statusTimer);
-    };
+    return () => clearInterval(timer);
   }, [isFocused, matches]);
 
   const handleSelectMatch = (match: ScheduledMatchDetail) => {
     setSelectedMatch(match);
-    setOddsHome(match.odds.home?.toString() || '');
-    setOddsDraw(match.odds.draw?.toString() || '');
-    setOddsAway(match.odds.away?.toString() || '');
-    setOddsBTTS(match.odds.btts_yes?.toString() || '');
-    setContextInfo(match.context || '');
 
     // Lancer l'analyse immédiatement
     void triggerAnalysis(match);
   };
 
+  /** Analyse faite par le PC (server/matin.ts) : affichée telle quelle. */
   const triggerAnalysis = async (match: ScheduledMatchDetail) => {
     setLoading(true);
     setAnalysisResult(null);
@@ -149,267 +100,20 @@ export default function ScoutingScreen() {
     setWebSources([]);
     setTrendInfo(null);
     setCalibrationOutcome(null);
-
-    // Clé Gemini lue tôt : sert à la fois à la recherche Google (basique :
-    // compos, horaires, confrontations précédentes) et à l'analyse structurée.
-    const geminiApiKey = await SecureStore.getItemAsync(GEMINI_KEY_STORAGE);
-
-    // Recherche web en direct : Google (via l'outil de recherche natif de
-    // Gemini, gratuit avec le compte déjà lié) pour les infos basiques, et
-    // Perplexity si une clé est configurée pour une recherche plus poussée.
-    // Les deux sont interrogés en parallèle et leurs résultats fusionnés.
-    let webContext = '';
-    const combinedSources: PerplexitySearchResult[] = [];
+    setDiagnostic(null);
     try {
-      const apiConfig = await getAPIConfig();
-      const perplexityQuota = apiConfig.perplexity ? await getQuotaUsage('perplexity', apiConfig) : null;
-      const perplexityAvailable = Boolean(apiConfig.perplexity) && (!perplexityQuota || perplexityQuota.used < perplexityQuota.limit);
-
-      const [googleResult, perplexityResult] = await Promise.allSettled([
-        geminiApiKey
-          ? fetchGoogleSearchContext(match.homeTeam, match.awayTeam, geminiApiKey)
-          : Promise.resolve(null),
-        perplexityAvailable
-          ? fetchMatchContext(match.homeTeam, match.awayTeam, apiConfig.perplexity).then((r) => {
-              void incrementRequestCount('perplexity');
-              return r;
-            })
-          : Promise.resolve(null)
-      ]);
-
-      const contextParts: string[] = [];
-
-      if (googleResult.status === 'fulfilled' && googleResult.value?.contextText) {
-        contextParts.push(`Recherche Google (Gemini) :\n${googleResult.value.contextText}`);
-        combinedSources.push(...googleResult.value.sources.map((s) => ({
-          title: s.title, url: s.url, snippet: '', date: null
-        })));
+      const a = (await pullPcScouting())?.analyses[match.id];
+      if (!a) {
+        setAnalysisError(Date.parse(match.kickoff_utc) > Date.now() ? "Le PC n'a pas encore analysé ce match." : "Le PC n'a pas analysé ce match avant le coup d'envoi.");
+        return;
       }
-
-      if (perplexityResult.status === 'fulfilled' && perplexityResult.value?.contextText) {
-        contextParts.push(`Recherche Perplexity :\n${perplexityResult.value.contextText}`);
-        combinedSources.push(...perplexityResult.value.sources);
-      }
-
-      webContext = contextParts.join('\n\n');
-      setWebSources(combinedSources);
+      setAnalysisResult(a.result);
+      setTrendInfo(a.trendInfo);
+      setWebSources(a.sources);
+      setCalibrationOutcome(a.outcome ?? null);
+      setDiagnostic({ status: 'success', message: `${a.result.markets.length} marché(s) reçu(s)`, timestamp: a.at });
     } catch (error: any) {
-      console.warn('Recherche web échouée:', error.message);
-    }
-
-    // Ce que la boucle d'auto-apprentissage a réellement observé en direct
-    // (taux comptés, pas estimés) : injecté tel quel dans le prompt des agents.
-    let learningDigest: string | null = null;
-    try {
-      learningDigest = getAgentLearningDigest();
-    } catch (error: any) {
-      console.warn('Digest auto-apprentissage indisponible:', error.message);
-    }
-
-    // Contexte qualitatif déjà collecté en fond (Gemini + Omniroute) sur ce
-    // match, si c'est une ligue jouée (focusEnrichment.ts) — auparavant
-    // récolté mais jamais réellement lu par aucun agent : gaspillé.
-    let focusContext: string | null = null;
-    try {
-      focusContext = renderFocusNote(getFocusNoteByTeams(match.homeTeam, match.awayTeam));
-    } catch (error: any) {
-      console.warn('Contexte de fond (focusEnrichment) indisponible:', error.message);
-    }
-
-    // Priors pré-match (Football-Data.co.uk, item A) et second avis Elo
-    // (item E) : deux sources gratuites, indépendantes du marché et de
-    // Gemini/Omniroute. Étiquetées explicitement dans le prompt plutôt que
-    // fondues dans les autres chiffres, pour que l'IA (et l'utilisateur) sache
-    // d'où elles viennent. Silencieuses si la ligue/l'équipe n'est pas
-    // couverte (5 grands championnats) — jamais d'estimation approximative.
-    let priorsText = '';
-    try {
-      const [priors, eloOpinion] = await Promise.all([
-        getHistoricalPriors(match.leagueId, match.homeTeam, match.awayTeam),
-        getSecondOpinion(match.homeTeam, match.awayTeam),
-      ]);
-
-      const parts: string[] = [];
-      if (priors) {
-        parts.push(
-          `Moyennes saison en cours (Football-Data.co.uk) — ${match.homeTeam} : ` +
-          `${priors.home.cornersFor.toFixed(1)} corners/match, ${priors.home.cardsFor.toFixed(1)} cartons/match, ${priors.home.foulsFor.toFixed(1)} fautes/match ` +
-          `(${priors.home.matchesPlayed} matchs) ; ${match.awayTeam} : ` +
-          `${priors.away.cornersFor.toFixed(1)} corners/match, ${priors.away.cardsFor.toFixed(1)} cartons/match, ${priors.away.foulsFor.toFixed(1)} fautes/match ` +
-          `(${priors.away.matchesPlayed} matchs)` +
-          (priors.refereeCardAvg != null ? ` ; arbitre habituel : ${priors.refereeCardAvg.toFixed(1)} cartons/match en moyenne` : '')
-        );
-      }
-      if (eloOpinion) {
-        parts.push(
-          `Second avis Elo (indépendant du marché, calculé sur les résultats réels) — ` +
-          `1X2 estimé : ${match.homeTeam} ${(eloOpinion.home * 100).toFixed(0)}% / Nul ${(eloOpinion.draw * 100).toFixed(0)}% / ${match.awayTeam} ${(eloOpinion.away * 100).toFixed(0)}% ` +
-          `(notes Elo : ${eloOpinion.ratingHome.toFixed(0)} vs ${eloOpinion.ratingAway.toFixed(0)}). ` +
-          `Si cette estimation diverge fortement des cotes du marché, signale-le comme point de vigilance plutôt que de l'ignorer.`
-        );
-      }
-      priorsText = parts.join('\n');
-    } catch (error: any) {
-      console.warn('Priors historiques/Elo indisponibles:', error.message);
-    }
-
-    // Tendances des deux équipes (fichier de stats match par match) : ajoutées
-    // aux données fournies à l'IA, et affichées pour que tu voies ce qui a servi.
-    let trendText = '';
-    try {
-      const trend = await getMatchTrend(match.homeTeam, match.awayTeam);
-      if (trend) {
-        trendText = describeMatchTrend(trend);
-        setTrendInfo(`Tendances utilisées : ${trend.homeTeam} (${trend.samples.home} matchs) et ${trend.awayTeam} (${trend.samples.away} matchs)`);
-      } else {
-        setTrendInfo(`Tendances non utilisées : ${match.homeTeam} ou ${match.awayTeam} absent du fichier de stats (5 grands championnats et Ligue des champions seulement) ou moins de 4 matchs`);
-      }
-    } catch (error: any) {
-      console.warn('Tendances indisponibles:', error.message);
-    }
-
-    // Match déjà en cours ? (règle explicite) Un seul appel qui couvre TOUS
-    // les matchs en direct (fixtures?live=all), jamais un par match. En 1ère
-    // mi-temps, les pronostics doivent porter sur la 1ère mi-temps
-    // uniquement ; à la mi-temps ou en 2ème période (ou prolongations), sur
-    // le RESTE du match (pas le match complet depuis le coup d'envoi, déjà
-    // partiellement joué).
-    //
-    // Correspondance par nom d'équipe en 2 passes comme ailleurs dans l'app
-    // (scheduler.ts) : l'égalité stricte échoue souvent hors Premier League
-    // (noms officiels longs de football-data.org vs noms d'API-Football, qui
-    // peuvent différer). Sans repli, la détection échouait silencieusement
-    // et l'analyse tournait comme si le match n'avait pas commencé.
-    let liveDirective = '';
-    let liveStatusNote = 'match non détecté en direct (analyse standard)';
-    let isFinishedMatch = false;
-    try {
-      const apiConfig = await getAPIConfig();
-      if (!apiConfig.apiFootball) {
-        liveStatusNote = 'vérification du direct impossible (clé API-Football manquante)';
-      } else {
-        const liveFixtures = await fetchLiveFixtures(apiConfig.apiFootball);
-        const homeNorm = normalizeTeamName(match.homeTeam);
-        const awayNorm = normalizeTeamName(match.awayTeam);
-        const live = liveFixtures.find((f) => {
-          const fHome = normalizeTeamName(f.homeTeam);
-          const fAway = normalizeTeamName(f.awayTeam);
-          return (fHome === homeNorm || namesLikelyMatch(fHome, homeNorm))
-            && (fAway === awayNorm || namesLikelyMatch(fAway, awayNorm));
-        });
-
-        if (live) {
-          // Score/statut = seule donnée injectée telle quelle (source
-          // structurée API-Football, jamais contredite). Pour le RESTE —
-          // cartons déjà donnés, blessures en cours de match, occasions
-          // notables, changements tactiques, tournant du match — la
-          // consigne demande explicitement à Omniroute d'aller les
-          // chercher en direct avec ses outils de recherche/scraping
-          // désormais configurés (Firecrawl/Jina/Tavily/TinyFish), plutôt
-          // que de pronostiquer seulement à partir du score brut.
-          const score = `${live.homeGoals}-${live.awayGoals}`;
-          if (live.statusShort === '1H') {
-            liveDirective = `⚠️ Ce match est ACTUELLEMENT EN DIRECT, en 1ère mi-temps, à la ${live.minute}e minute (il reste environ ${Math.max(0, 45 - live.minute)} min avant la pause ; score actuel ${score} — données fiables, ne les remets pas en question). Utilise MAINTENANT tes outils de recherche/scraping pour trouver ce qui s'est passé depuis le coup d'envoi (cartons donnés, occasions notables, blessures, tournant du match, actualité en direct de ce match précis), puis donne les 10 marchés demandés en te basant sur cet état réel — ils doivent porter UNIQUEMENT sur ce qui peut encore se passer avant la pause, jamais sur le match complet depuis le coup d'envoi.`;
-            liveStatusNote = `match en direct détecté — 1ère mi-temps, ${live.minute}e minute (${score})`;
-          } else if (['HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT'].includes(live.statusShort)) {
-            const periodLabel = live.statusShort === 'HT' ? 'à la mi-temps' : 'en 2ème période ou plus';
-            liveDirective = `⚠️ Ce match est ACTUELLEMENT EN DIRECT, ${periodLabel}, à la ${live.minute}e minute (score actuel ${score} — données fiables, ne les remets pas en question). Utilise MAINTENANT tes outils de recherche/scraping pour trouver l'état réel du match à cet instant (cartons donnés, occasions notables, blessures, changements, tournant du match, actualité en direct de ce match précis), puis donne les 10 marchés demandés en te basant sur cet état réel — ils doivent porter sur le RESTE DU MATCH à partir de maintenant, jamais sur le match complet depuis le coup d'envoi (déjà partiellement joué).`;
-            liveStatusNote = `match en direct détecté — ${periodLabel} (${score})`;
-          } else {
-            liveStatusNote = `match trouvé mais statut "${live.statusShort}" non géré (analyse standard)`;
-          }
-        } else if (Date.now() - new Date(match.kickoff_utc).getTime() > MATCH_FINISHED_BUFFER_MS) {
-          // Match introuvable en direct ET son coup d'envoi remonte à plus de
-          // 2h30 : très probablement déjà terminé. Demande explicite :
-          // laisser Omniroute chercher le CONTEXTE (résumé, tournant du
-          // match, forme du jour) via ses outils de recherche web
-          // maintenant configurés — jamais lui demander de DEVINER le score
-          // final lui-même, récupéré séparément via une source structurée
-          // (football-data.org) juste après, pour ne jamais fausser la
-          // calibration avec un chiffre halluciné.
-          isFinishedMatch = true;
-          liveDirective = `⚠️ Ce match est TERMINÉ (coup d'envoi ${new Date(match.kickoff_utc).toLocaleString('fr-FR')}). N'essaie PAS de deviner ou de vérifier toi-même le score final — il sera confronté séparément à une source structurée. Utilise plutôt tes outils de recherche web pour expliquer le CONTEXTE (résumé du match, tournant, décisions arbitrales, forme des équipes ce jour-là), et fournis quand même les 10 marchés comme une estimation A PRIORI (avant coup d'envoi), pour comparaison avec le résultat réel.`;
-          liveStatusNote = 'match détecté comme terminé — analyse a priori + calibration immédiate';
-        }
-      }
-    } catch (error: any) {
-      liveStatusNote = `vérification du direct échouée (${error.message})`;
-      console.warn('Statut live indisponible:', error.message);
-    }
-
-    const matchInput = {
-      homeTeam: match.homeTeam,
-      awayTeam: match.awayTeam,
-      league: match.leagueName,
-      kickoff_utc: match.kickoff_utc,
-      odds: {
-        home: match.odds.home || undefined,
-        draw: match.odds.draw || undefined,
-        away: match.odds.away || undefined,
-        btts_yes: match.odds.btts_yes || undefined,
-      },
-      contextInfo: [
-        liveDirective,
-        match.context,
-        webContext ? `Recherche web en direct :\n${webContext}` : '',
-        priorsText ? `Données historiques & second avis (gratuites, indépendantes du marché) :\n${priorsText}` : '',
-        trendText,
-        learningDigest ? `Mémoire d'auto-apprentissage (marqueurs observés en direct) :\n${learningDigest}` : '',
-        focusContext ? `Contexte déjà collecté en fond sur ce match (ligue jouée) :\n${focusContext}` : ''
-      ]
-        .filter(Boolean)
-        .join('\n\n') || undefined
-    };
-
-    // Moteur d'analyse : Omniroute UNIQUEMENT (demande explicite) — Gemini
-    // reste utilisé juste au-dessus pour la recherche web factuelle (gratuite,
-    // sans lien avec ce choix), mais ne sert plus jamais à produire les 10
-    // marchés eux-mêmes, ni le pool IA gratuit (Groq/OpenRouter/Cerebras).
-    const omnirouteConfig = await loadOmnirouteConfig();
-    const omnirouteAvailable = Boolean(omnirouteConfig);
-
-    if (!omnirouteAvailable) {
-      setLoading(false);
-      const message = "Aucun fournisseur IA configuré. Renseigne au moins un endpoint et un modèle dans Paramètres → Fournisseurs IA.";
-      setAnalysisError(message);
-      setDiagnostic({ engine: 'aucun', status: 'error', message, timestamp: new Date().toISOString() });
-      return;
-    }
-
-    try {
-      console.log('Utilisation de Omniroute...');
-      const result = await analyzeMatchWithOmniroute(matchInput, HISTORICAL_LESSONS, omnirouteConfig!);
-      setAnalysisResult(result);
-      recordScoutingAnalysis(match, result, `omniroute:${result.agentsUsed?.[0] || 'inconnu'}`);
-      const agentsNote = result.agentsUsed && result.agentsUsed.length > 0
-        ? ` • ${result.agentsUsed.length} agent(s) : ${result.agentsUsed.join(', ')}${result.agentsFailed ? ` (${result.agentsFailed.length} échec(s))` : ''}`
-        : '';
-
-      // Match déjà terminé : règle IMMÉDIATEMENT contre le résultat réel
-      // (source structurée, jamais la parole de l'agent) plutôt que
-      // d'attendre le prochain passage de fond — demande explicite.
-      let calibrationNote = '';
-      if (isFinishedMatch) {
-        try {
-          const outcome = await reconcileScoutingAnalysisNow(match.id);
-          setCalibrationOutcome(outcome);
-          if (outcome) {
-            const correct = outcome.settledLegs.filter((l) => l.correct).length;
-            calibrationNote = ` • Calibration : ${correct}/${outcome.settledLegs.length} marché(s) réglable(s) correct(s), score réel ${outcome.goalsHome}-${outcome.goalsAway}.`;
-          } else {
-            calibrationNote = ' • Calibration impossible pour l\'instant (résultat pas encore disponible côté source structurée).';
-          }
-        } catch (error: any) {
-          calibrationNote = ` • Calibration échouée (${error.message}).`;
-        }
-      }
-
-      setDiagnostic({ engine: 'omniroute', status: 'success', message: `${result.markets.length} marché(s) reçu(s)${agentsNote} • ${liveStatusNote}${calibrationNote}`, timestamp: new Date().toISOString() });
-    } catch (error: any) {
-      const message = error?.message || 'Erreur inconnue';
-      console.error('Omniroute a échoué:', message);
-      setAnalysisError(message);
-      setDiagnostic({ engine: 'omniroute', status: 'error', message, timestamp: new Date().toISOString() });
+      setAnalysisError(error?.message || 'Erreur inconnue');
     } finally {
       setLoading(false);
     }
@@ -559,7 +263,7 @@ export default function ScoutingScreen() {
               color={diagnostic.status === 'success' ? '#7BD88F' : '#F58A7E'}
             />
             <Text style={styles.diagnosticText}>
-              Moteur : {diagnostic.engine === 'gemini' ? 'Google Gemini' : diagnostic.engine === 'freeLLM' ? 'Pool IA gratuit' : diagnostic.engine === 'omniroute' ? 'Omniroute' : 'Aucun'}
+              Moteur : Claude
               {' • '}{new Date(diagnostic.timestamp).toLocaleTimeString('fr-FR')}
               {'\n'}{diagnostic.message}
             </Text>
@@ -594,7 +298,7 @@ export default function ScoutingScreen() {
       <Hero title="Scouting & Analyse IA" caption="Cliquez sur un match pour lancer l'analyse probabiliste" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadMatches(); }} tintColor="#F5B83D" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void pullPcPlan().catch(() => null).then(loadMatches); }} tintColor="#F5B83D" />}
       >
 
         {!selectedMatch && <CoachStatsCard />}

@@ -9,12 +9,13 @@ import { hubDateKey, hubFinalResult, hubHeatmap, hubLiveEvents, hubStats, HubMat
 import { buildLiveSample, LiveStatsSample } from '../src/core/liveStatsStore';
 import type { FeedFinal, FeedMatch, FeedSlice } from '../src/core/serverFeed';
 import { SERVER_LIVE_DIR } from '../src/core/serverFeed';
-import { fetchRepoJson } from '../src/core/gitAutoSync';
 import kvStore from '../src/core/kvStore';
 import { mapWithConcurrency } from '../src/core/concurrency';
 import { namesLikelyMatch, normalizeTeamName } from '../src/core/teamNameMatch';
 import { repoPut } from './github';
 import { log } from './log';
+import { getDailyPlan } from '../src/core/scheduler';
+import type { ScheduledMatchDetail } from '../src/types/database';
 import { serverRoot } from './paths';
 
 /**
@@ -30,19 +31,15 @@ let plan: { loadedAt: number; known: boolean; matches: Array<{ home: string; awa
 export const plannedMatches = (): Array<{ home: string; away: string; kickoff?: string }> => plan?.matches ?? [];
 
 async function refreshPlan(): Promise<void> {
-  if (plan && Date.now() - plan.loadedAt < 30 * 60_000) return;
-  const json: any = await fetchRepoJson<any>('data/app-adlane-data.json').catch(() => null);
-  const dp = json?.health?.dailyPlan;
+  if (plan && Date.now() - plan.loadedAt < 5 * 60_000) return;
+  const dp = await getDailyPlan().catch(() => null); // construit par ce PC (server/matin.ts)
   const day = Date.parse(`${dp?.date}T12:00:00Z`);
   const fresh = Number.isFinite(day) && Math.abs(Date.now() - day) <= 36 * 3_600_000;
   plan = {
     loadedAt: Date.now(),
     known: fresh,
     matches: fresh
-      ? (dp.matches as Array<{ match: string; kickoff?: string }>).map((x) => {
-          const i = x.match.indexOf(' - ');
-          return { home: x.match.slice(0, i), away: x.match.slice(i + 3), kickoff: x.kickoff };
-        })
+      ? dp!.slots.flatMap((s) => (s.matches as ScheduledMatchDetail[]).map((m) => ({ home: m.homeTeam, away: m.awayTeam, kickoff: m.kickoff_utc })))
       : [],
   };
 }

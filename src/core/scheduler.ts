@@ -453,6 +453,10 @@ export async function getDailyPlan(): Promise<DailyPlan | null> {
   return raw ? JSON.parse(raw) : null;
 }
 
+export async function saveDailyPlan(plan: DailyPlan): Promise<void> {
+  await AsyncStorage.setItem(DAILY_SCHEDULE_KEY, JSON.stringify(plan));
+}
+
 /** Heure locale (0-23) à partir de laquelle le scan matinal se déclenche tout seul. */
 const AUTO_SCAN_HOUR = 1;
 

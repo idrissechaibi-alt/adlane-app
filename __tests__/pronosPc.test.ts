@@ -50,3 +50,14 @@ test('prochain but, 1re mi-temps et joueur : texte clair', () => {
   expect(t('mt>1.5', 'n')).toBe('Moins de 1.5 but(s) en 1ère mi-temps');
   expect(t('tc:7>0.5', 'o', { affirmation: 'Plus de 0.5 tir(s) cadré(s) — A. Test (Kalba)' })).toContain('A. Test (Kalba)');
 });
+
+describe('planning et Scouting du PC', () => {
+  const { isPlan } = require('../src/core/pcScouting');
+  const m = { id: 'm-1', homeTeam: 'A', awayTeam: 'B', kickoff_utc: '2026-12-26T15:00:00Z', odds: { home: 2 } };
+  it('accepte le planning du PC et refuse un fichier incomplet', () => {
+    expect(isPlan({ date: '2026-12-26', slots: [{ matches: [m] }] })).toBe(true);
+    expect(isPlan({ date: '2026-12-26', slots: [] })).toBe(true);
+    expect(isPlan({ date: '2026-12-26', slots: [{ matches: [{ ...m, odds: undefined }] }] })).toBe(false);
+    expect(isPlan(null)).toBe(false);
+  });
+});

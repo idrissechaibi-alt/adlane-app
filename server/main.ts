@@ -26,6 +26,7 @@ import { putRepoText, SERVER_HEARTBEAT_PATH } from '../src/core/gitAutoSync';
 import { collectOnce, publish } from './collector';
 import { bilanDuSoir, garderPronos, publierPronos } from './pronos';
 import { collectLineups } from './lineups';
+import { avisAvantMatch, bilanScouting, planningDuMatin, scouting } from './matin';
 import { collectDueSites, loadSites, publishWeb, pruneWebFeed, webStatus } from './webCollector';
 import { mirrorPhoneBackup } from './restore';
 import { log, pruneLogs } from './log';
@@ -164,6 +165,11 @@ async function main(): Promise<void> {
   // Pronos de Claude : programme à part, relancé s'il s'arrête ; paris publiés pour le téléphone, alertes et bilan du soir.
   every('Lancement des pronos', 60_000, async () => garderPronos());
   every('Publication des pronos', 30_000, publierPronos, false);
+  // Planning du matin et Scouting (Claude) : publiés pour le téléphone, qui les affiche.
+  every('Planning', 5 * 60_000, planningDuMatin);
+  every('Scouting', 60_000, scouting, false);
+  every("Avis d'avant-match", 60_000, avisAvantMatch, false);
+  every('Bilan du Scouting', 30 * 60_000, bilanScouting, false);
   every('Bilan du soir', 5 * 60_000, bilanDuSoir, false);
   // Une ligne de journal toutes les 15 min même quand rien ne change : on voit que le serveur est vivant.
   every('Pouls', 15 * 60_000, async () => log(`Serveur actif : ${liveNow} match(s) en direct, ${samplesSinceStart} relevé(s) depuis le démarrage.`), false);

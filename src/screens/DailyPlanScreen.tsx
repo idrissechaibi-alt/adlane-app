@@ -20,7 +20,8 @@ import { MIN_ESTIMATED_ODDS, WatchedBet, ensureOddsLoaded, estimateProposalOdds,
 import { userMarkLineAvailable, userMarkLineUnavailable, userMarkMarketOff, userRecordOddsAndLearn, userSaveBet, userSetLegBookOdds } from '../core/serverLink';
 import { liveLegContext, proposalDuplicateKey, withdrawProposal } from '../core/inPlayCombos';
 import { parseLine } from '../core/oddsLearning';
-import { executeMorningScan, getDailyPlan, checkAndUpdateT90Status, DailyPlan, runMorningScanIfDue, todayLocalDateString } from '../core/scheduler';
+import { getDailyPlan, checkAndUpdateT90Status, DailyPlan, todayLocalDateString } from '../core/scheduler';
+import { pullPcPlan } from '../core/pcScouting';
 import { buildScheduledMatches, ProposedSlip } from '../core/dailyWorkflow';
 import { InPlayProposal, readInPlayProposals } from '../core/learnStore';
 import { getLineupRefresh, isT90Reached, LineupRefresh } from '../core/lineupRefresh';
@@ -160,13 +161,12 @@ export default function DailyPlanScreen() {
       const existing = await getDailyPlan();
       if (existing && existing.date !== todayLocalDateString()) {
         // Planning d'une autre journée (le scan du jour n'a pas encore eu lieu) :
-        // jamais affiché comme s'il était celui d'aujourd'hui. Le scan est relancé
-        // dès qu'il est dû (voir runMorningScanIfDue).
+        // jamais affiché comme s'il était celui d'aujourd'hui. Celui du PC est relu.
         setPlan(null);
         setStalePlanDate(existing.date);
         setMatchesMissingOdds(0);
         setProposals([]);
-        runMorningScanIfDue().then((ran) => { if (ran) void loadDailyPlan(); }).catch(() => {});
+        pullPcPlan().then((p) => { if (p?.date === todayLocalDateString()) void loadDailyPlan(); }).catch(() => {});
       } else if (existing) {
         setStalePlanDate(null);
         setPlan(existing);
@@ -182,11 +182,8 @@ export default function DailyPlanScreen() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      const newPlan = await executeMorningScan();
-      setPlan(newPlan);
-      const { skippedNoOdds } = buildScheduledMatches(newPlan.slots);
-      setMatchesMissingOdds(skippedNoOdds);
-      setProposals([]);
+      await pullPcPlan();
+      await loadDailyPlan();
     } catch (error) {
       console.error('Erreur refresh:', error);
     } finally {
@@ -197,11 +194,8 @@ export default function DailyPlanScreen() {
   const handleRunMorningScan = async () => {
     setLoading(true);
     try {
-      const newPlan = await executeMorningScan();
-      setPlan(newPlan);
-      const { skippedNoOdds } = buildScheduledMatches(newPlan.slots);
-      setMatchesMissingOdds(skippedNoOdds);
-      setProposals([]);
+      await pullPcPlan();
+      await loadDailyPlan();
     } catch (error) {
       console.error('Erreur scan matinal:', error);
     } finally {
