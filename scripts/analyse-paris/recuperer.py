@@ -4,8 +4,9 @@ puis mesure annoncé / obtenu. Lecture seule sur le dépôt : n'écrit que le fi
 
   git fetch --unshallow          (si le clone est superficiel)
   python3 scripts/analyse-paris/recuperer.py --out ../paris-recuperes.json
+  python3 scripts/analyse-paris/recuperer.py --tout ../adlane-recuperation.zip     (paris + tous les autres fichiers)
 """
-import argparse, collections, json, random, subprocess
+import argparse, collections, json, random, subprocess, zipfile
 
 F = 'data/full-backup/'
 
@@ -67,6 +68,44 @@ def recover():
     return sorted(out.values(), key=lambda p: p['createdAt'])
 
 
+def other_files():
+    """Meilleure version de chaque autre fichier : la plus longue pour les relevés journaliers (.jsonl, on n'y fait
+    qu'ajouter), la plus récente pour le reste. Une version incomplète ou illisible est ignorée."""
+    blobs, best = Blobs(), {}
+    for c in git('log', '--format=%H %cI', '--', F + 'manifest.json').decode().splitlines():  # du plus récent au plus ancien
+        sha, date = c.split()
+        for name, n in json.loads(blobs.get(f'{sha}:{F}manifest.json'))['parts'].items():
+            log = name.endswith('.jsonl')
+            if name == 'files/inplay-proposals.json' or (name in best and not log):
+                continue
+            parts = [blobs.get(f'{sha}:{F}{name}.part{i}.txt') for i in range(1, n + 1)]
+            if None in parts:
+                continue
+            data = b''.join(parts)
+            try:
+                for piece in data.splitlines() if log else [data] if name.endswith('.json') or data[:1] in (b'[', b'{') else []:
+                    if piece.strip():
+                        json.loads(piece)
+            except ValueError:
+                continue
+            if name not in best or len(data) > len(best[name][1]):
+                best[name] = (date, data)
+    return best
+
+
+def write_all(path, props):
+    files = other_files()
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr('files/inplay-proposals.json', json.dumps(props, ensure_ascii=False))
+        for name, (_, data) in sorted(files.items()):
+            z.writestr(name, data)
+        z.writestr('app-adlane-data.json', git('show', 'HEAD:data/app-adlane-data.json'))
+        z.writestr('dates.json', json.dumps({n: d for n, (d, _) in sorted(files.items())}, indent=1))
+    seen = {n for c in git('log', '--format=%H', '--', F + 'manifest.json').decode().split() for n in json.loads(git('show', f'{c}:{F}manifest.json'))['parts']}
+    lost = sorted(seen - set(files) - {'files/inplay-proposals.json'})
+    print(f'écrit : {path} ({len(files) + 2} fichiers) ; jamais lisibles : {lost or "aucun"}')
+
+
 def interval(rows, f, n=500):
     """IC 95 % en tirant des MATCHS entiers (les paris d'un même match ne sont pas indépendants)."""
     g = collections.defaultdict(list)
@@ -101,10 +140,14 @@ def report(props):
 if __name__ == '__main__':
     a = argparse.ArgumentParser()
     a.add_argument('--out')
-    out = a.parse_args().out
+    a.add_argument('--tout', help='archive .zip de toutes les données de l\'app retrouvées')
+    args = a.parse_args()
+    out = args.out
     props = recover()
     print(f"{len(props)} paris, du {props[0]['createdAt'][:10]} au {props[-1]['createdAt'][:10]} ; avant le 05/12 : {sum(p['createdAt'] < '2026-12-05' for p in props)}")
     if out:
         json.dump(props, open(out, 'w'), ensure_ascii=False)
         print('écrit :', out)
+    if args.tout:
+        write_all(args.tout, props)
     report(props)
