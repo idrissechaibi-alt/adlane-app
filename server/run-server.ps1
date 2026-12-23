@@ -3,6 +3,8 @@
 # PowerShell lit tout ce fichier avant de l'executer : la mise a jour du code peut le remplacer sans le casser
 # (cmd.exe, lui, relit un .cmd au fil de l'eau et deraillait quand git le reecrivait pendant qu'il tournait).
 $ErrorActionPreference = 'Continue'
+# Une tache planifiee tourne en priorite basse : un PC charge bloquait la mise a jour pendant 18 minutes (23/12).
+try { (Get-Process -Id $PID).PriorityClass = 'AboveNormal' } catch {}
 $Repo = Split-Path -Parent $PSScriptRoot
 $LogDir = Join-Path $env:USERPROFILE 'adlane-server\logs'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
