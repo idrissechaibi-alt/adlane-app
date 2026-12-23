@@ -100,6 +100,16 @@ d'habitude à la même minute et au même score. Un schéma n'est gardé que s'i
 relevé de 30 s est comparé aux schémas confirmés (`pronos/schemas-direct.jsonl`) ; Claude les reçoit, et un schéma net lui fait
 réanalyser le match.
 
+`joueurs.mjs` : statistiques par joueur des grands matchs (5 championnats et Ligue des champions, 365Scores, sans clé). Historique dans
+`<adlane-server>/joueurs/matchs.jsonl` (joueurs, tirs minute par minute, remplacements), complété chaque heure ; en direct, relu toutes
+les 30 s (`joueurs/direct/`). La valeur de chaque joueur et équipe est apprise match après match, sans jamais regarder le futur ; elle donne
+les buts encore attendus selon les joueurs présents, et la chance de chacun de marquer ou de cadrer. Chargement : `--historique <date>`.
+
+Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 55 à 67 % (cote 1,50 au moins), tous les
+marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
+Un marché dont le fictif réussit nettement moins qu'annoncé est coupé en réel et revient seul. Tirs cadrés d'un joueur : fictif d'abord,
+réel après 200 résultats fiables. Buteur : estimé pour lire le match, jamais proposé (rarement plus de 30 % de chances).
+
 ## Entraînement fictif non-stop
 
 Le calcul parie seul (sans Claude) sur chaque match suivi qui n'est pas « réel » : deux moments par match (10e à 80e), un pari à

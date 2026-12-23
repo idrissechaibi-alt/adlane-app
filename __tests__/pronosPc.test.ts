@@ -13,10 +13,10 @@ import { mergePicks } from '../src/core/pcPicks';
 import { versApp, texteBilan } from '../server/pronosFormat';
 
 const pari = (q, sens, marche, extra = {}) => ({ id: `J|A|60|${q}|${sens}`, match: '2026-12-23|Kalba - Baniyas', quand: 60, ligue: 'L', reel: true, minute: 60, score: '1-0', marche, q, sens, prob: 0.62, raison: 'r', at: '2026-12-23T13:00:00.000Z', ...extra });
-const fin = { goalsHome: 2, goalsAway: 1, htHome: 1, htAway: 0, cornersFT: 9, cardsFT: 3 };
+const fin = { goalsHome: 2, goalsAway: 1, htHome: 1, htAway: 0, cornersFT: 9, cornersHomeFT: 5, cornersAwayFT: 4, foulsFT: 20, cardsFT: 3 };
 
 test('chaque pari du PC est lu par l’app dans le bon sens', () => {
-  const cas = [['buts>2.5', 'total_buts', true], ['dom', '1X2', true], ['ext', '1X2', false], ['btts', 'btts', true], ['dom>2.5', 'buts_equipe', false], ['ext>0.5', 'buts_equipe', true], ['corners>8.5', 'corners', true], ['cartons>3.5', 'cartons', false]];
+  const cas = [['buts>2.5', 'total_buts', true], ['dom', '1X2', true], ['ext', '1X2', false], ['btts', 'btts', true], ['dom>2.5', 'buts_equipe', false], ['ext>0.5', 'buts_equipe', true], ['corners>8.5', 'corners', true], ['cartons>3.5', 'cartons', false], ['cd>5.5', 'corners_equipe', false], ['ce>3.5', 'corners_equipe', true], ['fautes>19.5', 'fautes', true]];
   for (const [q, m, vrai] of cas) {
     const o = versApp(pari(q, 'o', m)).legs[0], n = versApp(pari(q, 'n', m)).legs[0];
     expect([q, settleReprojectedLeg(m, o.selection, fin)]).toEqual([q, vrai]);
@@ -41,4 +41,12 @@ test('fusion : nouveaux paris ajoutés une fois, verdict reporté, cote saisie e
 
 test('bilan du soir', () => {
   expect(texteBilan([pari('dom', 'o', '1X2', { gagne: true }), pari('ext', 'n', '1X2')], '2026-12-23')).toContain('1 réussis sur 1 (100%), annoncé 62%, 1 en attente');
+});
+
+test('prochain but, 1re mi-temps et joueur : texte clair', () => {
+  const t = (q, sens, extra = {}) => versApp(pari(q, sens, 'x', extra)).legs[0].selection;
+  expect(t('prochain:ext>1-0', 'o')).toBe('Prochain but : Baniyas');
+  expect(t('prochain:dom>1-0', 'n')).toBe('Prochain but : pas Kalba');
+  expect(t('mt>1.5', 'n')).toBe('Moins de 1.5 but(s) en 1ère mi-temps');
+  expect(t('tc:7>0.5', 'o', { affirmation: 'Plus de 0.5 tir(s) cadré(s) — A. Test (Kalba)' })).toContain('A. Test (Kalba)');
 });

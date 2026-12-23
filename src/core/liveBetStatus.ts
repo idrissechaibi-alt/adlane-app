@@ -29,15 +29,16 @@ function decidedEarly(leg: InPlayProposalLeg, live: { homeGoals: number; awayGoa
   if (leg.market === 'btts' && live.homeGoals > 0 && live.awayGoals > 0) {
     return /\(non\)|ne marquent pas/i.test(sel) ? 'lost' : 'won';
   }
-  if (leg.market === 'buts_1ere_mt' && live.statusShort === '1H' && goals > 0) {
-    return /0-0|pas de but/i.test(sel) ? 'lost' : 'won';
+  const htLine = lineOf(sel)?.line ?? 0.5;
+  const htUnder = /0-0|pas de but|^moins/i.test(sel);
+  if (leg.market === 'buts_1ere_mt' && live.statusShort === '1H' && goals > htLine) {
+    return htUnder ? 'lost' : 'won';
   }
   // Pause passée : le score de la mi-temps vient de nos relevés minute par minute (un but vu avant la 45e est acquis).
   if (leg.market === 'buts_1ere_mt' && live.statusShort !== '1H' && counts.htGoals) {
     const { goals: ht, certain } = counts.htGoals;
-    const wantsNone = /0-0|pas de but/i.test(sel);
-    if (ht > 0) return wantsNone ? 'lost' : 'won';
-    if (certain) return wantsNone ? 'won' : 'lost';
+    if (ht > htLine) return htUnder ? 'lost' : 'won';
+    if (certain) return htUnder ? 'won' : 'lost';
   }
   // Par équipe : ligne franchie en cours de match → « Plus de » gagné, « Moins de » perdu.
   if (leg.market === 'buts_equipe' || leg.market === 'corners_equipe') {

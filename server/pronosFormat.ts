@@ -4,7 +4,7 @@ import type { InPlayProposal, TrackedMarket } from '../src/core/learnStore';
 /** Un pari tel que l'écrit pronos.mjs (<adlane-server>/pronos/paris/<jour>.json). */
 export interface PariPc {
   id: string; match: string; /** 20, 60, ou la minute exacte d'un pari déclenché par le match (but, rouge, domination). */ quand: number; ligue: string; reel: boolean; minute: number; score: string;
-  marche: TrackedMarket; q: string; sens: 'o' | 'n'; prob: number; raison: string; at: string; gagne?: boolean;
+  marche: TrackedMarket; /** Pari sur un joueur : texte complet (nom compris). */ affirmation?: string; q: string; sens: 'o' | 'n'; prob: number; raison: string; at: string; gagne?: boolean;
 }
 
 const numero = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -18,6 +18,12 @@ export function selectionDe(b: PariPc, home: string, away: string): string {
   if (quoi === 'buts') return `${cote} de ${ligne} buts (total match)`;
   if (quoi === 'dom') return `${cote} de ${ligne} but(s) — ${home} (domicile)`;
   if (quoi === 'ext') return `${cote} de ${ligne} but(s) — ${away} (extérieur)`;
+  if (quoi.startsWith('tc:')) return b.affirmation ?? `${cote} de ${ligne} tir(s) cadré(s)`;
+  if (quoi.startsWith('prochain:')) { const eq = quoi === 'prochain:dom' ? home : away; return oui ? `Prochain but : ${eq}` : `Prochain but : pas ${eq}`; }
+  if (quoi === 'mt') return `${cote} de ${ligne} but(s) en 1ère mi-temps`;
+  if (quoi === 'cd') return `${cote} de ${ligne} corners — ${home} (domicile)`;
+  if (quoi === 'ce') return `${cote} de ${ligne} corners — ${away} (extérieur)`;
+  if (quoi === 'fautes') return `${cote} de ${ligne} fautes sur le match`;
   return `${cote} de ${ligne} ${quoi === 'corners' ? 'corners' : 'cartons jaunes'} sur le match`;
 }
 
