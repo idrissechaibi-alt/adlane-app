@@ -525,6 +525,7 @@ export function limiter(nouveaux, dejaPris) {
 
 async function direct() {
   fs.mkdirSync(PARIS, { recursive: true });
+  try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* priorité inchangée */ } // sinon un PC chargé arrête les pronos
   process.on('disconnect', () => process.exit(0)); // lancé par le serveur : s'arrête avec lui
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
@@ -581,7 +582,7 @@ async function direct() {
   const lancerLabo = () => {
     const labo = path.join(import.meta.dirname, 'labo.mjs'), marque = path.join(OUT, 'labo.jsonl');
     if (!fs.existsSync(labo) || (fs.existsSync(marque) && Date.now() - fs.statSync(marque).mtimeMs < 20 * 3_600_000)) return;
-    const c = spawn(process.execPath, [labo], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => dire(`laboratoire : ${e.message}`));
+    const c = spawn(process.execPath, [labo], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* recherche longue : passe après le reste */ } c.on('error', (e) => dire(`laboratoire : ${e.message}`));
     c.on('close', (code) => { lirePistes(true); rep = apprendreRepere(connus); dire(`laboratoire terminé (code ${code}) : ${lirePistes().length} piste(s) adoptée(s)`); });
   };
   /** Une recherche de schémas par jour (toutes les statistiques et leurs variations), dans un programme à part. */
@@ -589,7 +590,7 @@ async function direct() {
   const lancerSchemas = () => {
     if (chercheSchemas || (fs.existsSync(FICHIER_SCHEMAS) && Date.now() - fs.statSync(FICHIER_SCHEMAS).mtimeMs < 20 * 3_600_000)) return;
     chercheSchemas = true;
-    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'schemas.mjs')], { stdio: 'ignore', windowsHide: true }); c.on('error', (e) => { chercheSchemas = false; dire(`schémas : ${e.message}`); });
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'schemas.mjs')], { stdio: 'ignore', windowsHide: true }); try { os.setPriority(c.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* recherche longue : passe après le reste */ } c.on('error', (e) => { chercheSchemas = false; dire(`schémas : ${e.message}`); });
     c.on('close', (code) => { chercheSchemas = false; schemas = lireSchemas(); dire(`recherche de schémas terminée (code ${code}) : ${schemas.length} confirmé(s)`); });
   };
   let rapportEnCours = false;

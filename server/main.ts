@@ -16,6 +16,8 @@ import { execSync } from 'node:child_process';
 import { setRunningOnServer, setServerHttp } from '../src/core/serverMode';
 import { curlGet } from './curl';
 setRunningOnServer();
+// Une tâche planifiée tourne en priorité basse : un montage vidéo sur le PC suffisait à arrêter le suivi (constaté le 23/12).
+try { os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* priorité inchangée */ }
 setServerHttp(curlGet);
 
 import kvStore from '../src/core/kvStore';
