@@ -84,6 +84,12 @@ d'imitation de navigateur ni de connexion à un compte.
 
 Le dépôt GitHub est public : tout ce que le serveur y publie est lisible par n'importe qui.
 
+## Suivi des matchs toutes les 30 secondes
+
+Tout match qui a des statistiques est relu toutes les 30 s (`collector.ts`) ; chaque changement est gardé dans
+`%USERPROFILE%\adlane-server\direct\<jour>.jsonl`. `pronos.mjs` recalcule à chaque tour et rappelle Claude à la 20e, à la 60e, et dès
+qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris au plus par match, un seul par type de pari.
+
 ## App desktop (`server/desktop`)
 
 La même app que le téléphone (`App.tsx` et `src/`, sans l'onglet Bilan) dans une fenêtre Windows, icône « adlane ».

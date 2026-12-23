@@ -28,7 +28,7 @@ export async function publierPronos(): Promise<void> {
     etat.alertes.push(b.id);
     ecrireEtat(etat);
     const l = versApp(b).legs[0];
-    await sendTelegramMessage(`${b.quand === 20 ? '⚡' : '⏱️'} ${b.minute}e — ${l.homeTeam} ${l.scoreLabel} ${l.awayTeam}\n\n🎯 Pari : ${l.selection}\nConfiance : ${Math.round(b.prob * 100)}%\n${b.raison}`).catch(() => false);
+    await sendTelegramMessage(`${b.quand <= 45 ? '⚡' : '⏱️'} ${b.minute}e — ${l.homeTeam} ${l.scoreLabel} ${l.awayTeam}\n\n🎯 Pari : ${l.selection}\nConfiance : ${Math.round(b.prob * 100)}%\n${b.raison}`).catch(() => false);
   }
   // 5 jours : un résultat arrivé en retard atteint aussi le téléphone.
   for (const jour of [-5, -4, -3, -2, -1, 0].map(jourUTC)) {

@@ -729,7 +729,8 @@ const SERVER_PROVIDERS: Provider[] = [...BASE_PROVIDERS, sofaScoreProvider, matc
 /** Sources utilisées : les 6 habituelles ; sur le serveur PC, plus SofaScore et Match en direct (jamais de doublon, voir plus haut). */
 const providers = (): Provider[] => (isRunningOnServer() ? SERVER_PROVIDERS : BASE_PROVIDERS);
 
-const LIVE_TTL_MS = 50_000;
+/** Direct : 50 s sur le téléphone, 20 s sur le serveur PC (il relit chaque match toutes les 30 s). */
+const liveTtl = () => (isRunningOnServer() ? 20_000 : 50_000);
 const TODAY_TTL_MS = 10 * 60_000;
 const PAST_TTL_MS = 6 * 3_600_000;
 const FAILURE_PAUSE_MS = 2 * 60_000;
@@ -759,7 +760,7 @@ async function flushStatus(): Promise<void> {
 
 async function cachedList(provider: Provider, kind: 'live' | string): Promise<HubMatch[]> {
   const key = `${provider.name}|${kind}`;
-  const ttl = Math.max(provider.minTtlMs ?? 0, kind === 'live' ? LIVE_TTL_MS : kind >= utcDay(-1) ? TODAY_TTL_MS : PAST_TTL_MS);
+  const ttl = Math.max(provider.minTtlMs ?? 0, kind === 'live' ? liveTtl() : kind >= utcDay(-1) ? TODAY_TTL_MS : PAST_TTL_MS);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.data;
   if ((pausedUntil.get(key) ?? 0) > Date.now()) return hit?.data ?? [];
@@ -780,7 +781,8 @@ async function cachedList(provider: Provider, kind: 'live' | string): Promise<Hu
       pausedUntil.set(key, Date.now() + 10 * 60_000);
       return hit?.data ?? [];
     }
-    pausedUntil.set(key, Date.now() + FAILURE_PAUSE_MS);
+    // Serveur PC : une source qui refuse les robots (403) n'est réessayée que toutes les 30 min.
+    pausedUntil.set(key, Date.now() + (isRunningOnServer() && /\b403\b/.test(String(error?.message)) ? 30 * 60_000 : FAILURE_PAUSE_MS));
     if (kind === 'live' && error?.message !== 'clé absente') noteStatus(provider.name, false, undefined, error?.message || 'injoignable');
     return hit?.data ?? [];
   }
@@ -890,21 +892,24 @@ async function findEverywhere(homeTeam: string, awayTeam: string, dateKey: strin
 }
 
 const detailCache = new Map<string, { at: number; data: HubDetail }>();
-const DETAIL_TTL_MS = 50_000;
+/** Serveur PC : une source qui refuse le détail d'un match (403, 429) est laissée tranquille 10 min, jamais relancée en boucle. */
+const detailPausedUntil = new Map<string, number>();
 
 async function detailOf(match: HubMatch): Promise<HubDetail | null> {
   const provider = providers().find((p) => p.name === match.provider);
   if (!provider?.detail) return null;
   const key = `${match.provider}|${match.ref}|${match.statusShort}`;
   const hit = detailCache.get(key);
-  const ttl = match.statusShort === 'FT' ? PAST_TTL_MS : DETAIL_TTL_MS;
+  const ttl = match.statusShort === 'FT' ? PAST_TTL_MS : liveTtl();
   if (hit && Date.now() - hit.at < ttl) return hit.data;
+  if ((detailPausedUntil.get(provider.name) ?? 0) > Date.now()) return null;
   try {
     const data = await provider.detail(match);
     detailCache.set(key, { at: Date.now(), data });
     if (detailCache.size > 400) detailCache.delete(detailCache.keys().next().value as string);
     return data;
-  } catch {
+  } catch (e: any) {
+    if (isRunningOnServer() && /\b(403|429)\b/.test(String(e?.message))) detailPausedUntil.set(provider.name, Date.now() + 10 * 60_000);
     return null;
   }
 }

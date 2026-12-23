@@ -3,7 +3,7 @@ import type { InPlayProposal, TrackedMarket } from '../src/core/learnStore';
 
 /** Un pari tel que l'écrit pronos.mjs (<adlane-server>/pronos/paris/<jour>.json). */
 export interface PariPc {
-  id: string; match: string; quand: 20 | 60; ligue: string; reel: boolean; minute: number; score: string;
+  id: string; match: string; /** 20, 60, ou la minute exacte d'un pari déclenché par le match (but, rouge, domination). */ quand: number; ligue: string; reel: boolean; minute: number; score: string;
   marche: TrackedMarket; q: string; sens: 'o' | 'n'; prob: number; raison: string; at: string; gagne?: boolean;
 }
 
@@ -24,7 +24,7 @@ export function selectionDe(b: PariPc, home: string, away: string): string {
 export function versApp(b: PariPc): InPlayProposal {
   const nom = b.match.slice(b.match.indexOf('|') + 1), i = nom.indexOf(' - '), home = nom.slice(0, i), away = nom.slice(i + 3);
   return {
-    id: `pc-${b.id}`, kind: b.quand === 20 ? 'minute20' : 'minute60', createdAt: b.at, minute: b.minute, window: `${b.quand}e → fin du match`, combinedProb: b.prob, real: b.reel,
+    id: `pc-${b.id}`, kind: b.quand <= 45 ? 'minute20' : 'minute60', createdAt: b.at, minute: b.minute, window: `${b.quand}e → fin du match`, combinedProb: b.prob, real: b.reel,
     legs: [{ pc: true, market: b.marche, selection: selectionDe(b, home, away), prob: b.prob, evidence: b.raison, estOdds: Math.round(100 / b.prob) / 100, fixtureId: numero(b.match), league: b.ligue, homeTeam: home, awayTeam: away, scoreLabel: b.score, ...(b.gagne == null ? {} : { settled: true, won: b.gagne }) }],
   };
 }

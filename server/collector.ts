@@ -1,7 +1,10 @@
 // COLLECTE (serveur PC) : stats de chaque match en direct, minute par minute, et résultat final de chaque match terminé.
 // Publiées pour le téléphone dans data/server/live/<jour UTC>/<tranche>.json (lu par src/core/serverFeed.ts), toutes les
-// 2 min. Les matchs réels (5 grands championnats + Ligue des champions) sont relevés chaque minute, les autres toutes
-// les 5 min. Les paris sont faits par server/pronos.mjs.
+// 2 min. Tout match qui a des statistiques est relevé toutes les 30 s ; un match sans statistiques est réessayé toutes les
+// 5 min. Chaque changement est gardé sur le PC (<serveur>/direct/<jour>.jsonl) ; le téléphone reçoit comme avant les matchs
+// réels en entier et un relevé toutes les 5 min pour les autres (le dépôt GitHub ne grossit pas). Les paris sont faits par server/pronos.mjs.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { hubDateKey, hubFinalResult, hubHeatmap, hubLiveEvents, hubStats, HubMatch } from '../src/api/footballDataAPIs/liveDataHub';
 import { buildLiveSample, LiveStatsSample } from '../src/core/liveStatsStore';
 import type { FeedFinal, FeedMatch, FeedSlice } from '../src/core/serverFeed';
@@ -12,6 +15,7 @@ import { mapWithConcurrency } from '../src/core/concurrency';
 import { namesLikelyMatch, normalizeTeamName } from '../src/core/teamNameMatch';
 import { repoPut } from './github';
 import { log } from './log';
+import { serverRoot } from './paths';
 
 /**
  * Match « réel » = un match que le pipe réel de l'app analyse vraiment : ceux du PLAN DU JOUR de l'app (relu depuis sa
@@ -128,6 +132,8 @@ interface Tracked {
   lastSample: LiveStatsSample | null;
   /** Dernière carte de chaleur jointe à un relevé (une toutes les 2 min par match réel : la publication reste légère). */
   lastHeatAt?: number;
+  /** Dernier relevé envoyé au téléphone. */
+  queuedAt?: number;
   htSample: LiveStatsSample | null;
   seenAt: number;
   finalTries: number;
@@ -153,6 +159,19 @@ function queueFinal(t: Tracked, key: string, f: FeedFinal): void {
   pending.set(t.day, p);
 }
 
+/** Suivi complet gardé sur le PC : une ligne par changement (l'heure et la minute seules ne comptent pas). */
+function keepLocal(day: string, key: string, before: LiveStatsSample | null, s: LiveStatsSample): void {
+  const same = (x: LiveStatsSample) => JSON.stringify({ ...x, ts: 0, minute: 0, heat: 0 });
+  if (before && same(before) === same(s)) return;
+  try {
+    const dir = path.join(serverRoot(), 'direct');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, `${day}.jsonl`), JSON.stringify({ k: key, s }) + '\n');
+  } catch (e: any) {
+    log(`Suivi local non écrit : ${e?.message ?? e}`);
+  }
+}
+
 const TRACKED_KEY = '@server_tracked';
 let restored = false;
 
@@ -172,7 +191,7 @@ async function saveTracked(): Promise<void> {
   await kvStore.setItem(TRACKED_KEY, JSON.stringify([...tracked.entries()])).catch(() => {});
 }
 
-/** Un passage de collecte (chaque minute). */
+/** Un passage de collecte (toutes les 30 s). */
 export async function collectOnce(): Promise<{ live: number; sampled: number; finals: number }> {
   await restoreTracked();
   await refreshPlan();
@@ -182,7 +201,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
   const liveKeys = new Set<string>();
   let sampled = 0;
 
-  // Réels toutes les 30 s, les autres toutes les 5 min ; au plus 25 relevés détaillés par passage (sources gratuites).
+  // Au plus 40 relevés détaillés par passage (sources gratuites) : réels d'abord, puis le match qui attend depuis le plus longtemps.
   // Une entrée par match, même quand plusieurs sources le donnent sous des noms différents.
   const unique: Array<{ m: HubMatch; key: string; real: boolean }> = [];
   const seenNames: Seen[] = [];
@@ -200,14 +219,14 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
   const due = unique
     .filter(({ key, real }) => {
       const t = tracked.get(key);
-      return !t || now - t.lastSampleAt >= (real ? 25_000 : 5 * 60_000 - 5_000);
+      return !t || now - t.lastSampleAt >= (real || t.lastSample ? 20_000 : 5 * 60_000 - 5_000);
     })
-    .sort((a, b) => Number(b.real) - Number(a.real))
-    .slice(0, 25);
+    .sort((a, b) => Number(b.real) - Number(a.real) || (tracked.get(a.key)?.lastSampleAt ?? 0) - (tracked.get(b.key)?.lastSampleAt ?? 0))
+    .slice(0, 40);
   for (const { key } of unique) liveKeys.add(key);
 
-  // 4 relevés à la fois : un par un, 25 matchs (statistiques + carte de chaleur) dépassaient 90 s et sautaient les passages de 30 s.
-  await mapWithConcurrency(due, 4, async ({ m, key, real }) => {
+  // 6 relevés à la fois : un par un, 25 matchs (statistiques + carte de chaleur) dépassaient 90 s et sautaient les passages de 30 s.
+  await mapWithConcurrency(due, 6, async ({ m, key, real }) => {
     let t = tracked.get(key);
     if (!t) {
       t = { match: { home: m.homeTeam, away: m.awayTeam, league: m.league ?? '', country: m.country ?? '', real }, day, lastSampleAt: 0, lastMinute: 0, lastStatus: '', lastSample: null, htSample: null, seenAt: now, finalTries: 0, done: false };
@@ -226,9 +245,13 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
         t.lastHeatAt = now;
       }
     }
+    keepLocal(t.day, key, t.lastSample, s);
     t.lastSample = s;
     if (m.statusShort === 'HT' || (m.statusShort === '1H' && m.minute >= 44)) t.htSample = s;
-    queueSample(t, key, s);
+    if (real || now - (t.queuedAt ?? 0) >= 5 * 60_000 - 5_000) {
+      queueSample(t, key, s);
+      t.queuedAt = now;
+    }
     sampled++;
   });
 
