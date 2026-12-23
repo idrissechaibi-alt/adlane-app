@@ -6,9 +6,10 @@ puis mesure annoncé / obtenu. Lecture seule sur le dépôt : n'écrit que le fi
   python3 scripts/analyse-paris/recuperer.py --out ../paris-recuperes.json
   python3 scripts/analyse-paris/recuperer.py --tout ../adlane-recuperation.zip     (paris + tous les autres fichiers)
 """
-import argparse, collections, json, random, subprocess, zipfile
+import argparse, collections, hashlib, json, random, subprocess, zipfile
 
 F = 'data/full-backup/'
+PARIS = 'files/inplay-proposals'  # fichier unique (.json) jusqu'au 23/12/2026, puis un fichier par jour (-AAAA-MM-JJ.json)
 
 
 def git(*a):
@@ -45,18 +46,21 @@ def merge(into, props):
 
 
 def recover():
-    blobs, out = Blobs(), {}
+    blobs, out, seen = Blobs(), {}, set()
     commits = git('log', '--reverse', '--format=%H %cI', '--', F + 'manifest.json').decode().splitlines()
     for sha, date in (c.split() for c in commits):
         raw = blobs.get(f'{sha}:{F}manifest.json')
-        n = json.loads(raw)['parts'].get('files/inplay-proposals.json') if raw else None
-        if not n:
-            continue
-        parts = [blobs.get(f'{sha}:{F}files/inplay-proposals.json.part{i}.txt') for i in range(1, n + 1)]
-        try:
-            merge(out, json.loads(b''.join(parts).decode()))
-        except (TypeError, ValueError) as e:
-            print(f'  {date[:16]} illisible, ignorée : {str(e)[:60]}')
+        for name, n in (json.loads(raw)['parts'] if raw else {}).items():
+            if not name.startswith(PARIS):
+                continue
+            parts = [blobs.get(f'{sha}:{F}{name}.part{i}.txt') for i in range(1, n + 1)]
+            if None not in parts and (h := hashlib.sha1(b''.join(parts)).digest()) in seen:
+                continue  # jour inchangé depuis la sauvegarde précédente
+            try:
+                merge(out, json.loads(b''.join(parts).decode()))
+                seen.add(h)
+            except (TypeError, ValueError) as e:
+                print(f'  {date[:16]} {name} illisible, ignorée : {str(e)[:60]}')
     # Dernier envoi, manifeste absent (envoi interrompu) : le premier tableau JSON complet en tête de fichier est lisible.
     text, i = b'', 1
     while (c := blobs.get(f'HEAD:{F}files/inplay-proposals.json.part{i}.txt')) is not None:
@@ -76,7 +80,7 @@ def other_files():
         sha, date = c.split()
         for name, n in json.loads(blobs.get(f'{sha}:{F}manifest.json'))['parts'].items():
             log = name.endswith('.jsonl')
-            if name == 'files/inplay-proposals.json' or (name in best and not log):
+            if name.startswith(PARIS) or (name in best and not log):
                 continue
             parts = [blobs.get(f'{sha}:{F}{name}.part{i}.txt') for i in range(1, n + 1)]
             if None in parts:
@@ -102,7 +106,7 @@ def write_all(path, props):
         z.writestr('app-adlane-data.json', git('show', 'HEAD:data/app-adlane-data.json'))
         z.writestr('dates.json', json.dumps({n: d for n, (d, _) in sorted(files.items())}, indent=1))
     seen = {n for c in git('log', '--format=%H', '--', F + 'manifest.json').decode().split() for n in json.loads(git('show', f'{c}:{F}manifest.json'))['parts']}
-    lost = sorted(seen - set(files) - {'files/inplay-proposals.json'})
+    lost = sorted(n for n in seen - set(files) if not n.startswith(PARIS))
     print(f'écrit : {path} ({len(files) + 2} fichiers) ; jamais lisibles : {lost or "aucun"}')
 
 
