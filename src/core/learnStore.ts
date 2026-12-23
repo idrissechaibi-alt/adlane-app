@@ -10,7 +10,8 @@
 // continu sans relire/réécrire tout le fichier.
 
 import type { LegProjection } from './deltaLearning';
-import { Directory, EncodingType, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import { isSideFile, readJson, readText, writeText as writeSafe } from './safeFile';
 
 const LEARNING_DIR_NAME = 'learning';
 
@@ -273,19 +274,20 @@ function fileIn(name: string): File {
   return new File(learningDirectory(), name);
 }
 
+/** Texte d'un fichier ; null s'il est absent ou illisible (dans ce cas, safeFile refuse ensuite de l'écraser). */
 function readTextSafe(file: File): string | null {
   try {
-    if (!file.exists) return null;
-    return file.textSync();
+    return readText(learningDirectory(), file.name);
   } catch {
     return null;
   }
 }
 
 function writeText(file: File, content: string): void {
-  if (!file.exists) file.create({ intermediates: true });
-  file.write(content, { encoding: EncodingType.UTF8 });
+  writeSafe(learningDirectory(), file.name, content, !file.name.endsWith('.jsonl'));
 }
+
+const readJsonFile = <T>(name: string, fallback: T): T => readJson(learningDirectory(), name, fallback);
 
 function dayKey(date: Date = new Date()): string {
   return date.toISOString().split('T')[0];
@@ -411,13 +413,7 @@ export function readPredictionOutcomes(days: number = 30): PredictionOutcome[] {
 // ==================== INSTANTANÉS EN ATTENTE ====================
 
 export function readPendingSnapshots(): PendingObservation[] {
-  const content = readTextSafe(fileIn('pending.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('pending.json', []);
 }
 
 export function writePendingSnapshots(snapshots: PendingObservation[]): void {
@@ -427,13 +423,7 @@ export function writePendingSnapshots(snapshots: PendingObservation[]): void {
 // ==================== PARIS PAPIER (boucle silencieuse) ====================
 
 export function readPaperBets(): PaperBet[] {
-  const content = readTextSafe(fileIn('paper-bets.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('paper-bets.json', []);
 }
 
 // ==================== COMPTEURS CUMULÉS ====================
@@ -445,9 +435,7 @@ type Counters = { paper: CumulativeCounter; fictional: CumulativeCounter };
 const COUNTER_FIXTURES_MAX = 50_000;
 
 function readCounters(): Partial<Counters> {
-  const content = readTextSafe(fileIn('counters.json'));
-  if (!content) return {};
-  try { return JSON.parse(content); } catch { return {}; }
+  return readJsonFile('counters.json', {});
 }
 
 /** Met à jour un compteur cumulé d'après le changement entre l'ancien et le nouveau contenu du fichier. */
@@ -510,13 +498,7 @@ export interface FocusNote {
 }
 
 export function readFocusNotes(): FocusNote[] {
-  const content = readTextSafe(fileIn('focus-notes.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('focus-notes.json', []);
 }
 
 export function writeFocusNotes(notes: FocusNote[]): void {
@@ -665,13 +647,7 @@ export interface MarketDayPoint {
 }
 
 export function readMarketSeries(): MarketDayPoint[] {
-  const content = readTextSafe(fileIn('market-series.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('market-series.json', []);
 }
 
 export function writeMarketSeries(points: MarketDayPoint[]): void {
@@ -688,13 +664,7 @@ export function writeMarketSeries(points: MarketDayPoint[]): void {
 // existant pour un besoin qui ne concerne que l'écran.
 
 export function readMarketSeriesReal(): MarketDayPoint[] {
-  const content = readTextSafe(fileIn('market-series-real.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('market-series-real.json', []);
 }
 
 export function writeMarketSeriesReal(points: MarketDayPoint[]): void {
@@ -702,13 +672,7 @@ export function writeMarketSeriesReal(points: MarketDayPoint[]): void {
 }
 
 export function readMarketSeriesFictional(): MarketDayPoint[] {
-  const content = readTextSafe(fileIn('market-series-fictional.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('market-series-fictional.json', []);
 }
 
 export function writeMarketSeriesFictional(points: MarketDayPoint[]): void {
@@ -734,13 +698,7 @@ export interface DailyAccuracySnapshot {
 }
 
 export function readAccuracySnapshots(): DailyAccuracySnapshot[] {
-  const content = readTextSafe(fileIn('accuracy-snapshots.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('accuracy-snapshots.json', []);
 }
 
 /** Remplace l'instantané du jour s'il existe déjà (idempotent sur plusieurs
@@ -752,10 +710,41 @@ export function recordAccuracySnapshot(snapshot: DailyAccuracySnapshot): void {
   writeText(fileIn('accuracy-snapshots.json'), JSON.stringify(updated));
 }
 
-// Fichier des propositions : plus de 10 Mo. Le relire et le décoder à chaque appel (une vingtaine d'endroits) bloquait
-// l'interface plusieurs secondes. Gardé décodé en mémoire tant que le fichier n'a pas changé (taille + date de
-// modification, lues sans ouvrir le fichier) : un écran qui s'ouvre ne le décode plus qu'une fois.
-let proposalsCache: { stamp: string; data: InPlayProposal[]; flat: FlatFictional[] } | null = null;
+// UN FICHIER DE PARIS PAR JOUR (inplay-proposals-AAAA-MM-JJ.json). Le fichier unique d'avant dépassait 50 Mo : le téléphone
+// n'arrivait plus à le lire, et la sauvegarde GitHub devait le renvoyer presque en entier à chaque changement. Désormais seuls
+// les jours modifiés sont réécrits, donc renvoyés ; un jour illisible ne touche pas les autres.
+const LEGACY_PROPOSALS = 'inplay-proposals.json';
+const PROPOSALS_DAY = /^inplay-proposals-(.+)\.json$/;
+const proposalsFile = (day: string) => `inplay-proposals-${day}.json`;
+const dayOf = (p: InPlayProposal) => (/^\d{4}-\d\d-\d\d/.test(p.createdAt ?? '') ? p.createdAt.slice(0, 10) : 'sans-date');
+
+function groupByDay(list: InPlayProposal[]): Map<string, InPlayProposal[]> {
+  const days = new Map<string, InPlayProposal[]>();
+  for (const p of list) {
+    const day = dayOf(p);
+    const group = days.get(day);
+    if (group) group.push(p);
+    else days.set(day, [p]);
+  }
+  return days;
+}
+
+function textHash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return `${text.length}:${h}`;
+}
+
+// Paris gardés décodés en mémoire tant que rien n'a été écrit (une vingtaine d'endroits les lisent). Un petit fichier témoin,
+// renouvelé à chaque écriture, évite d'interroger tous les fichiers de jours à chaque lecture.
+interface ProposalsCache { stamp: string; data: InPlayProposal[]; flat: FlatFictional[]; days: Map<string, { n: number; hash: string }> }
+let proposalsCache: ProposalsCache | null = null;
+const proposalsStamp = () => readTextSafe(fileIn('inplay-proposals-version.txt')) ?? '';
+function touchProposals(): string {
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  writeSafe(learningDirectory(), 'inplay-proposals-version.txt', stamp, false);
+  return stamp;
+}
 type FlatFictional = { id: string; fixtureId: number; settled: boolean; won: boolean };
 // Valeurs comptées (compteurs cumulés), figées au moment de la lecture : les appelants modifient parfois les objets lus
 // avant de les réécrire, la comparaison « avant / après » doit porter sur l'état réellement enregistré.
@@ -770,20 +759,53 @@ function fileStamp(file: File): string | null {
   }
 }
 
-export function readInPlayProposals(): InPlayProposal[] {
-  const file = fileIn('inplay-proposals.json');
-  const stamp = fileStamp(file);
-  if (!stamp) return [];
-  if (proposalsCache && proposalsCache.stamp === stamp) return proposalsCache.data;
-  const content = readTextSafe(file);
-  if (!content) return [];
-  try {
-    const data: InPlayProposal[] = JSON.parse(content);
-    proposalsCache = { stamp, data, flat: flatFictional(data) };
-    return data;
-  } catch {
-    return [];
+/** Ancien fichier unique → fichiers par jour (une fois). Il est gardé tel quel sous un autre nom, jamais effacé. */
+function splitLegacyProposals(): void {
+  const legacy = readJsonFile<InPlayProposal[] | null>(LEGACY_PROPOSALS, null);
+  if (!legacy) throw new Error(`${LEGACY_PROPOSALS} illisible, laissé en place`);
+  for (const [day, list] of groupByDay(legacy)) {
+    // Reprise après un arrêt en plein découpage : ce qui est déjà dans le fichier du jour l'emporte.
+    const known = readJsonFile<InPlayProposal[]>(proposalsFile(day), []);
+    const ids = new Set(known.map((p) => p.id));
+    writeText(fileIn(proposalsFile(day)), JSON.stringify([...list.filter((p) => !ids.has(p.id)), ...known]));
   }
+  fileIn(LEGACY_PROPOSALS).rename(`${LEGACY_PROPOSALS}.decoupe-${Date.now()}`);
+  touchProposals();
+}
+
+let legacyFailed = false;
+export function readInPlayProposals(): InPlayProposal[] {
+  try {
+    if (!legacyFailed && fileIn(LEGACY_PROPOSALS).exists) splitLegacyProposals();
+  } catch (error: any) {
+    legacyFailed = true; // nouvel essai au prochain démarrage : relire un très gros fichier à chaque appel figerait l'app
+    console.warn('[Paris] Découpage par jour reporté :', error?.message ?? error);
+  }
+  const stamp = proposalsStamp();
+  if (proposalsCache && proposalsCache.stamp === stamp) return proposalsCache.data;
+  const data: InPlayProposal[] = [];
+  const days: ProposalsCache['days'] = new Map();
+  let complete = true;
+  let names: string[];
+  try {
+    names = learningFileNames();
+  } catch {
+    return proposalsCache?.data ?? [];
+  }
+  for (const name of names) {
+    const day = PROPOSALS_DAY.exec(name)?.[1];
+    if (!day) continue;
+    const list = readJsonFile<InPlayProposal[] | null>(name, null);
+    if (!list) {
+      complete = false;
+      continue;
+    }
+    days.set(day, { n: list.length, hash: textHash(JSON.stringify(list)) });
+    for (const p of list) data.push(p);
+  }
+  // Un jour illisible : résultat rendu mais non gardé en mémoire, pour retenter à la prochaine lecture.
+  proposalsCache = { stamp: complete ? stamp : 'incomplet', data, flat: flatFictional(data), days };
+  return data;
 }
 
 export function writeInPlayProposals(proposals: InPlayProposal[]): void {
@@ -796,24 +818,43 @@ export function writeInPlayProposals(proposals: InPlayProposal[]): void {
       ? p
       : { ...p, legs: p.legs.map((l) => ({ ...l, evidence: l.evidence ? l.evidence.slice(0, 120) : l.evidence })) };
   readInPlayProposals(); // garantit l'instantané de l'état enregistré
-  bumpCounter('fictional', proposalsCache?.flat ?? [], flatFictional(proposals));
-  const file = fileIn('inplay-proposals.json');
+  const known = proposalsCache?.days ?? new Map<string, { n: number; hash: string }>();
+  const previousFlat = proposalsCache?.flat ?? [];
   const compacted = proposals.map(compact);
-  writeText(file, JSON.stringify(compacted));
-  const stamp = fileStamp(file);
-  proposalsCache = stamp ? { stamp, data: compacted, flat: flatFictional(compacted) } : null;
+  const groups = groupByDay(compacted);
+  for (const day of known.keys()) if (!groups.has(day)) groups.set(day, []);
+  // Une liste incomplète (lecture ratée plus tôt) ne doit pas vider un jour : retirer un pari ou des doublons, oui ; plus de
+  // la moitié d'une journée, jamais. Vérifié pour tous les jours AVANT la première écriture.
+  for (const [day, list] of groups) {
+    const before = known.get(day)?.n ?? 0;
+    if (before > 10 && list.length * 2 < before) throw new Error(`Paris du ${day} : ${list.length} au lieu de ${before}, écriture refusée`);
+  }
+  let failure: unknown = null;
+  const days: ProposalsCache['days'] = new Map(known);
+  for (const [day, list] of groups) {
+    const text = JSON.stringify(list);
+    const hash = textHash(text);
+    if (known.get(day)?.hash === hash) continue;
+    try {
+      writeText(fileIn(proposalsFile(day)), text);
+      days.set(day, { n: list.length, hash });
+    } catch (error) {
+      failure = error; // les autres jours sont quand même enregistrés
+    }
+  }
+  const stamp = touchProposals();
+  if (failure) {
+    proposalsCache = null;
+    throw failure;
+  }
+  bumpCounter('fictional', previousFlat, flatFictional(compacted));
+  proposalsCache = { stamp, data: compacted, flat: flatFictional(compacted), days };
 }
 
 // ==================== MODÈLE APPRIS + DIGEST AGENTS ====================
 
 export function readLearnedModel(): LearnedModel | null {
-  const content = readTextSafe(fileIn('model.json'));
-  if (!content) return null;
-  try {
-    return JSON.parse(content);
-  } catch {
-    return null;
-  }
+  return readJsonFile('model.json', null);
 }
 
 export function writeLearnedModel(model: LearnedModel): void {
@@ -829,19 +870,21 @@ export function readAgentDigest(): string | null {
 }
 
 /** Chemin du dossier, pour la synchronisation GitHub et le débogage. */
-/** Tous les fichiers d'apprentissage (nom + texte) — pour la sauvegarde complète vers GitHub. */
-export function readAllLearningFiles(): Array<{ name: string; text: string }> {
-  const out: Array<{ name: string; text: string }> = [];
-  try {
-    for (const entry of learningDirectory().list()) {
-      if (!(entry instanceof File)) continue;
-      const text = readTextSafe(entry);
-      if (text && text.length > 2) out.push({ name: entry.name, text });
-    }
-  } catch {
-    // dossier illisible : rien à sauvegarder
+/** Noms des fichiers d'apprentissage (sans les copies de secours ni les fichiers mis de côté), triés. */
+export function learningFileNames(): string[] {
+  const names = new Set<string>();
+  for (const entry of learningDirectory().list()) {
+    if (!(entry instanceof File)) continue;
+    // Écriture interrompue entre deux renommages : seule la copie existe, la lecture la remettra en place.
+    const name = entry.name.replace(/\.prec$/, '');
+    if (!isSideFile(name) && /\.(json|jsonl|md)$/.test(name)) names.add(name);
   }
-  return out;
+  return [...names].sort();
+}
+
+/** Texte d'un fichier d'apprentissage (null s'il est absent ou illisible) — pour la sauvegarde complète vers GitHub. */
+export function readLearningFile(name: string): string | null {
+  return readTextSafe(fileIn(name));
 }
 
 export function learningDirectoryUri(): string {
@@ -880,13 +923,7 @@ export interface ScoutingRecord {
 }
 
 export function readScoutingRecords(): ScoutingRecord[] {
-  const content = readTextSafe(fileIn('scouting-records.json'));
-  if (!content) return [];
-  try {
-    return JSON.parse(content);
-  } catch {
-    return [];
-  }
+  return readJsonFile('scouting-records.json', []);
 }
 
 export function writeScoutingRecords(records: ScoutingRecord[]): void {
@@ -899,4 +936,5 @@ export function writeScoutingRecords(records: ScoutingRecord[]): void {
 /** Remplace un fichier d'apprentissage par la version du serveur PC (relecture des résultats sur le téléphone). */
 export function replaceLearningFile(name: string, text: string): void {
   writeText(fileIn(name), text);
+  if (PROPOSALS_DAY.test(name)) touchProposals();
 }
