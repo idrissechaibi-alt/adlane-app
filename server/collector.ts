@@ -134,6 +134,8 @@ interface Tracked {
   lastHeatAt?: number;
   /** Dernier relevé envoyé au téléphone. */
   queuedAt?: number;
+  /** Dernière écriture sur le PC avec toutes les statistiques. */
+  moreAt?: number;
   htSample: LiveStatsSample | null;
   seenAt: number;
   finalTries: number;
@@ -160,9 +162,14 @@ function queueFinal(t: Tracked, key: string, f: FeedFinal): void {
 }
 
 /** Suivi complet gardé sur le PC : une ligne par changement (l'heure et la minute seules ne comptent pas). */
-function keepLocal(day: string, key: string, before: LiveStatsSample | null, s: LiveStatsSample): void {
-  const same = (x: LiveStatsSample) => JSON.stringify({ ...x, ts: 0, minute: 0, heat: 0 });
-  if (before && same(before) === same(s)) return;
+function keepLocal(t: Tracked, key: string, sample: LiveStatsSample): void {
+  const { day, lastSample: before } = t;
+  const same = (x: LiveStatsSample) => JSON.stringify({ ...x, ts: 0, minute: 0, heat: 0, more: 0 });
+  // Statistiques complètes écrites toutes les 2 min (elles changent sans cesse) ; en mémoire, elles suivent toutes les 30 s.
+  const full = !!sample.more && Date.now() - (t.moreAt ?? 0) >= 110_000;
+  if (!full && before && same(before) === same(sample)) return;
+  const s = full ? sample : { ...sample, more: undefined };
+  if (full) t.moreAt = Date.now();
   try {
     const dir = path.join(serverRoot(), 'direct');
     fs.mkdirSync(dir, { recursive: true });
@@ -245,11 +252,11 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
         t.lastHeatAt = now;
       }
     }
-    keepLocal(t.day, key, t.lastSample, s);
+    keepLocal(t, key, s);
     t.lastSample = s;
     if (m.statusShort === 'HT' || (m.statusShort === '1H' && m.minute >= 44)) t.htSample = s;
     if (real || now - (t.queuedAt ?? 0) >= 5 * 60_000 - 5_000) {
-      queueSample(t, key, s);
+      queueSample(t, key, { ...s, more: undefined });
       t.queuedAt = now;
     }
     sampled++;

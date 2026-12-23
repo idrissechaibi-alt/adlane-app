@@ -379,20 +379,18 @@ const scores365: Provider = {
     const onTarget = pick(['Shots On Target']);
     const shots = pick(['Total Shots']);
     const possession = pick(['Possession']);
-    return {
-      stats: {
-        all: buildPeriod({
-          cornersHome: corners[0], cornersAway: corners[1],
-          cardsHome: yellow[0], cardsAway: yellow[1],
-          foulsHome: fouls[0], foulsAway: fouls[1],
-          onTargetHome: onTarget[0], onTargetAway: onTarget[1],
-          shotsHome: shots[0], shotsAway: shots[1],
-          possessionHome: possession[0] || undefined,
-          redCards: red[0] + red[1],
-        }),
-        firstHalf: null,
-      },
-    };
+    const more: Record<string, [number, number]> = {};
+    for (const s of d?.statistics ?? []) if (s?.name) (more[String(s.name)] ??= [0, 0])[Number(s.competitorId) === homeId ? 0 : 1] = num(s.value);
+    const all = buildPeriod({
+      cornersHome: corners[0], cornersAway: corners[1],
+      cardsHome: yellow[0], cardsAway: yellow[1],
+      foulsHome: fouls[0], foulsAway: fouls[1],
+      onTargetHome: onTarget[0], onTargetAway: onTarget[1],
+      shotsHome: shots[0], shotsAway: shots[1],
+      possessionHome: possession[0] || undefined,
+      redCards: red[0] + red[1],
+    });
+    return { stats: { all: all && { ...all, more }, firstHalf: null } };
   },
 };
 
@@ -1069,6 +1067,19 @@ export async function hubStats(
       if (result.all.xgHome == null && adv.xgHome != null) Object.assign(extra, { xgHome: adv.xgHome, xgAway: adv.xgAway });
       if (result.all.bigChancesHome == null && adv.bigChancesHome != null) Object.assign(extra, { bigChancesHome: adv.bigChancesHome, bigChancesAway: adv.bigChancesAway });
       result.all = { ...result.all, ...extra };
+    }
+  }
+  // Serveur PC : 365Scores complète toujours la source principale (xG, attaques, tirs dans la surface… jusqu'à 45 statistiques).
+  if (isRunningOnServer() && result.all) {
+    const s365 = matches.find((m) => m.provider === '365Scores');
+    const plus = result.all.more ? result.all : s365 ? (await detailOf(s365))?.stats.all : null;
+    if (plus?.more && Object.keys(plus.more).length) {
+      const all = { ...result.all, more: plus.more }, xg = plus.more['Expected Goals'], big = plus.more['Big Chances Created'], box = plus.more['Shots Inside The Box'];
+      if (xg && all.xgHome == null) Object.assign(all, { xgHome: xg[0], xgAway: xg[1] });
+      if (big && all.bigChancesHome == null) Object.assign(all, { bigChancesHome: big[0], bigChancesAway: big[1] });
+      if (box && all.shotsInBoxHome == null) Object.assign(all, { shotsInBoxHome: box[0], shotsInBoxAway: box[1] });
+      if (!all.fouls && plus.fouls) Object.assign(all, { fouls: plus.fouls, foulsHome: plus.foulsHome, foulsAway: plus.foulsAway });
+      result.all = all;
     }
   }
   // Sources relevées à des instants différents : le match entier ne peut pas

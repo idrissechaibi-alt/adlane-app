@@ -41,9 +41,12 @@ export function chargerMatchs(depuis = '') {
   // Suivi toutes les 30 s gardé sur ce PC : complète les tranches publiées (une ligne peut être coupée par un arrêt).
   const DIR = path.join(ROOT, 'direct');
   if (fs.existsSync(DIR)) for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.jsonl') && n.slice(0, 10) >= depuis))
-    for (const l of fs.readFileSync(path.join(DIR, f), 'utf8').split('\n')) { let e; try { e = JSON.parse(l); } catch { continue; } const m = M.get(`${f.slice(0, 10)}|${e.k}`); if (m) (m.vusTs ??= new Set(m.s.map((x) => x.ts))).has(e.s.ts) || m.s.push(e.s); }
+    for (const l of fs.readFileSync(path.join(DIR, f), 'utf8').split('\n')) { let e; try { e = JSON.parse(l); } catch { continue; } const m = M.get(`${f.slice(0, 10)}|${e.k}`); if (!m) continue; m.vusTs ??= new Map(m.s.map((x) => [x.ts, x])); const d = m.vusTs.get(e.s.ts); if (d) Object.assign(d, e.s); else { m.s.push(e.s); m.vusTs.set(e.s.ts, e.s); } }
   for (const m of M.values()) delete m.vusTs;
-  for (const m of M.values()) m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
+  for (const m of M.values()) {
+    m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
+    let v = null; for (const x of m.s) if (x.more) v = x; else if (v && x.status === v.status && x.minute - v.minute <= 3) x.more = v.more; // écrites toutes les 2 min
+  }
   return [...M.values()];
 }
 
@@ -93,7 +96,8 @@ let pistesLues = null;
 export const lirePistes = (relire = false) => { if (!pistesLues || relire) { try { pistesLues = JSON.parse(fs.readFileSync(PISTES, 'utf8')).adoptees; } catch { pistesLues = []; } } return pistesLues; };
 export function variables(x, c, m) {
   const [h, a] = [x.side.h, x.side.a], F = m.forme, d = c === 'bd', eq = d || c === 'be', [p, q] = d ? [h, a] : c === 'be' ? [a, h] : [h.map((v, i) => v + a[i]), h.map((v, i) => Math.abs(v - a[i]))], poss = (x.possessionHome || 50) - 50;
-  return { un: 1, minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
+  const plus = (k, f) => { const v = x.more?.[k]; return v ? (d ? v[f] : eq ? v[1 - f] : f ? Math.abs(v[0] - v[1]) : v[0] + v[1]) : 0; };
+  return { un: 1, xg_pour: plus('Expected Goals', 0), xg_contre: plus('Expected Goals', 1), attaques_pour: plus('Attacks', 0), attaques_contre: plus('Attacks', 1), surface_pour: plus('Shots Inside The Box', 0), surface_contre: plus('Shots Inside The Box', 1), minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
     attaque: d ? F.ha : eq ? F.aa : F.ha + F.aa, defense_adverse: d ? F.ad : eq ? F.hd : F.ad + F.hd, attaque_adverse: d ? F.aa : eq ? F.ha : Math.abs(F.ha - F.aa), forme_corners: F.c, forme_cartons: F.j, repos: d ? F.rh : eq ? F.ra : F.rh + F.ra, repos_adverse: d ? F.ra : eq ? F.rh : Math.abs(F.rh - F.ra), ligue_buts: m.lig.b, ligue_corners: m.lig.c, ligue_cartons: m.lig.j };
 }
 export const OPS = { fois: (a, b) => a * b, divise: (a, b) => a / (Math.abs(b) + 1), moins: (a, b) => a - b, min: Math.min, max: Math.max };
@@ -222,10 +226,13 @@ export function noteDe(notes, equipe, jour) {
   const d = l.sort((a, b) => b.day.localeCompare(a.day))[0];
   return d ? `Note sur ${equipe} (match du ${d.day}) : ${[d.jeu, d.absents, d.tendance].map((t) => t.slice(0, 260)).join(' | ')}` : null;
 }
+/** Statistiques détaillées de 365Scores montrées à Claude (absentes quand la source ne les publie pas pour ce match). */
+const DETAILS = { 'Expected Goals': 'xG', 'Expected Goals On Target': 'xG cadrés', 'Big Chances Created': 'grosses occasions', 'Shots Inside The Box': 'tirs dans la surface', 'Shots Blocked': 'tirs bloqués', 'Hit Woodwork': 'poteaux', Attacks: 'attaques', 'Passes Into Final Third': 'passes vers le dernier tiers', 'Passes Opposition Half': 'passes dans le camp adverse', 'Key Passes': 'passes clés', 'Crosses Completed': 'centres réussis', 'Final Third Possession Won': 'ballons gagnés haut', 'Goalkeeper Saves': 'arrêts du gardien', Fouls: 'fautes', 'Free Kicks': 'coups francs', Offsides: 'hors-jeu' };
+export const detailler = (more) => Object.entries(DETAILS).filter(([k]) => more?.[k] && more[k][0] + more[k][1] > 0).map(([k, nom]) => `${nom} ${more[k].join('-')}`).join(', ');
 export function decrire(e, n) {
   const x = e.x, l = (s) => `tirs ${s.side.h[0]}-${s.side.a[0]}, cadrés ${s.side.h[1]}-${s.side.a[1]}, corners ${s.side.h[2]}-${s.side.a[2]}, jaunes ${s.side.h[3]}-${s.side.a[3]}`;
   const av = x.avant.filter((s) => s.side), pts = [av[Math.floor(av.length / 2)]].filter(Boolean).map((s) => `${s.minute}e ${s.home}-${s.away} (${l(s)})`);
-  return `MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null ? `, xG total ${x.adv.xg}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}`).join('\n')}`;
+  return `MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}`).join('\n')}`;
 }
 export function appeler(texte, systeme, schema, outils = '') {
   return new Promise((ok, ko) => {
@@ -353,6 +360,9 @@ function test() {
   const xc = { minute: 33, home: 1, away: 0, side: { h: [5, 2, 3, 0, 0], a: [1, 0, 0, 0, 0] } }, qc = [{ id: 'btts', marche: 'btts', texte: '', repere: 0.4, n0: 0 }, { id: 'buts>2.5', marche: 'total_buts', texte: '', repere: 0.68, n0: 1 }, { id: 'dom', marche: '1X2', texte: '', repere: 0.9, n0: 0 }];
   assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1]).q, 'buts>2.5'); assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1], [{ q: 'buts>1.5' }]).sens, 'n');
   assert.deepEqual(apprendreCorrection([]), [0, 1]); assert.ok(apprendreCorrection(Array.from({ length: 2000 }, (_, i) => ({ calcul: true, brut: 0.7, gagne: i % 2 === 0 })))[0] < 0);
+  assert.equal(detailler({ 'Expected Goals': [0.38, 0.02], Attacks: [26, 38], 'Hit Woodwork': [0, 0] }), 'xG 0.38-0.02, attaques 26-38'); assert.equal(detailler(undefined), '');
+  const vm = { forme: {}, lig: {} }, vx = { minute: 30, home: 0, away: 0, side: { h: [0, 0, 0, 0, 0], a: [0, 0, 0, 0, 0] }, more: { Attacks: [26, 38] } };
+  assert.deepEqual([variables(vx, 'bd', vm).attaques_pour, variables(vx, 'be', vm).attaques_pour, variables(vx, 'corners', vm).attaques_contre, variables(vx, 'bd', vm).xg_pour], [26, 38, 12, 0]);
   console.log('tests bons');
 }
 

@@ -620,6 +620,8 @@ export interface SofaPeriodStats {
   duelsWonAway?: number;
   /** Momentum des 10 dernières minutes (FotMob), de -100 (extérieur domine) à +100 (domicile domine). */
   momentum?: number;
+  /** Toutes les statistiques publiées par 365Scores, sous leur nom d'origine : [domicile, extérieur]. */
+  more?: Record<string, [number, number]>;
 }
 
 export interface SofaStats {

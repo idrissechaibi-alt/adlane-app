@@ -30,6 +30,8 @@ export interface LiveStatsSample {
   adv?: AdvancedPoint;
   /** Cartes de chaleur en direct (FotMob), résumées : hauteur et présence dans le camp adverse par équipe, joueurs les plus avancés. */
   heat?: HeatSummary;
+  /** Serveur PC seulement : toutes les statistiques de 365Scores, [domicile, extérieur]. */
+  more?: Record<string, [number, number]>;
 }
 
 const KEY_PREFIX = '@real_live_stats_';
@@ -189,6 +191,7 @@ export function buildLiveSample(
     xg: a.xgHome != null && a.xgAway != null ? Math.round((a.xgHome + a.xgAway) * 100) / 100 : undefined,
     reds: a.redCards ?? undefined,
     adv: advancedOf(a),
+    ...(a.more && Object.keys(a.more).length ? { more: a.more } : {}),
     side: {
       h: [a.shotsTotalHome, a.shotsOnTargetHome, a.cornersHome, a.cardsHome ?? 0, a.foulsHome ?? 0],
       a: [a.shotsTotalAway, a.shotsOnTargetAway, a.cornersAway, a.cardsAway ?? 0, a.foulsAway ?? 0],
