@@ -90,6 +90,12 @@ Tout match qui a des statistiques est relu toutes les 30 s (`collector.ts`) ; ch
 `%USERPROFILE%\adlane-server\direct\<jour>.jsonl`. `pronos.mjs` recalcule à chaque tour et rappelle Claude à la 20e, à la 60e, et dès
 qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris au plus par match, un seul par type de pari.
 
+## Entraînement fictif non-stop
+
+Le calcul parie seul (sans Claude) sur chaque match suivi qui n'est pas « réel » : deux moments par match (10e à 80e), un pari à
+chaque fois, dans la limite des 4 par match. Règlement toutes les 15 min, calcul réappris chaque heure, probabilités corrigées sur ses
+propres résultats dès 200 paris réglés. Mesuré sur 8 344 paris passés : 67,9 % annoncés, 67,7 % obtenus.
+
 ## App desktop (`server/desktop`)
 
 La même app que le téléphone (`App.tsx` et `src/`, sans l'onglet Bilan) dans une fenêtre Windows, icône « adlane ».
