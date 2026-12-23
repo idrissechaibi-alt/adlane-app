@@ -1,6 +1,7 @@
 // JOUEURS (PC) : statistiques par joueur publiées par 365Scores (accès libre, sans clé), pour tous les matchs suivis qui en ont.
 //   <adlane-server>/joueurs/matchs.jsonl   une ligne par match fini : joueurs, tirs minute par minute, buts, remplacements, arbitre
 //   node joueurs.mjs --historique 2026-08-15   charge les grands matchs finis depuis cette date (1 à 3 requêtes par seconde)
+//   node joueurs.mjs --enrichir   relit les fiches enregistrées avant l'ajout des centres, passes, dribbles et statistiques d'équipe
 //   node joueurs.mjs --test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,22 +19,37 @@ export async function lire365(chemin) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json();
 }
 const num = (v) => { const n = parseFloat(String(v ?? '').replace('%', '')); return Number.isFinite(n) ? n : 0; };
-const CLES = { Minutes: 'min', Goals: 'b', Assists: 'pd', 'Total Shots': 't', 'Shots On Target': 'tc', 'Expected Goals': 'xg', 'Expected Goals On Target': 'xgc', 'Expected Assists': 'xa', 'Key Passes': 'pc', 'Big Chances Missed': 'gr', 'Big Chances Created': 'gc', Touches: 'to', 'Passes Into Final Third': 'pt', 'Fouls Made': 'f', 'Was Fouled': 'fs', 'Goalkeeper Saves': 'ar', 'Goals Conceded': 'be', 'Expected Goals Prevented': 'xe', 'Successful Dribbles': 'dr', 'Tackles Won': 'ta', Interceptions: 'in', 'Ball Recovery': 'rb', 'Possession Lost': 'pp' };
+const CLES = { Minutes: 'min', Goals: 'b', Assists: 'pd', 'Total Shots': 't', 'Shots On Target': 'tc', 'Expected Goals': 'xg', 'Expected Goals On Target': 'xgc', 'Expected Assists': 'xa', 'Key Passes': 'pc', 'Big Chances Missed': 'gr', 'Big Chances Created': 'gc', Touches: 'to', 'Passes Into Final Third': 'pt', 'Fouls Made': 'f', 'Was Fouled': 'fs', 'Goalkeeper Saves': 'ar', 'Goals Conceded': 'be', 'Expected Goals Prevented': 'xe', 'Successful Dribbles': 'dr', 'Tackles Won': 'ta', Interceptions: 'in', 'Ball Recovery': 'rb', 'Possession Lost': 'pp', 'Passes Completed': 'pa', 'Crosses Completed': 'ce', 'Long Passes Completed': 'lg', 'Ground Duels Won': 'ds', 'Aerial Duels Won': 'da', 'Was Dribbled Past': 'dp', 'Final Third Possession Won': 'rh', 'Shots Blocked': 'tb', Offsides: 'hj', Clearances: 'dg', 'Penalty Won': 'pg' };
+// « 6/8 (75%) » : réussis dans la clé, tentés dans la clé suivie de T (centres ce/ceT, dribbles dr/drT, passes pa/paT, duels ds/dsT).
+const tentes = (v) => { const m = /^\d+\/(\d+)/.exec(String(v ?? '')); return m ? Number(m[1]) : null; };
+/** Tir pris dans la surface : position en % du terrain. */
+const SURFACE = (v) => v.side >= 84.3 && v.line >= 20 && v.line <= 80;
 /** Fiche compacte d'un match (fini ou en cours) à partir de la réponse complète. */
-export function compacter(g) {
+export function compacter(g, stats = null) {
   const noms = new Map((g.members ?? []).map((m) => [m.id, m])), ids = [g.homeCompetitor?.id, g.awayCompetitor?.id], cote = (id) => (id === ids[0] ? 0 : 1);
   const joueurs = [g.homeCompetitor, g.awayCompetitor].flatMap((c, e) => (c?.lineups?.members ?? []).filter((m) => m.status === 1 || m.status === 2 || m.stats?.length).map((m) => {
-    const n = noms.get(m.id) ?? {}, s = {}; for (const t of m.stats ?? []) if (CLES[t.name]) s[CLES[t.name]] = num(t.value);
+    const n = noms.get(m.id) ?? {}, s = {}; for (const t of m.stats ?? []) if (CLES[t.name]) { const k = CLES[t.name], n2 = tentes(t.value); s[k] = num(t.value); if (n2 != null) s[k + 'T'] = n2; }
     return { id: n.athleteId ?? m.id, nom: n.name ?? '', e, tit: m.status === 1, poste: m.position?.name ?? '', note: m.ranking > 0 ? m.ranking : undefined, ...s };
   }));
   const ath = (id) => noms.get(id)?.athleteId ?? id, ev = (g.events ?? []).map((v) => ({ t: Math.floor(v.gameTime), e: cote(v.competitorId), j: ath(v.playerId), k: v.eventType?.id, n: v.eventType?.name, s: v.eventType?.subTypeName, x: (v.extraPlayers ?? []).map(ath) }));
-  return { id: g.id, date: g.startTime, comp: g.competitionId, ligue: g.competitionDisplayName, dom: g.homeCompetitor?.name, ext: g.awayCompetitor?.name, idDom: ids[0], idExt: ids[1], score: [g.homeCompetitor?.score, g.awayCompetitor?.score], minute: g.gameTime, formations: [g.homeCompetitor?.lineups?.formation, g.awayCompetitor?.lineups?.formation], arbitre: g.officials?.[0]?.name, joueurs, ev,
-    tirs: (g.chartEvents?.events ?? []).map((v) => ({ t: Math.floor(num(v.time)), e: cote(v.competitorId ?? ids[(v.competitorNum ?? 1) - 1]), j: ath(v.playerId), xg: num(v.xg), xgc: num(v.xgot), r: v.outcome?.name ?? v.type })) };
+  const equipe = stats && Object.fromEntries([...Map.groupBy(stats, (x) => x.name)].map(([k, l]) => [k, ids.map((id) => num(l.find((x) => x.competitorId === id)?.value))]));
+  return { v: 2, ...(equipe ? { equipe } : {}), id: g.id, date: g.startTime, comp: g.competitionId, ligue: g.competitionDisplayName, dom: g.homeCompetitor?.name, ext: g.awayCompetitor?.name, idDom: ids[0], idExt: ids[1], score: [g.homeCompetitor?.score, g.awayCompetitor?.score], minute: g.gameTime, formations: [g.homeCompetitor?.lineups?.formation, g.awayCompetitor?.lineups?.formation], arbitre: g.officials?.[0]?.name, joueurs, ev,
+    tirs: (g.chartEvents?.events ?? []).map((v) => ({ t: Math.floor(num(v.time)), e: cote(v.competitorId ?? ids[(v.competitorNum ?? 1) - 1]), j: ath(v.playerId), xg: num(v.xg), xgc: num(v.xgot), r: v.outcome?.name ?? v.type, ...(SURFACE(v) ? { s: 1 } : {}) })) };
 }
 export const lireMatchs = () => { try { return [...new Map(fs.readFileSync(MATCHS, 'utf8').split('\n').flatMap((l) => { try { const m = JSON.parse(l); return [[m.id, m]]; } catch { return []; } })).values()]; } catch { return []; } };
-/** Ajoute les grands matchs finis qui manquent encore depuis `depuis`. S'arrête net si la source refuse (403, 429). */
+/** Fiches complètes (joueurs + statistiques d'équipe), 3 matchs par seconde au plus. S'arrête net si la source refuse (403, 429). */
+async function charger(ids) {
+  let n = 0; fs.mkdirSync(DIR, { recursive: true });
+  for (let i = 0; i < ids.length; i += 3) {
+    const r = await Promise.all(ids.slice(i, i + 3).map((id) => Promise.all([lire365(`game/?gameId=${id}`), lire365(`game/stats/?games=${id}`)]).catch((e) => { if (/HTTP (403|429)/.test(e.message)) throw e; return null; })));
+    for (const x of r) if (x?.[0].game) { const c = compacter(x[0].game, x[1].statistics ?? []); if (c.joueurs.some((j) => j.min)) { fs.appendFileSync(MATCHS, JSON.stringify(c) + '\n'); n++; } }
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  return n;
+}
+/** Ajoute les grands matchs finis qui manquent encore depuis `depuis`. */
 export async function completer(depuis, comps = Object.keys(GRANDES), dire = console.log) {
-  fs.mkdirSync(DIR, { recursive: true }); const deja = new Set(lireMatchs().map((m) => m.id)), a = [];
+  const deja = new Set(lireMatchs().map((m) => m.id)), a = [];
   for (const c of comps) { // résultats du championnat, page par page, du plus récent au plus ancien
     let l = await lire365(`games/results/?competitions=${c}`);
     for (let page = 0; page < 60; page++) {
@@ -42,15 +58,10 @@ export async function completer(depuis, comps = Object.keys(GRANDES), dire = con
       await new Promise((ok) => setTimeout(ok, 300)); l = await lire365(suite.replace(/^\/web\//, ''));
     }
   }
-  a.sort((x, y) => x[0].localeCompare(y[0])); for (let i = 0; i < a.length; i++) a[i] = a[i][1];
-  let n = 0;
-  for (let i = 0; i < a.length; i += 3) {
-    const r = await Promise.all([lire365(`game/?gameId=${a[i]}`), ...a.slice(i + 1, i + 3).map((id) => lire365(`game/?gameId=${id}`))].map((p) => p.catch((e) => { if (/HTTP (403|429)/.test(e.message)) throw e; return null; })));
-    for (const g of r) if (g?.game) { const c = compacter(g.game); if (c.joueurs.some((j) => j.min)) { fs.appendFileSync(MATCHS, JSON.stringify(c) + '\n'); n++; } }
-    await new Promise((ok) => setTimeout(ok, 1000));
-  }
+  const n = await charger(a.sort((x, y) => x[0].localeCompare(y[0])).map((x) => x[1]));
   dire(`joueurs : ${n} match(s) ajouté(s) sur ${a.length} trouvé(s)`); return n;
 }
+
 // ---------- Lecture du match : l'état à la minute t, avec les joueurs présents sur le terrain
 const BUT = 1, ROUGE = 3, CHANGEMENT = 1000, CSC = 'Own Goal', cadre = (x) => x.r === 'Goal' || x.r === 'Saved';
 /** Ne regarde que ce qui s'est passé jusqu'à la minute t comprise. */
@@ -107,9 +118,42 @@ export function apprendre(l) {
   return poids;
 }
 export const butsAttendus = (f, w) => point(f, w);
+// ---------- Tendances des équipes et situations passées semblables (toutes les grandes compétitions)
+const somme = (m, e, k) => m.joueurs.reduce((a, j) => a + (j.e === e ? (j[k] ?? 0) : 0), 0);
+/** Moyennes des 10 derniers matchs de l'équipe, avant ce match ; null sous 4 matchs. */
+export function tendances(ms, id) {
+  const l = ms.filter((m) => m.v === 2 && (m.idDom === id || m.idExt === id)).sort((a, b) => a.date.localeCompare(b.date)).slice(-10); if (l.length < 4) return null;
+  const c = l.map((m) => ({ m, e: m.idDom === id ? 0 : 1 })), moy = (f) => { const v = c.map(f).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }, xg = (m, e, de = 0) => m.tirs.filter((t) => t.e === e && t.t >= de).reduce((a, t) => a + t.xg, 0);
+  const a60 = (signe) => { const g = c.map((x) => ({ ...x, s: etat(x.m, 60).but })).filter((x) => Math.sign(x.s[x.e] - x.s[1 - x.e]) === signe); return { n: g.length, pour: g.reduce((t, x) => t + x.m.score[x.e] - x.s[x.e], 0), contre: g.reduce((t, x) => t + x.m.score[1 - x.e] - x.s[1 - x.e], 0) }; };
+  return { n: l.length, forme: c.slice(-5).map(({ m, e }) => 'DNV'[Math.sign(m.score[e] - m.score[1 - e]) + 1]).join(''), buts: moy(({ m, e }) => m.score[e]), encaisses: moy(({ m, e }) => m.score[1 - e]), xg: moy(({ m, e }) => xg(m, e)), xgContre: moy(({ m, e }) => xg(m, 1 - e)), fin: moy(({ m, e }) => xg(m, e, 70)), finContre: moy(({ m, e }) => xg(m, 1 - e, 70)),
+    surface: moy(({ m, e }) => m.tirs.filter((t) => t.e === e && t.s).length), centres: moy(({ m, e }) => somme(m, e, 'ce')), dribbles: moy(({ m, e }) => somme(m, e, 'dr')), tiers: moy(({ m, e }) => somme(m, e, 'pt')), corners: moy(({ m, e }) => m.equipe?.Corners?.[e]), cornersContre: moy(({ m, e }) => m.equipe?.Corners?.[1 - e]), jaunes: moy(({ m, e }) => m.equipe?.['Yellow Cards']?.[e]), menant: a60(1), menee: a60(-1) };
+}
+const direTendance = (nom, t) => `${nom}, ${t.n} derniers matchs : forme ${t.forme}, buts ${t.buts.toFixed(1)} pour ${t.encaisses.toFixed(1)} contre, xG ${t.xg.toFixed(1)}-${t.xgContre.toFixed(1)} (dont après la 70e ${t.fin.toFixed(2)}-${t.finContre.toFixed(2)}), tirs dans la surface ${t.surface.toFixed(1)}, centres réussis ${t.centres.toFixed(1)}, dribbles réussis ${t.dribbles.toFixed(1)}, passes dernier tiers ${t.tiers.toFixed(0)}${t.corners == null ? '' : `, corners ${t.corners.toFixed(1)}-${t.cornersContre.toFixed(1)}, jaunes ${t.jaunes.toFixed(1)}`}${[['menant', 'devant'], ['menee', 'menée']].map(([k, mot]) => (t[k].n >= 2 ? ` ; ${mot} à la 60e (${t[k].n} fois) : ${t[k].pour} but(s) marqué(s) ensuite, ${t[k].contre} encaissé(s)` : '')).join('')}`;
+/** Position d'une situation parmi toutes les autres : minute, score, xG, tirs, niveau, joueurs, rouges. */
+const situation = (s, d, e) => [s.t / 8, (s.but[0] - s.but[1]) * 1.5, (s.but[0] + s.but[1]) * 0.6, ...[d, e].flatMap((f) => [f[8] * 1.2, f[10] * 1.2, f[6] * 2.5, f[7] * 2.5, f[11] * 2]), (s.rouge[1] - s.rouge[0]) * 4];
+/** Les `k` situations les plus semblables et ce qui a suivi. */
+export function semblables(base, ici, k = 300) {
+  const h = base.map((b) => { let q = 0; for (let i = 0; i < ici.length; i++) q += (ici[i] - b.d[i]) ** 2; return [q, b]; }).sort((a, b) => a[0] - b[0]).slice(0, k).map((x) => x[1]); if (h.length < k) return null;
+  const part = (f) => h.filter(f).length / h.length; return { n: k, but: part((b) => b.y[0] + b.y[1] > 0), deux: part((b) => b.y[0] + b.y[1] > 1), dom: part((b) => b.y[0] > 0), ext: part((b) => b.y[1] > 0), v: part((b) => b.ecart > 0), nul: part((b) => !b.ecart) };
+}
+export const baseDe = (l) => l.filter((x) => x.eq.every((q) => q.n >= 3)).map((x) => ({ m: x.m.id, jour: x.m.date.slice(0, 10), d: situation(x.s, x.eq[0].avec, x.eq[1].avec), y: x.eq.map((q) => q.y), ecart: x.m.score[0] - x.m.score[1] }));
+
+/** Cartons jaunes habituels des deux équipes (reçus et provoqués) et de l'arbitre : rend, pour un match à venir, le log du total attendu
+ *  par rapport à un grand match moyen. Seule tendance d'équipe confirmée sur des matchs jamais vus (étude du 23/12). */
+export function tendanceCartons(ms) {
+  const T = new Map(), A = new Map(), X = [], Y = []; let s = 0, n = 0;
+  const f = (m) => { const mo = n ? s / n : 4, v = (id, k) => { const t = T.get(id); return Math.log(((t?.[k] ?? 0) + 3 * mo) / ((t?.n ?? 0) + 6) / (mo / 2)); }, a = A.get(m.arbitre); return [1, v(m.idDom, 'p') + v(m.idExt, 'p'), v(m.idDom, 'c') + v(m.idExt, 'c'), Math.log(((a?.s ?? 0) + 8 * mo) / ((a?.n ?? 0) + 8) / mo)]; };
+  for (const [, jour] of Map.groupBy(ms.filter((m) => m.equipe?.['Yellow Cards']).sort((a, b) => a.date.localeCompare(b.date)), (m) => m.date.slice(0, 10))) {
+    for (const m of jour) if (Math.min(T.get(m.idDom)?.n ?? 0, T.get(m.idExt)?.n ?? 0) >= 3) { X.push(f(m)); Y.push(m.equipe['Yellow Cards'][0] + m.equipe['Yellow Cards'][1]); }
+    for (const m of jour) { const j = m.equipe['Yellow Cards'], t = j[0] + j[1]; n++; s += t; if (m.arbitre) { const a = A.get(m.arbitre) ?? { n: 0, s: 0 }; A.set(m.arbitre, { n: a.n + 1, s: a.s + t }); } [m.idDom, m.idExt].forEach((id, e) => { const o = T.get(id) ?? { n: 0, p: 0, c: 0 }; T.set(id, { n: o.n * 0.95 + 1, p: o.p * 0.95 + j[e], c: o.c * 0.95 + j[1 - e] }); }); }
+  }
+  if (X.length < 200) return () => null;
+  const w = ajuster(X, Y, { l2: 5 }); return (m) => { const g = f(m); return w[1] * g[1] + w[2] * g[2] + w[3] * g[3]; };
+}
+
 // ---------- En direct
 /** Modèle appris sur tous les matchs enregistrés ; null tant qu'il n'y en a pas assez. */
-export function modele(ms = lireMatchs()) { const { l, V } = exemples(ms), bons = l.filter((x) => x.eq.every((q) => q.n >= 3)); return bons.length < 2000 ? null : { V, w: apprendre(bons), n: ms.length }; }
+export function modele(ms = lireMatchs()) { const { l, V } = exemples(ms), bons = l.filter((x) => x.eq.every((q) => q.n >= 3)); return bons.length < 2000 ? null : { V, w: apprendre(bons), n: ms.length, ms, base: baseDe(l), cartons: tendanceCartons(ms) }; }
 /** Grands matchs en cours chez 365Scores : [{ id, dom, ext }]. */
 export const enCours = async () => ((await lire365('games/current/?sports=1')).games ?? []).filter((g) => GRANDES[g.competitionId] && g.statusGroup === 3).map((g) => ({ id: g.id, dom: g.homeCompetitor.name, ext: g.awayCompetitor.name }));
 /** Lecture d'un grand match en direct, gardée sur le PC une fois par minute de jeu. */
@@ -123,14 +167,17 @@ const auMoinsUn = (l) => 1 - Math.exp(-l);
 /** Buts encore attendus de chaque équipe et, pour chaque joueur de champ présent, chances de marquer et de cadrer encore. */
 export function lecture(m, M, t = m.minute) {
   if (!M || !(t >= 5 && t <= 88) || m.joueurs.filter((j) => j.tit).length !== 22 || !m.tirs.length) return null;
-  const s = etat(m, t), lam = [0, 1].map((e) => point(signaux(m, s, e, M.V), M.w.avec));
-  const joueurs = m.joueurs.filter((j) => s.la[j.e].has(j.id) && j.poste !== 'Goalkeeper').map((j) => { const f = signauxJoueur(j, s, M.V, lam[j.e]), d = s.duJoueur(j.id); return { id: j.id, nom: j.nom, e: j.e, min: M.V.joueur(j).min, buts: butsDe(m, j.id, t), tirs: d.t, tc: d.tc, xg: +d.xg.toFixed(2), but: auMoinsUn(point(f, M.w.b)), cadre: auMoinsUn(point(f, M.w.tc)) }; });
-  return { minute: t, lam, joueurs, sortis: m.ev.filter((v) => v.k === CHANGEMENT && v.t <= t).map((v) => m.joueurs.find((j) => j.id === v.x[0])).filter((j) => j && M.V.joueur(j).xg90 >= 0.3).map((j) => ({ nom: j.nom, e: j.e })) };
+  const s = etat(m, t), sig = [0, 1].map((e) => signaux(m, s, e, M.V)), lam = sig.map((f) => point(f, M.w.avec));
+  const joueurs = m.joueurs.filter((j) => s.la[j.e].has(j.id) && j.poste !== 'Goalkeeper').map((j) => { const f = signauxJoueur(j, s, M.V, lam[j.e]), d = s.duJoueur(j.id); return { id: j.id, nom: j.nom, e: j.e, min: M.V.joueur(j).min, buts: butsDe(m, j.id, t), tirs: d.t, tc: d.tc, xg: +d.xg.toFixed(2), fait: { surface: m.tirs.filter((x) => x.j === j.id && x.s && x.t <= t).length, centres: [j.ce ?? 0, j.ceT ?? 0], dribbles: [j.dr ?? 0, j.drT ?? 0], passes: [j.pa ?? 0, j.paT ?? 0], cles: j.pc ?? 0, tiers: j.pt ?? 0, touches: j.to ?? 0 }, but: auMoinsUn(point(f, M.w.b)), cadre: auMoinsUn(point(f, M.w.tc)) }; });
+  return { minute: t, lam, cartons: M.cartons?.(m) ?? null, noms: [m.dom, m.ext], tendances: [m.idDom, m.idExt].map((id) => tendances(M.ms ?? [], id)), semblables: M.base ? semblables(M.base, situation(s, ...sig)) : null, joueurs, sortis: m.ev.filter((v) => v.k === CHANGEMENT && v.t <= t).map((v) => m.joueurs.find((j) => j.id === v.x[0])).filter((j) => j && M.V.joueur(j).xg90 >= 0.3).map((j) => ({ nom: j.nom, e: j.e })) };
 }
 /** Ce que Claude lit sur les joueurs d'un grand match. */
 export function raconter(l) {
-  const eq = (e) => l.joueurs.filter((j) => j.e === e).sort((a, b) => b.but - a.but).slice(0, 4).map((j) => `${j.nom} (${j.tirs} tir(s), ${j.tc} cadré(s), xG ${j.xg} ; chance de marquer encore ${Math.round(100 * j.but)} %)`).join(', ');
-  return `Joueurs dangereux sur le terrain, domicile : ${eq(0)}\nextérieur : ${eq(1)}${l.sortis.length ? `\nAttaquants importants déjà sortis : ${l.sortis.map((j) => `${j.nom} (${j.e ? 'extérieur' : 'domicile'})`).join(', ')}` : ''}\nButs encore attendus d'après les joueurs : ${l.lam[0].toFixed(2)} - ${l.lam[1].toFixed(2)}`;
+  const pc = (x) => `${Math.round(100 * x)} %`, f = (j) => [j.fait.surface && `${j.fait.surface} dans la surface`, j.fait.centres[1] && `centres ${j.fait.centres.join('/')}`, j.fait.dribbles[1] && `dribbles ${j.fait.dribbles.join('/')}`, j.fait.cles && `${j.fait.cles} passe(s) clé(s)`, j.fait.tiers && `${j.fait.tiers} passes dernier tiers`, j.fait.touches && `${j.fait.touches} touches`].filter(Boolean).join(', ');
+  const eq = (e) => l.joueurs.filter((j) => j.e === e).sort((a, b) => b.but - a.but).slice(0, 4).map((j) => `${j.nom} (${j.tirs} tir(s), ${j.tc} cadré(s), xG ${j.xg}${f(j) ? `, ${f(j)}` : ''} ; marque encore ${pc(j.but)})`).join(' ; '), z = l.semblables;
+  return [`Joueurs dangereux sur le terrain, domicile : ${eq(0)}`, `extérieur : ${eq(1)}`, l.sortis.length && `Attaquants importants déjà sortis : ${l.sortis.map((j) => `${j.nom} (${j.e ? 'extérieur' : 'domicile'})`).join(', ')}`, ...l.tendances.map((t, e) => t && direTendance(l.noms[e], t)),
+    z && `Les ${z.n} situations passées les plus semblables (minute, score, xG, niveau des équipes) : encore un but ${pc(z.but)}, encore deux ${pc(z.deux)}, le domicile marque ${pc(z.dom)}, l'extérieur ${pc(z.ext)} ; fin : domicile ${pc(z.v)}, nul ${pc(z.nul)}, extérieur ${pc(1 - z.v - z.nul)}`,
+    `Buts encore attendus d'après les joueurs : ${l.lam[0].toFixed(2)} - ${l.lam[1].toFixed(2)}`].filter(Boolean).join('\n');
 }
 const butsDe = (m, id, t = 200) => m.ev.filter((v) => v.k === BUT && v.s !== CSC && v.j === id && v.t <= t).length;
 /** Buts du joueur sur tout le match fini (hors csc) ; null si le match ou le joueur manque. */
@@ -151,9 +198,14 @@ function test() {
   assert.deepEqual([butsFinal(m, 1), butsFinal(m, 3), butsFinal(undefined, 1)], [1, 0, null]);
   const V = new Valeurs(), avant = V.joueur(m.joueurs[0]).xg90; for (let i = 0; i < 30; i++) V.apprendre({ ...m, joueurs: m.joueurs.map((j) => ({ ...j, xg: j.id === 1 ? 0.9 : 0 })) });
   assert.ok(V.joueur(m.joueurs[0]).xg90 > avant && V.joueur(m.joueurs[1]).xg90 < avant);
+  const m2 = { ...m, v: 2, score: [1, 1], equipe: { Corners: [6, 2], 'Yellow Cards': [1, 3] } }, t = tendances(Array(5).fill(m2), 10); assert.deepEqual([t.forme, t.buts, t.corners, t.menant], ['NNNNN', 1, 6, { n: 5, pour: 0, contre: 5 }]); assert.equal(tendances([m2], 10), null);
+  const bs = Array.from({ length: 10 }, (_, i) => ({ d: [i], y: [i < 3 ? 1 : 0, 0], ecart: i < 3 ? 1 : 0 })); assert.deepEqual([semblables(bs, [0], 3).dom, semblables(bs, [9], 3).dom, semblables(bs, [0], 11)], [1, 0, null]);
+  const cj = (id, d, a, j) => ({ date: `2026-01-${String(10 + d)}`, idDom: id, idExt: 5, arbitre: a, equipe: { 'Yellow Cards': [j, 1] } }); assert.equal(tendanceCartons([cj(1, 1, 'A', 2)])({}), null);
+  const tj = tendanceCartons(Array.from({ length: 600 }, (_, i) => cj(1 + (i % 2), Math.floor(i / 30), `A${i % 2}`, i % 2 ? 5 : 1))); assert.ok(tj({ idDom: 2, idExt: 5, arbitre: 'A1' }) > tj({ idDom: 1, idExt: 5, arbitre: 'A0' }));
   assert.equal(modele([m]), null); assert.equal(lecture(m, null), null);
   console.log('tests bons');
 }
 const lance = path.basename(process.argv[1] ?? '') === 'joueurs.mjs' ? process.argv[2] : null;
 if (lance === '--historique') await completer(process.argv[3] ?? '2026-08-15');
+else if (lance === '--enrichir') { const ids = lireMatchs().filter((m) => m.v !== 2).map((m) => m.id); console.log(`${await charger(ids)} fiche(s) complétée(s) sur ${ids.length}`); } // anciennes fiches sans centres, passes, dribbles
 else if (lance === '--test') test();

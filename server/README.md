@@ -105,6 +105,11 @@ réanalyser le match.
 les 30 s (`joueurs/direct/`). La valeur de chaque joueur et équipe est apprise match après match, sans jamais regarder le futur ; elle donne
 les buts encore attendus selon les joueurs présents, et la chance de chacun de marquer ou de cadrer. Chargement : `--historique <date>`.
 
+Chaque fiche garde aussi centres, passes, dribbles, duels, passes vers le dernier tiers, tirs dans la surface et statistiques d'équipe (les
+touches dans la surface par joueur n'existent pas chez 365Scores). Claude reçoit pour chaque grand match les actions des joueurs dangereux,
+les tendances des deux équipes (10 derniers matchs) et ce qui a suivi les 300 situations passées les plus semblables. Étude du 23/12 sur
+1 902 matchs : seules les tendances de cartons (équipes et arbitre) se confirment, elles seules entrent dans le calcul (`tendanceCartons`).
+
 Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 55 à 67 % (cote 1,50 au moins), tous les
 marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
 Un marché dont le fictif réussit nettement moins qu'annoncé est coupé en réel et revient seul. Tirs cadrés d'un joueur : fictif d'abord,

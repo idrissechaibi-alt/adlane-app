@@ -183,9 +183,12 @@ export function verite(id, f, n0 = 0, suite = []) {
   return v >= n0 ? v > Number(ligne) : null;
 }
 
+// Cartons d'un grand match : [base, calcul général, tendance des équipes et de l'arbitre], mesurés sur 270 grands matchs (23/12).
+const CARTONS_GRANDS = [0.21, 0.88, 0.74];
 /** Nombre d'événements encore attendus. `x.lamJ` : buts attendus d'après les joueurs sur le terrain (grands matchs, joueurs.mjs). */
 export function attendus(m, x, quand, rep) {
   const lam = Object.fromEntries([...BUTS, ...TOTAUX, ...AUTRES].map((c) => { const w = rep.poids[`${quand}:${c}`]; return [c, w ? Math.exp(traits(x, c, m).reduce((s, v, i) => s + v * w[i], 0)) : null]; }));
+  if (x.cartonsJ != null && lam.cartons != null) lam.cartons = Math.exp(CARTONS_GRANDS[0] + CARTONS_GRANDS[1] * Math.log(lam.cartons) + CARTONS_GRANDS[2] * x.cartonsJ);
   return x.lamJ ? { ...lam, bd: x.lamJ[0], be: x.lamJ[1] } : lam;
 }
 /** Probabilité du calcul pour n'importe quelle affirmation (sert à réévaluer d'anciennes questions avec un calcul amélioré). */
@@ -615,7 +618,7 @@ async function direct() {
         if (vus.has(`${id}|${quand}`) || (essais.get(`${id}|${quand}`) ?? 0) >= 2) continue; // 2 essais au plus par moment
         const m = { id, day: t.day, ...t.match, s: [s] }, x = photo(m, quand); if (!x) continue;
         poserForme(connus.filter((k) => k.day < t.day), [m]);
-        x.avant = h.slice(0, -1); const lj = joueursDe(id, x); if (lj) x.lamJ = lj.l.lam;
+        x.avant = h.slice(0, -1); const lj = joueursDe(id, x); if (lj) { x.lamJ = lj.l.lam; x.cartonsJ = lj.l.cartons; }
         // Un même match arrive parfois sous deux noms (« Athletic Club » / « Athletic Bilbao ») : un seul prono.
         const memes = (o) => o.quand === quand && o.day === t.day && (memeEquipe(o.home, m.home) || memeEquipe(o.away, m.away));
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
@@ -634,7 +637,7 @@ async function direct() {
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
       const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam } : {}) }, q = questions(m, x, tranche, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = questions(m, x, tranche, rep, GRAND(m)); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
