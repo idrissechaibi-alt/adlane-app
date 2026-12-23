@@ -511,7 +511,7 @@ export default function SettingsScreen({ navigation }: any) {
         >
           <View style={styles.apiManagementLeft}>
             <Ionicons name="server" size={28} color="#7BD88F" />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.apiManagementTitle}>🌐 Gestion des API</Text>
               <Text style={styles.apiManagementSubtitle}>
                 20+ sources disponibles • Fixtures, Cotes, Stats xG, Live, IA, Scouting
@@ -528,7 +528,7 @@ export default function SettingsScreen({ navigation }: any) {
         >
           <View style={styles.apiManagementLeft}>
             <Ionicons name="git-branch" size={28} color="#FF9F5A" />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.apiManagementTitle}>🔄 Sauvegarde GitHub</Text>
               <Text style={styles.apiManagementSubtitle}>
                 Copie locale vers GitHub toutes les 20 min • Données conservées sur le téléphone
@@ -1190,6 +1190,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
+    flexShrink: 1,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#F5EFE6',

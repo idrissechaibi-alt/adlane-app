@@ -576,7 +576,7 @@ export function setFullBackupMinInterval(ms: number): void {
 }
 const CHUNK_CHARS = 250_000; // ≈ 750 Ko en UTF-8 au pire des cas accentués
 const SECRET_KEY = /key|token|secret|password|config|credential|auth|telegram|omniroute|api/i;
-const LEARNING_KEY = /odds|bookie|delta|situation|learn|calib|market|strateg|expert|pending|missing|digest|stats|lesson|review|proposal|paper|pattern|venue|alias|players|lineup/i;
+const LEARNING_KEY = /schedule|odds|bookie|delta|situation|learn|calib|market|strateg|expert|pending|missing|digest|stats|lesson|review|proposal|paper|pattern|venue|alias|players|lineup/i;
 
 function hashText(text: string): string {
   let h = 5381;

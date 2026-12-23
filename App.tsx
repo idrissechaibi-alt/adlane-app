@@ -15,6 +15,7 @@ import { ensureNotificationPermissions } from './src/core/notifications';
 import { registerBackgroundAutoLearn, runAutoLearnTick, runRealFastTick } from './src/core/backgroundTasks';
 import { keepScreenOn, releaseScreen } from './src/core/keepAwake';
 import { migrateAsyncStorage } from './src/core/kvStore';
+import { isDesktop } from './src/core/serverMode';
 
 const REAL_FAST_TICK_INTERVAL_MS = 60_000;
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -142,6 +143,7 @@ export default function App() {
           },
           // Barre du bas à portée du pouce : 72 px, nom toujours visible, onglet actif sur une pastille ambrée.
           headerShown: false,
+          ...(isDesktop() ? { tabBarLabelPosition: 'below-icon' as const } : {}),
           tabBarActiveTintColor: AMBRE.amber,
           tabBarInactiveTintColor: AMBRE.mute,
           tabBarActiveBackgroundColor: 'rgba(245,184,61,0.14)',
@@ -151,7 +153,7 @@ export default function App() {
         })}
       >
         <Tab.Screen name="Planning" component={DailyPlanScreen} options={{ title: 'Planning' }} />
-        <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Bilan' }} />
+        {!isDesktop() && <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Bilan' }} />}
         <Tab.Screen name="Scouting" component={ScoutingScreen} options={{ title: 'Scouting' }} />
         <Tab.Screen name="Évolution" component={EvolutionScreen} options={{ title: 'Analyses' }} />
         <Tab.Screen name="Football" component={FootballDataScreen} options={{ title: 'Foot' }} />

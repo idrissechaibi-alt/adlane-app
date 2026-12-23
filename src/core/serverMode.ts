@@ -9,6 +9,13 @@ export function isRunningOnServer(): boolean {
   return onServer;
 }
 
+/** App ouverte dans la fenêtre du PC (server/desktop) : mêmes écrans que le téléphone, sans l'onglet Bilan. */
+let onDesktop = false;
+export function setDesktop(): void {
+  onDesktop = true;
+}
+export const isDesktop = (): boolean => onDesktop;
+
 /**
  * Lecteur HTTP propre au serveur PC (server/curl.ts : le programme `curl`, qui s'annonce honnêtement). SofaScore refuse le
  * client réseau de Node (403 sur son empreinte technique) mais accepte curl avec la même identification.

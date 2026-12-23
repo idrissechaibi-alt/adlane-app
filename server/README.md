@@ -83,3 +83,11 @@ s'arrête pour ce site et réessaie plus tard (5 min, puis jusqu'à 1 h). Il ne 
 d'imitation de navigateur ni de connexion à un compte.
 
 Le dépôt GitHub est public : tout ce que le serveur y publie est lisible par n'importe qui.
+
+## App desktop (`server/desktop`)
+
+La même app que le téléphone (`App.tsx` et `src/`, sans l'onglet Bilan) dans une fenêtre Windows, icône « adlane ».
+Ses données viennent de la sauvegarde du téléphone, relue toutes les 10 min, et des paris du PC. Elle ne fait que lire :
+ce qu'on y saisit (cote, pari) reste sur le PC et n'arrive pas sur le téléphone.
+Installation : `cd server/desktop && npm install --legacy-peer-deps && node node_modules/electron/install.js && node build.mjs --installer`
+(copie dans `%USERPROFILE%\adlane-server\bureau`). Ensuite le serveur la reconstruit à chaque mise à jour du code.
