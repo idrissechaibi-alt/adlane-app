@@ -15,21 +15,18 @@ import {
 import { AppState, Dimensions, InteractionManager, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MarketTrendChart from '../components/MarketTrendChart';
-import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, getTrendReport, getPolyReport, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readPredictionOutcomes, historyDays, readAccuracySnapshots } from '../core/learnStore';
-import { getAllBets, getAllLessons, getAllCalibrations, getDailyReports } from '../database/storage';
-import { MARKET_TITLES, computeAllBetsCalibrations } from '../core/calibration';
+import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readAccuracySnapshots } from '../core/learnStore';
+import { getAllBets, getAllLessons, getDailyReports } from '../database/storage';
+import { MarketStat, marketStats } from '../core/calibration';
 import { LegExplanation, Pattern, describePattern, getPatterns, patternStatus, readExplanations } from '../core/patternEngine';
 import { generateImprovementReport } from '../core/reporter';
-import { MarketCalibration, Lesson, Bet, DailyReport } from '../types';
+import { Lesson, Bet, DailyReport } from '../types';
 import { useIsFocused } from '@react-navigation/native';
-import { runAutoLearnTick, AutoLearnTickDiagnostics, getNativeBackgroundTickStats, NativeBackgroundTickStats } from '../core/backgroundTasks';
 import { sendTelegramMessage } from '../core/telegram';
 import { loadOmnirouteConfig } from '../core/focusEnrichment';
 import { getWebCapableRoutes } from '../core/llmRouter';
 import { getHubStatus } from '../api/footballDataAPIs/liveDataHub';
-import { DeltaReportRow, SituationReportRow, ensureDeltaSamplesLoaded, getDeltaReport, getSituationReport } from '../core/deltaLearning';
-import { OddsLoopFile, updateOddsLoopFile } from '../core/oddsLoop';
-import { ensureOddsLoaded } from '../core/oddsLearning';
+import { ensureDeltaSamplesLoaded } from '../core/deltaLearning';
 import { getRecentSearchSource, probeAnySearch } from '../core/webSearch';
 import { getComboProgress } from '../core/comboTrainer';
 import { getAgentLearningDigest, getAccuracyTrend, AccuracyTrend, buildMarketDayPointsFromPaperBets, buildLearningReport } from '../core/autoLearn';
@@ -37,7 +34,7 @@ import Hero from '../components/Hero';
 
 export default function EvolutionScreen() {
   const isFocused = useIsFocused();
-  const [calibrations, setCalibrations] = useState<MarketCalibration[]>([]);
+  const [stats, setStats] = useState<ReturnType<typeof marketStats> | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [bets, setBets] = useState<Bet[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,41 +63,14 @@ export default function EvolutionScreen() {
   const [paperBetDayPoints, setPaperBetDayPoints] = useState<MarketDayPoint[]>([]);
   const [paperBetsSummary, setPaperBetsSummary] = useState<{ total: number; settled: number; matches: number; won: number } | null>(null);
   const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
-  /** Batterie de paris fictifs du scan 20e/60e minute (inPlayCombos.ts, real:false) — distincte de paperBetsSummary (règles apprises d'autoLearn.ts). */
   /** Paris annulés (toujours sans verdict 48 h après : stat introuvable), exclus des courbes et de la calibration. */
   const [voidedCount, setVoidedCount] = useState<{ fictional: number; real: number; total: number } | null>(null);
-  const [fictionalCounter, setFictionalCounter] = useState<{ matches: number; placed: number; won: number } | null>(null);
-  const [forcingScan, setForcingScan] = useState(false);
-  /** Fiabilité mesurée des pronos du scan 20e/60e — source distincte des paris
-   * placés en base, que les cartes de calibration historiques lisent. */
-  const [scanCalibration, setScanCalibration] = useState<
-    Array<{ market: TrackedMarket; total: number; won: number; meanPredicted: number; hitRate: number }>
-  >([]);
-
-  /** Recharge les deux compteurs de la boucle fictive, sans toucher au reste
-   * de l'écran — utilisé au focus ET après un lancement manuel du scan. */
   /** Modèles avec accès internet vérifié (llmRouter) : null = pas encore chargé. */
   const [webCapableModels, setWebCapableModels] = useState<string[] | null>(null);
   /** Fournisseurs dont l'API de recherche web (OmniRoute /v1/search) répond. */
   const [searchProviders, setSearchProviders] = useState<string[]>([]);
 
   const [liveSources, setLiveSources] = useState<Awaited<ReturnType<typeof getHubStatus>>>({});
-
-  /** Fichier de la boucle d'apprentissage des cotes (score d'alignement avec le bookmaker). */
-  const [oddsFile, setOddsFile] = useState<OddsLoopFile | null>(null);
-  /** Écarts exacts prédit / réel par compteur (que le pari soit gagné ou non). */
-  const [deltaReport, setDeltaReport] = useState<DeltaReportRow[]>([]);
-  /** Effets appris de la situation du match (momentum, favori, état, rouges, occasions). */
-  const [situationReport, setSituationReport] = useState<SituationReportRow[]>([]);
-  const refreshOddsFile = () => {
-    ensureDeltaSamplesLoaded()
-      .then(() => {
-        setDeltaReport(getDeltaReport().filter((r) => r.verified + r.pending > 0));
-        setSituationReport(getSituationReport().filter((r) => r.samples > 0));
-      })
-      .catch(() => {});
-    ensureOddsLoaded().then(() => updateOddsLoopFile()).then(setOddsFile).catch(() => {});
-  };
 
   const refreshWebAccess = async () => {
     try {
@@ -162,165 +132,8 @@ export default function EvolutionScreen() {
     );
   };
 
-  const renderOddsAlignment = () => (
-    <View style={styles.oddsCard}>
-      <Text style={styles.oddsTitle}>Alignement des cotes avec mon bookmaker</Text>
-      {oddsFile && oddsFile.vsBet365.n > 0 && (
-        <Text style={styles.oddsLine}>
-          Vs bet365 (1X2 et total de buts, lu automatiquement) : score {oddsFile.vsBet365.score} / 100 · écart {oddsFile.vsBet365.meanAbsDeltaPct} % sur {oddsFile.vsBet365.n} cotes
-        </Text>
-      )}
-      {oddsFile && oddsFile.score != null ? (
-        <>
-          <View style={styles.oddsScoreRow}>
-            <Text style={styles.oddsScore}>{oddsFile.score}<Text style={styles.oddsScoreUnit}> / 100</Text></Text>
-            <View style={styles.oddsScoreSide}>
-              <Text style={styles.oddsLine}>Écart moyen : {oddsFile.meanAbsDeltaPct} % ({oddsFile.scored} cotes comparées)</Text>
-              <Text style={styles.oddsLine}>
-                Biais : {oddsFile.biasPct != null && oddsFile.biasPct > 0 ? '+' : ''}{oddsFile.biasPct} % ({oddsFile.biasPct != null && oddsFile.biasPct > 0 ? 'mes cotes trop hautes' : 'mes cotes trop basses'})
-              </Text>
-              <Text style={styles.oddsLine}>Récent : {oddsFile.recentScore} / 100 · {oddsFile.trend}</Text>
-            </View>
-          </View>
-          {oddsFile.history.length > 1 && (
-            <View style={styles.oddsBars}>
-              {oddsFile.history.slice(-30).map((h, i) => (
-                <View key={i} style={[styles.oddsBar, { height: 4 + h.score * 0.36 }]} />
-              ))}
-            </View>
-          )}
-          {oddsFile.bySegment.slice(0, 5).map((g) => (
-            <Text key={g.label} style={styles.oddsLine}>
-              • {g.label} : {g.bias > 0 ? '+' : ''}{g.bias} % (écart {g.mape} %, {g.n} cotes)
-            </Text>
-          ))}
-          <Text style={styles.oddsWhy}>Pourquoi l'écart existe :</Text>
-          {oddsFile.reasons.map((r, i) => (
-            <Text key={i} style={styles.oddsLine}>– {r}</Text>
-          ))}
-        </>
-      ) : (
-        <Text style={styles.oddsLine}>
-          Aucune cote comparée pour l'instant. Donne la cote de ton bookmaker sur les paris du Planning (« Donner la cote ») : l'app compare à chaque fois sa propre estimation à la tienne, mesure l'écart et s'en sert pour coter comme lui.
-        </Text>
-      )}
-    </View>
-  );
-
-  const renderExactDeltas = () => (
-    <View style={styles.oddsCard}>
-      <Text style={styles.oddsTitle}>Écarts exacts : valeur prédite / valeur réelle</Text>
-      <Text style={styles.oddsLine}>Mesurés même quand le pari est gagné : prédire 2 corners pour 10 réels est un écart, pas une réussite.</Text>
-      {deltaReport.length === 0 && <Text style={styles.oddsLine}>Pas encore de match réglé.</Text>}
-      {deltaReport.map((r) => (
-        <View key={r.unit} style={{ marginTop: 6 }}>
-          <Text style={styles.oddsWhy}>{r.label}</Text>
-          <Text style={styles.oddsLine}>
-            {r.verified} vérifiés{r.pending > 0 ? ` (+${r.pending} en attente du résultat)` : ''} · prédit {r.meanPredicted.toFixed(1)} en moyenne, réel {r.meanActual.toFixed(1)}
-          </Text>
-          <Text style={styles.oddsLine}>
-            Écart moyen {r.meanError > 0 ? '+' : ''}{r.meanError.toFixed(1)} ({r.meanError > 0 ? "l'app sous-estime" : "l'app surestime"}) · écart absolu {r.meanAbsError.toFixed(1)} · {r.bigMisses} gros écart{r.bigMisses > 1 ? 's' : ''}
-          </Text>
-          {r.worst.slice(0, 2).map((w, i) => (
-            <Text key={i} style={styles.oddsLine}>
-              ↳ {w.match} : prédit {w.predicted}, réel {w.actual}
-            </Text>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-
-  const renderSituation = () => (
-    <View style={styles.oddsCard}>
-      <Text style={styles.oddsTitle}>Situation du match : effets appris</Text>
-      <Text style={styles.oddsLine}>
-        Momentum (10 et 20 min), favori, état du match, cartons rouges, qualité des occasions. Les poids sont mesurés sur tes matchs réglés (plafond ±25 % par variable, ±40 % au total). Sur le pipe réel, un compteur n'en tient compte qu'une fois validé sur des matchs de test.
-      </Text>
-      {situationReport.length === 0 && <Text style={styles.oddsLine}>Pas encore de match mesuré avec sa situation.</Text>}
-      {situationReport.map((r) => {
-        const top = [...r.effects].filter((e) => e.pct !== 0).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, 3);
-        return (
-          <View key={r.unit} style={{ marginTop: 6 }}>
-            <Text style={styles.oddsWhy}>{r.label}</Text>
-            <Text style={styles.oddsLine}>
-              {r.samples} matchs · {r.samples < 40 ? 'apprentissage en cours (40 minimum)' : r.promoted ? 'validé : actif sur le réel et le fictif' : 'en test sur le fictif seulement'}
-              {r.maeBase != null && r.maeNew != null ? ` · erreur ${r.maeBase.toFixed(2)} → ${r.maeNew.toFixed(2)}` : ''}
-            </Text>
-            {top.map((e) => (
-              <Text key={e.name} style={styles.oddsLine}>
-                ↳ {e.name} : {e.pct > 0 ? '+' : ''}{e.pct} % sur le reste à jouer
-              </Text>
-            ))}
-          </View>
-        );
-      })}
-    </View>
-  );
-
-  const [polyHistory, setPolyHistory] = useState<any | null>(null);
-  useEffect(() => {
-    fetch('https://raw.githubusercontent.com/idrissechaibi-alt/adlane-app/main/data/polymarket/summary.json')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setPolyHistory(j))
-      .catch(() => {});
-  }, []);
-
-  const renderPolymarket = () => {
-    const live = getPolyReport();
-    return (
-      <View style={styles.oddsCard}>
-        <Text style={styles.oddsTitle}>Polymarket : le marché a-t-il raison ? (lecture seule)</Text>
-        <Text style={styles.oddsLine}>Prix Polymarket = probabilité directe, sans marge. Rien n'est utilisé dans tes paris : on mesure d'abord.</Text>
-        <Text style={styles.oddsWhy}>Sur tes paris</Text>
-        {live.n === 0 ? (
-          <Text style={styles.oddsLine}>Aucun pari réglé avec un prix Polymarket pour l'instant (1X2 et total de buts, quand le match est coté).</Text>
-        ) : (
-          <>
-            <Text style={styles.oddsLine}>{live.n} paris réglés · {Math.round((live.won / live.n) * 100)} % gagnés</Text>
-            <Text style={styles.oddsLine}>Erreur (Brier, plus bas = mieux) : app {live.brierApp.toFixed(3)} · Polymarket {live.brierPoly.toFixed(3)}</Text>
-            {live.tiers.filter((t) => t.n > 0).map((t) => (
-              <Text key={t.label} style={styles.oddsLine}>↳ {t.label} : {t.n} paris · marché {Math.round(t.poly * 100)} % · réussite {Math.round(t.hit * 100)} %</Text>
-            ))}
-          </>
-        )}
-        {polyHistory && (
-          <>
-            <Text style={[styles.oddsWhy, { marginTop: 8 }]}>Historique Polymarket ({polyHistory.n} marchés, prix ~22 h avant le match)</Text>
-            <Text style={styles.oddsLine}>1X2 selon l'argent engagé (écart = réussite réelle − prix) :</Text>
-            {(polyHistory.byVolume1x2 ?? []).map((b: any) => (
-              <Text key={b.range} style={styles.oddsLine}>
-                ↳ {b.range.replace('-1000000000', '+').replace(/-/, ' à ')} $ : {b.n} marchés · prix {Math.round(b.predicted * 100)} % · réel {Math.round(b.hit * 100)} % ({b.gap > 0 ? '+' : ''}{Math.round(b.gap * 100)} pt)
-              </Text>
-            ))}
-          </>
-        )}
-      </View>
-    );
-  };
-
-  const renderTrendReport = () => {
-    const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)} %` : '—');
-    const line = (name: string, g: { n: number; won: number; predicted: number }) =>
-      `${name} : ${g.n} paris · réussite ${pct(g.won, g.n)}${g.n > 0 ? ` (annoncé ${Math.round((g.predicted / g.n) * 100)} %)` : ''}`;
-    return (
-      <View style={styles.oddsCard}>
-        <Text style={styles.oddsTitle}>Tendances des équipes : ça aide ?</Text>
-        <Text style={styles.oddsLine}>Paris de comptage réglés (corners, cartons, fautes, buts…) à cote 1,40 ou plus, selon que la tendance des deux équipes a servi au calcul.</Text>
-        {getTrendReport().map((r) => (
-          <View key={r.label} style={{ marginTop: 6 }}>
-            <Text style={styles.oddsWhy}>{r.label}</Text>
-            <Text style={styles.oddsLine}>{line('Avec tendance', r.withTrend)}</Text>
-            <Text style={styles.oddsLine}>{line('Sans tendance', r.withoutTrend)}</Text>
-          </View>
-        ))}
-      </View>
-    );
-  };
-
   const refreshLiveCounters = () => {
     void refreshWebAccess();
-    refreshOddsFile();
     try {
       const bets = readPaperBets();
       const cum = readCumulativeCounts('paper');
@@ -334,29 +147,9 @@ export default function EvolutionScreen() {
     } catch (error) {
       console.warn('Paris fictifs indisponibles:', error);
     }
-    try {
-      const byMarket = new Map<TrackedMarket, { total: number; won: number; predictedSum: number }>();
-      for (const outcome of readPredictionOutcomes(historyDays())) {
-        const entry = byMarket.get(outcome.market) ?? { total: 0, won: 0, predictedSum: 0 };
-        entry.total += 1;
-        entry.predictedSum += outcome.predictedProb;
-        if (outcome.won) entry.won += 1;
-        byMarket.set(outcome.market, entry);
-      }
-      setScanCalibration(
-        Array.from(byMarket.entries())
-          .map(([market, e]) => ({
-            market,
-            total: e.total,
-            won: e.won,
-            meanPredicted: e.predictedSum / e.total,
-            hitRate: e.won / e.total,
-          }))
-          .sort((a, b) => b.total - a.total)
-      );
-    } catch (error) {
-      console.warn('Calibration du scan indisponible:', error);
-    }
+    getAllBets()
+      .then((all) => setStats(marketStats(all, readInPlayProposals())))
+      .catch((error) => console.warn('Stats par marché indisponibles:', error));
     try {
       const allProps = readInPlayProposals();
       const legs = allProps.flatMap((p) => p.legs.map((l) => ({ l, real: p.real !== false })));
@@ -365,15 +158,8 @@ export default function EvolutionScreen() {
         real: legs.filter((x) => x.real && x.l.voided).length,
         total: legs.length,
       });
-      const fictional = allProps.filter((p) => p.real === false);
-      const cum = readCumulativeCounts('fictional');
-      setFictionalCounter({
-        matches: Math.max(new Set(fictional.map((p) => p.legs[0]?.fixtureId)).size, cum?.matches ?? 0),
-        placed: Math.max(fictional.length, cum?.total ?? 0),
-        won: Math.max(fictional.filter((p) => p.legs[0]?.settled && p.legs[0]?.won).length, cum?.won ?? 0),
-      });
     } catch (error) {
-      console.warn('Compteur de matchs fictifs indisponible:', error);
+      console.warn('Compteur de paris annulés indisponible:', error);
     }
   };
 
@@ -435,136 +221,6 @@ export default function EvolutionScreen() {
   }, [isFocused]);
 
   /**
-   * Résume en une phrase ce qui a bloqué le dernier pays interrogé, plutôt que
-   * d'empiler une ligne par agent : ce qui compte, c'est de savoir S'IL FAUT
-   * agir côté Omniroute (fournisseurs de recherche coupés, aucun agent
-   * capable de naviguer) ou simplement attendre.
-   */
-  const summarizeTrace = (trace: { country: string; attempts: Array<{ model: string; outcome: string; detail: string }> }) => {
-    const { country, attempts } = trace;
-    if (attempts.length === 0) return `Dernier pays (${country}) : aucun agent interrogé.`;
-
-    const errors = attempts.filter((a) => a.outcome === 'erreur');
-    const blocked = errors.filter((a) => /circuit breaker|503/i.test(a.detail));
-
-    if (blocked.length > 0 && errors.length === attempts.length) {
-      const providers = Array.from(new Set(blocked.map((a) => a.model.split('/')[0]))).join(', ');
-      return (
-        `Dernier pays (${country}) : AUCUN agent de recherche disponible — ${providers} renvoient ` +
-        `"circuit breaker open" côté Omniroute (clés de provider à vérifier). Les agents sans accès web ` +
-        `ne peuvent pas lire un calendrier.`
-      );
-    }
-
-    const searched = attempts.filter((a) => a.outcome !== 'erreur');
-    if (searched.length > 0 && attempts.every((a) => a.outcome !== 'exploitable')) {
-      return (
-        `Dernier pays (${country}) : ${searched.length} agent(s) ont répondu sans calendrier exploitable` +
-        (blocked.length > 0 ? `, et ${blocked.length} agent(s) de recherche sont coupés (circuit breaker).` : '.')
-      );
-    }
-
-    return `Dernier pays (${country}) : ${attempts[attempts.length - 1].model} → ${attempts[attempts.length - 1].outcome}.`;
-  };
-
-  /**
-   * Même texte pour l'alerte à l'écran ET pour l'envoi Telegram (voir
-   * handleForceScan) — un seul format à tenir à jour.
-   *
-   * Volontairement COURT (demande explicite : le message empilait un
-   * diagnostic par sous-système et devenait illisible) — seulement les 3
-   * chiffres qui comptent vraiment (en direct maintenant / à venir
-   * aujourd'hui / déjà joués aujourd'hui) + le résultat du bilan de minuit.
-   * Le détail technique (Omniroute, Sportmonks, tâche de fond...) ne
-   * ressort QUE s'il y a un vrai problème à signaler.
-   */
-  const formatScanDiagnostics = (diag: AutoLearnTickDiagnostics, nativeTickStats: NativeBackgroundTickStats): string => {
-    const playedToday = Math.max(0, diag.fictionalProgramSize - diag.fictionalMatchesAhead);
-
-    const lines = [
-      '🔍 Scan terminé',
-      `📡 En direct maintenant : ${diag.liveFixturesFound} match(s) 5 grands championnats (API-Football), ` +
-        `${diag.fictionalLiveFixturesFound ?? 0} ailleurs (fournisseurs IA)`,
-      `🕐 À venir aujourd'hui : ${diag.fictionalMatchesAhead} match(s)`,
-      `✅ Déjà joués aujourd'hui : ${playedToday} match(s)`,
-      `📈 Bilan : ${diag.nightlyReviewPointsCreated ?? 0} point(s) de courbe mis à jour ce tour`,
-    ];
-
-    const problems: string[] = [];
-    if (!diag.omnirouteConfigured) {
-      problems.push('Omniroute non configuré (Paramètres → endpoint + agents).');
-    }
-    if (diag.apiFootballError) {
-      problems.push(`API-Football (relevé live) : ${diag.apiFootballError}.`);
-    }
-    if (diag.fictionalSportmonksError) {
-      problems.push(`Sportmonks (programme du jour) : ${diag.fictionalSportmonksError}.`);
-    }
-    if (diag.nightlyReviewError) {
-      problems.push(`Bilan de minuit ÉCHOUÉ : ${diag.nightlyReviewError}.`);
-    }
-    if (!nativeTickStats.lastTickAt) {
-      problems.push(
-        "Tâche de fond native jamais réveillée — vérifie Paramètres Android → Batterie → cette app → 'Sans restriction'."
-      );
-    }
-    if (diag.fictionalProgramSize === 0 && diag.fictionalLastTrace) {
-      problems.push(summarizeTrace(diag.fictionalLastTrace));
-    }
-
-    if (problems.length > 0) {
-      lines.push('', '⚠️ ' + problems.join(' '));
-    }
-
-    return lines.join('\n');
-  };
-
-  /**
-   * Lance le tour complet (univers du jour, relevé live + étiquetage,
-   * consolidation du modèle d'auto-apprentissage, scan 20e/60e minute) tout
-   * de suite, sans attendre le prochain tick automatique (15 min en arrière-
-   * plan). Réutilise runAutoLearnTick telle quelle : le relevé live essaie
-   * d'abord API-Football, puis bascule sur Omniroute si le quota est épuisé
-   * ou la clé absente (voir backgroundTasks.ts/fetchSharedLiveFixtures) — et
-   * alimente au passage la même boucle d'auto-apprentissage (consolidation
-   * du modèle, paris papier) que le scan automatique, pas un chemin à part.
-   *
-   * Le résultat part AUSSI sur Telegram (demande explicite) : le scan peut
-   * prendre du temps (Omniroute, appels API), et attendre l'alerte à l'écran
-   * n'est pas toujours possible — le même diagnostic arrive sur Telegram dès
-   * que le tour se termine, que l'app soit encore ouverte ou non.
-   */
-  const handleForceScan = () => {
-    if (forcingScan) return;
-    setForcingScan(true);
-    // Ne BLOQUE plus l'écran jusqu'à la fin : avec de vrais appels IA
-    // (FreeLLMAPI) qui réussissent désormais au lieu d'échouer instantanément
-    // comme avec l'ancien Omniroute, un tour complet peut prendre plusieurs
-    // minutes — rester devant un bouton qui tourne tout ce temps donnait
-    // l'impression que le scan était bloqué. On confirme le lancement tout de
-    // suite et on laisse le tick continuer en tâche de fond ; le résultat
-    // arrive sur Telegram dès qu'il est prêt, sans qu'il faille rester sur
-    // cet écran. runAutoLearnTick() se protège lui-même contre un double
-    // lancement (verrou interne), donc pas de risque à relancer entre-temps.
-    Alert.alert(
-      'Scan lancé',
-      "Il tourne en arrière-plan — ça peut prendre plusieurs minutes avec de vrais appels IA. Le résultat arrivera sur Telegram, pas besoin d'attendre ici."
-    );
-    runAutoLearnTick()
-      .then(async (diag) => {
-        refreshLiveCounters();
-        const nativeTickStats = await getNativeBackgroundTickStats();
-        const message = formatScanDiagnostics(diag, nativeTickStats);
-        await sendTelegramMessage(message);
-      })
-      .catch(async (error: any) => {
-        const message = `❌ Scan forcé échoué : ${error?.message || 'erreur inconnue'}.`;
-        await sendTelegramMessage(message);
-      })
-      .finally(() => setForcingScan(false));
-  };
-
-  /**
    * Envoie sur Telegram le rapport RÉDIGÉ (leçons tirées des ratés,
    * corrections appliquées) puis le détail chiffré (taux de base, marqueurs,
    * facteurs de recalibrage). Telegram plutôt qu'une Alert : trop long pour
@@ -594,10 +250,9 @@ export default function EvolutionScreen() {
 
   const loadData = async () => {
     try {
-      const [dbBets, dbLessons, dbCalibrations, reports] = await Promise.all([
+      const [dbBets, dbLessons, reports] = await Promise.all([
         getAllBets(),
         getAllLessons(),
-        getAllCalibrations(),
         getDailyReports(3650),
       ]);
 
@@ -608,10 +263,6 @@ export default function EvolutionScreen() {
       setLessons(dbLessons);
       setDailyReports(reports);
 
-      // Recalculer la calibration à partir des paris réglés
-      // Tous les paris (réels, fictifs, posés) servent à la calibration — pas seulement ceux que vous avez posés.
-      const freshCalibrations = computeAllBetsCalibrations(dbBets, readInPlayProposals());
-      setCalibrations(freshCalibrations.length > 0 ? freshCalibrations : dbCalibrations);
     } catch (error) {
       console.error('Erreur chargement Evolution:', error);
     } finally {
@@ -629,191 +280,40 @@ export default function EvolutionScreen() {
     );
   }
 
-  const renderCalibrationView = () => (
-    <View>
-      {renderWebAccessIndicator()}
-      {renderOddsAlignment()}
-      {renderExactDeltas()}
-      {renderSituation()}
-      {renderTrendReport()}
-      {renderPolymarket()}
-      {fictionalCounter && (
-        <View style={styles.liveCounterRow}>
-          <Ionicons name="radio-button-on" size={10} color="#7BD88F" />
-          <Text style={styles.liveCounterText}>
-            <Text style={styles.liveCounterNumber}>{fictionalCounter.matches}</Text> match{fictionalCounter.matches > 1 ? 's' : ''} traité{fictionalCounter.matches > 1 ? 's' : ''}
-            {'  •  '}
-            <Text style={styles.liveCounterNumber}>{fictionalCounter.placed}</Text> pari{fictionalCounter.placed > 1 ? 's' : ''} placé{fictionalCounter.placed > 1 ? 's' : ''}
-            {'  •  '}
-            <Text style={styles.liveCounterNumber}>{fictionalCounter.won}</Text> réussi{fictionalCounter.won > 1 ? 's' : ''}
-          </Text>
-          <TouchableOpacity
-            style={styles.forceScanButton}
-            onPress={handleForceScan}
-            disabled={forcingScan}
-          >
-            {forcingScan ? (
-              <ActivityIndicator size="small" color="#7BD88F" />
-            ) : (
-              <>
-                <Ionicons name="play-circle" size={18} color="#7BD88F" />
-                <Text style={styles.forceScanButtonText}>Forcer le scan</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      )}
-
-      <View style={styles.infoBox}>
-        <Ionicons name="information-circle" size={16} color="#F5B83D" />
-        <Text style={styles.infoText}>
-          La boucle d'apprentissage compare la probabilité moyenne annoncée par l'IA au taux de réussite réel.
-          Un écart de +15 points ou plus indique un biais (ex: BTTS annoncé à 65% mais réel 40%).
-        </Text>
+  /** Un tableau par origine : taux réel, taux prédit, écart (réel − prédit) et nombre de paris réglés, marché par marché. */
+  const renderStatsTable = (title: string, rows: MarketStat[]) => (
+    <View style={styles.statsTable}>
+      <View style={styles.statsRow}>
+        <Text style={[styles.statsTitle, styles.statsMarket]}>{title}</Text>
+        {['Réel', 'Prédit', 'Écart', 'Nombre'].map((h) => (
+          <Text key={h} style={styles.statsHead}>{h}</Text>
+        ))}
       </View>
-
-      {/* Paris fictifs en arrière-plan (boucle live, distincte de la calibration
-          ci-dessous qui porte sur les VRAIS paris réglés) : affiché ici aussi,
-          c'est là que la plupart des gens le cherchent en premier. */}
-      <View style={styles.paperBetsBox}>
-        <Ionicons name="pulse" size={16} color="#B9A4FF" />
-        <Text style={styles.paperBetsText}>
-          {paperBetsSummary && paperBetsSummary.total > 0 ? (
-            <>
-              <Text style={styles.paperBetsNumber}>{paperBetsSummary.total}</Text> paris du modèle à marqueurs (« au moins 1 corner
-              dans les 10 prochaines minutes »…), <Text style={styles.paperBetsNumber}>{paperBetsSummary.settled}</Text> réglés,{' '}
-              <Text style={styles.paperBetsNumber}>{paperBetsSummary.won}</Text> réussis, sur{' '}
-              <Text style={styles.paperBetsNumber}>{paperBetsSummary.matches}</Text> match{paperBetsSummary.matches > 1 ? 's' : ''} —
-              distincts des paris fictifs du scan 20e/60e comptés plus haut.
-            </>
-          ) : (
-            "0 pari fictif pour l'instant. Cette boucle observe des matchs EN DIRECT (1ère mi-temps) et n'active une règle qu'après au moins 30 échantillons réels — jamais de valeur inventée pour combler l'attente. Ça demande du temps réel avec des matchs suivis en direct, pas juste une mise à jour de l'app."
-          )}
-        </Text>
-      </View>
-
-      {/* Pronos du scan 20e/60e minute : ils ne passent JAMAIS par la table
-          des paris (ils ne sont pas "placés"), donc les cartes plus bas ne
-          peuvent pas les refléter — d'où cette section, alimentée par les
-          résultats réellement mesurés de chaque proposition. */}
-      <Text style={styles.sectionTitle}>Pronos du scan 20e/60e minute</Text>
-      {scanCalibration.length === 0 ? (
-        <View style={styles.infoBox}>
-          <Ionicons name="information-circle" size={16} color="#F5B83D" />
-          <Text style={styles.infoText}>
-            Aucune proposition encore réglée. Chaque prono du scan est confronté au score réel
-            en fin de match, et vient nourrir cette mesure.
-          </Text>
-        </View>
-      ) : (
-        scanCalibration.map((cal) => {
-          const delta = (cal.meanPredicted - cal.hitRate) * 100;
-          const statusColor = cal.total < 5 ? '#8C8376' : delta > 15 ? '#FF9F5A' : '#7BD88F';
-          const statusLabel = cal.total < 5 ? 'Échantillon faible' : delta > 15 ? 'Suspect' : 'Calibré';
-
-          return (
-            <View key={cal.market} style={styles.calibrationCard}>
-              <View style={styles.calibrationHeader}>
-                <Text style={styles.marketLabel}>{marketLabel(cal.market)}</Text>
-                <View style={[styles.statusBadge, { borderColor: statusColor }]}>
-                  <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-                </View>
-              </View>
-
-              <View style={styles.calibrationStats}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Prédictions</Text>
-                  <Text style={styles.statValue}>{cal.total}</Text>
-                  <Text style={styles.statSub}>{cal.won} gagnées</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Taux Prédit</Text>
-                  <Text style={styles.statValue}>{(cal.meanPredicted * 100).toFixed(1)}%</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Taux Réel</Text>
-                  <Text style={[styles.statValue, { color: statusColor }]}>{(cal.hitRate * 100).toFixed(1)}%</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Écart</Text>
-                  <Text style={[styles.statValue, delta > 0 ? styles.negative : styles.positive]}>
-                    {delta > 0 ? '+' : ''}{delta.toFixed(1)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          );
-        })
-      )}
-
-      <Text style={styles.sectionTitle}>Tous les paris (réels, fictifs et posés)</Text>
-      {calibrations.map((cal, idx) => {
-        if (cal.total_predictions === 0) return null;
-
-        const statusColor =
-          cal.calibration_status === 'calibre' ? '#7BD88F' :
-          cal.calibration_status === 'suspect' ? '#FF9F5A' : '#F58A7E';
-
-        const statusIcon =
-          cal.calibration_status === 'calibre' ? 'checkmark-circle' :
-          cal.calibration_status === 'suspect' ? 'warning' : 'close-circle';
-
-        const statusLabel =
-          cal.calibration_status === 'calibre' ? 'Calibré' :
-          cal.calibration_status === 'suspect' ? 'Suspect' : 'Non calibré';
-
-        const predictedPct = (cal.avg_predicted_prob * 100).toFixed(1);
-        const actualPct = (cal.actual_success_rate * 100).toFixed(1);
-        const delta = ((cal.avg_predicted_prob - cal.actual_success_rate) * 100).toFixed(1);
-
+      {rows.length === 0 && <Text style={styles.statsEmpty}>Aucun pari réglé</Text>}
+      {rows.map((r) => {
+        const actual = Math.round(r.actual * 100);
+        const predicted = Math.round(r.predicted * 100);
+        const gap = actual - predicted;
         return (
-          <View key={idx} style={styles.calibrationCard}>
-            <View style={styles.calibrationHeader}>
-              <Text style={styles.marketLabel}>{MARKET_TITLES[cal.market] ?? cal.market}</Text>
-              <View style={[styles.statusBadge, { borderColor: statusColor }]}>
-                <Ionicons name={statusIcon} size={12} color={statusColor} />
-                <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-              </View>
-            </View>
-
-            <View style={styles.calibrationStats}>
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Prédictions</Text>
-                <Text style={styles.statValue}>{cal.total_predictions}</Text>
-                <Text style={styles.statSub}>{cal.predictions_won} gagnées</Text>
-              </View>
-
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Taux Prédit</Text>
-                <Text style={styles.statValue}>{predictedPct}%</Text>
-              </View>
-
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Taux Réel</Text>
-                <Text style={[styles.statValue, { color: statusColor }]}>{actualPct}%</Text>
-              </View>
-
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Écart</Text>
-                <Text style={[styles.statValue, parseFloat(delta) > 0 ? styles.negative : styles.positive]}>
-                  {delta > '0' ? '+' : ''}{delta}
-                </Text>
-              </View>
-            </View>
-
-            {cal.calibration_status === 'suspect' && (
-              <View style={styles.warningBox}>
-                <Ionicons name="alert-circle" size={14} color="#FF9F5A" />
-                <Text style={styles.warningText}>
-                  Biais détecté : l'IA surestime ce marché. Confiance automatiquement dégradée.
-                </Text>
-              </View>
-            )}
+          <View key={r.market} style={[styles.statsRow, styles.statsLine]}>
+            <Text style={[styles.statsMarket, styles.statsName]}>{marketLabel(r.market)}</Text>
+            <Text style={[styles.statsCell, styles.statsActual]}>{actual} %</Text>
+            <Text style={styles.statsCell}>{predicted} %</Text>
+            <Text style={[styles.statsCell, gap < 0 ? styles.negative : gap > 0 ? styles.positive : null]}>{gap > 0 ? '+' : ''}{gap}</Text>
+            <Text style={styles.statsCell}>{r.n}</Text>
           </View>
         );
       })}
     </View>
   );
+
+  const renderCalibrationView = () =>
+    stats && (
+      <View>
+        {renderStatsTable('Fictif', stats.fictif)}
+        {renderStatsTable('Réel', stats.reel)}
+      </View>
+    );
 
   /** Compteur d'un motif : matchs testés, fois où il s'est réalisé, %, et le suivi depuis sa validation (il reste testé). */
   const renderPatternCounter = (p: Pattern) => {
@@ -1214,6 +714,16 @@ export default function EvolutionScreen() {
 }
 
 const styles = StyleSheet.create({
+  statsTable: { backgroundColor: '#1E1B17', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 16 },
+  statsRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  statsLine: { borderTopWidth: 1, borderTopColor: '#3A352D' },
+  statsMarket: { flex: 1, paddingRight: 6 },
+  statsTitle: { color: '#F5B83D', fontSize: 17, fontWeight: '800' },
+  statsName: { color: '#F5EFE6', fontSize: 14 },
+  statsHead: { width: 54, textAlign: 'right', color: '#A39A8C', fontSize: 12 },
+  statsCell: { width: 54, textAlign: 'right', color: '#D9D2C6', fontSize: 14, fontVariant: ['tabular-nums'] },
+  statsActual: { color: '#F5EFE6', fontWeight: '800' },
+  statsEmpty: { color: '#A39A8C', fontSize: 14, paddingVertical: 12 },
   patternChip: {
     color: '#D9D2C6',
     fontSize: 12,
@@ -1243,48 +753,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-  liveCounterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
-  },
-  liveCounterText: {
-    flex: 1,
-    color: '#A39A8C',
-    fontSize: 12,
-  },
-  liveCounterNumber: {
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
-  forceScanButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(74, 222, 128, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.3)',
-  },
-  forceScanButtonText: {
-    color: '#7BD88F',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  oddsCard: { backgroundColor: '#1E1B17', borderRadius: 10, padding: 12, marginHorizontal: 16, marginBottom: 12, borderWidth: 1, borderColor: '#3A352D' },
-  oddsTitle: { color: '#F5EFE6', fontSize: 14, fontWeight: '700', marginBottom: 8 },
-  oddsScoreRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 },
-  oddsScore: { color: '#B9A4FF', fontSize: 34, fontWeight: '800' },
-  oddsScoreUnit: { fontSize: 14, fontWeight: '600', color: '#A39A8C' },
-  oddsScoreSide: { flex: 1, minWidth: 0 },
-  oddsLine: { color: '#D9D2C6', fontSize: 12, marginTop: 3, lineHeight: 17 },
-  oddsWhy: { color: '#F5EFE6', fontSize: 12, fontWeight: '700', marginTop: 8 },
-  oddsBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 42, marginVertical: 6 },
-  oddsBar: { width: 5, backgroundColor: '#B9A4FF', borderRadius: 2 },
   paperBetsBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1410,24 +878,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#141210',
   },
-  header: {
-    padding: 16,
-    paddingBottom: 8,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#A39A8C',
-    marginTop: 2,
   },
   tabBar: {
     flexDirection: 'row',
@@ -1488,84 +942,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 8,
   },
-  calibrationCard: {
-    backgroundColor: '#1E1B17',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#3A352D',
-  },
-  calibrationHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  marketLabel: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    gap: 4,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  calibrationStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  statItem: {
-    flex: 1,
-    backgroundColor: '#141210',
-    borderRadius: 6,
-    padding: 8,
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#8C8376',
-    marginBottom: 2,
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
-  statSub: {
-    fontSize: 12,
-    color: '#8C8376',
-    marginTop: 1,
-  },
   positive: {
     color: '#7BD88F',
   },
   negative: {
     color: '#F58A7E',
-  },
-  warningBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-    padding: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    borderRadius: 6,
-    gap: 6,
-  },
-  warningText: {
-    fontSize: 12,
-    color: '#FF9F5A',
-    flex: 1,
   },
   lessonCard: {
     backgroundColor: '#1E1B17',
@@ -1575,29 +956,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#3A352D',
   },
-  lessonHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
   lessonOccurrences: {
     fontSize: 12,
     fontWeight: 'bold',
     color: '#FF9F5A',
-  },
-  ruleTag: {
-    backgroundColor: '#141210',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#3A352D',
-  },
-  ruleText: {
-    fontSize: 12,
-    color: '#F5B83D',
-    fontFamily: 'monospace',
   },
   lessonMotif: {
     fontSize: 14,

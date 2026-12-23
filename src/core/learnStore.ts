@@ -520,6 +520,8 @@ export function writeFocusNotes(notes: FocusNote[]): void {
 export interface InPlayProposalLeg {
   /** Marché suivi auquel cette jambe est rattachée (voir TRACKED_MARKETS). */
   market: TrackedMarket;
+  /** Pari décidé et réglé par le PC (voir pcPicks.ts) : son verdict fait foi. */
+  pc?: boolean;
   selection: string;
   prob: number;
   /** Probabilité du modèle avant correction apprise (absente des propositions d'avant le 02/11). */

@@ -1,0 +1,44 @@
+// @ts-nocheck
+jest.mock('expo-file-system', () => jest.requireActual('../server/shims/expo-file-system'));
+jest.mock('expo-secure-store', () => ({}));
+jest.mock('expo-notifications', () => ({ setNotificationHandler: () => {} }));
+jest.mock('expo-task-manager', () => ({ defineTask: () => {} }));
+jest.mock('expo-background-task', () => ({}));
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {} }));
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+jest.mock('../src/database/storage', () => ({}));
+
+import { settleReprojectedLeg } from '../src/core/dailyReview';
+import { mergePicks } from '../src/core/pcPicks';
+import { versApp, texteBilan } from '../server/pronosFormat';
+
+const pari = (q, sens, marche, extra = {}) => ({ id: `J|A|60|${q}|${sens}`, match: '2026-12-23|Kalba - Baniyas', quand: 60, ligue: 'L', reel: true, minute: 60, score: '1-0', marche, q, sens, prob: 0.62, raison: 'r', at: '2026-12-23T13:00:00.000Z', ...extra });
+const fin = { goalsHome: 2, goalsAway: 1, htHome: 1, htAway: 0, cornersFT: 9, cardsFT: 3 };
+
+test('chaque pari du PC est lu par l’app dans le bon sens', () => {
+  const cas = [['buts>2.5', 'total_buts', true], ['dom', '1X2', true], ['ext', '1X2', false], ['btts', 'btts', true], ['dom>2.5', 'buts_equipe', false], ['ext>0.5', 'buts_equipe', true], ['corners>8.5', 'corners', true], ['cartons>3.5', 'cartons', false]];
+  for (const [q, m, vrai] of cas) {
+    const o = versApp(pari(q, 'o', m)).legs[0], n = versApp(pari(q, 'n', m)).legs[0];
+    expect([q, settleReprojectedLeg(m, o.selection, fin)]).toEqual([q, vrai]);
+    // « ne gagne pas » : l'app ne sait pas le régler seule (null) et attend le verdict du PC, jamais un verdict faux.
+    expect([q, settleReprojectedLeg(m, n.selection, fin)]).toEqual([q, m === '1X2' ? null : !vrai]);
+  }
+});
+
+test('fusion : nouveaux paris ajoutés une fois, verdict reporté, cote saisie et anciens paris gardés', () => {
+  const vieux = { id: 'inplay-1', legs: [{ selection: 'x' }] };
+  const p = versApp(pari('dom', 'o', '1X2'));
+  const a = mergePicks([vieux], [p]);
+  expect(a.fresh).toHaveLength(1);
+  a.all[1].legs[0].bookOdds = 1.9;
+  expect(mergePicks(a.all, [p])).toMatchObject({ changed: false, fresh: [] });
+  const b = mergePicks(a.all, [versApp(pari('dom', 'o', '1X2', { gagne: false }))]);
+  expect(b.changed).toBe(true);
+  expect(b.all).toHaveLength(2);
+  expect(b.all[0]).toBe(vieux);
+  expect(b.all[1].legs[0]).toMatchObject({ settled: true, won: false, bookOdds: 1.9, pc: true });
+});
+
+test('bilan du soir', () => {
+  expect(texteBilan([pari('dom', 'o', '1X2', { gagne: true }), pari('ext', 'n', '1X2')], '2026-12-23')).toContain('1 réussis sur 1 (100%), annoncé 62%, 1 en attente');
+});

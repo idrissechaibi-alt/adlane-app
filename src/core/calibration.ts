@@ -82,64 +82,44 @@ export function isMarketReliable(market: Market, calibrations: MarketCalibration
   return cal.calibration_status === 'calibre';
 }
 
-const TRACKED_TO_MARKET: Record<string, Market> = {
-  '1X2': '1X2', total_buts: 'OU_2_5', btts: 'BTTS', buts_1ere_mt: '1ere_mi_temps',
-  corners: 'corners', cartons: 'cards', fautes: 'fouls', tirs_cadres: 'shots_on_target',
+/** Anciens paris posés hors direct : leur code de marché → celui des propositions. */
+const MARKET_TO_TRACKED: Record<Market, string> = {
+  '1X2': '1X2', OU_2_5: 'total_buts', BTTS: 'btts', '1ere_mi_temps': 'buts_1ere_mt',
+  corners: 'corners', cards: 'cartons', fouls: 'fautes', shots_on_target: 'tirs_cadres', saves: 'Arrêts du gardien',
 };
 
+export interface MarketStat { market: string; n: number; won: number; /** Moyennes entre 0 et 1. */ predicted: number; actual: number }
+type StatProposal = { kind?: string; real?: boolean; legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean; voided?: boolean; fixtureId?: number; selection?: string }> };
+
 /**
- * Calibration sur TOUS les paris : propositions réelles ET fictives réglées (jambe par jambe) + anciens paris
- * posés hors direct. Les paris en direct posés (« live-… ») ne sont pas recomptés : leur proposition l'est déjà.
+ * Réussite par marché sur tout l'historique, fictif et réel séparés : paris réglés (jambe par jambe), un même pari compté
+ * une fois. Les anciens paris posés hors direct comptent dans le réel ; ceux posés en direct (« live-… ») y sont déjà par
+ * leur proposition.
  */
-export function computeAllBetsCalibrations(
-  bets: Bet[],
-  proposals: Array<{ legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean }> }>
-): MarketCalibration[] {
-  const stats = new Map<Market, { total: number; won: number; probSum: number }>();
-  const add = (market: Market | undefined, won: boolean, prob: number) => {
-    if (!market) return;
-    const e = stats.get(market) ?? { total: 0, won: 0, probSum: 0 };
-    e.total += 1;
+export function marketStats(bets: Bet[], proposals: StatProposal[]): { fictif: MarketStat[]; reel: MarketStat[] } {
+  const sums = { fictif: new Map<string, { n: number; won: number; prob: number }>(), reel: new Map<string, { n: number; won: number; prob: number }>() };
+  const add = (side: 'fictif' | 'reel', market: string, won: boolean, prob: number) => {
+    const e = sums[side].get(market) ?? { n: 0, won: 0, prob: 0 };
+    e.n += 1;
     if (won) e.won += 1;
-    e.probSum += prob || 0;
-    stats.set(market, e);
+    e.prob += prob || 0;
+    sums[side].set(market, e);
   };
   for (const bet of bets) {
     if (bet.id.startsWith('live-') || bet.excluded_from_pnl || !['won', 'lost'].includes(bet.status)) continue;
-    for (const leg of bet.legs) if (!leg.is_void) add(leg.market, leg.result === 'won', leg.estimated_prob ?? 0);
+    for (const leg of bet.legs) if (!leg.is_void) add('reel', MARKET_TO_TRACKED[leg.market] ?? leg.market, leg.result === 'won', leg.estimated_prob ?? 0);
   }
-  // Un même pari (match, marché, sélection, checkpoint) n'est compté qu'une fois.
   const seen = new Set<string>();
-  for (const p of proposals as Array<{ kind?: string; legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean; fixtureId?: number; selection?: string }> }>) {
+  for (const p of proposals) {
+    const side = p.real === false ? 'fictif' : 'reel';
     for (const l of p.legs) {
-      if (!l.settled) continue;
-      const key = `${l.fixtureId}|${l.market}|${l.selection}|${p.kind}`;
-      if (seen.has(key)) continue;
+      const key = `${side}|${l.fixtureId}|${l.market}|${l.selection}|${p.kind}`;
+      if (!l.settled || l.voided || seen.has(key)) continue;
       seen.add(key);
-      add(TRACKED_TO_MARKET[l.market], !!l.won, l.prob);
+      add(side, l.market, !!l.won, l.prob);
     }
   }
-
-  const now = new Date().toISOString();
-  return [...stats.entries()]
-    .sort((a, b) => b[1].total - a[1].total)
-    .map(([market, e]) => {
-      const rate = e.won / e.total;
-      const avg = e.probSum / e.total;
-      const status = e.total < 5 ? 'non_calibre' : avg - rate > 0.15 ? 'suspect' : 'calibre';
-      return { market, total_predictions: e.total, predictions_won: e.won, actual_success_rate: rate, avg_predicted_prob: avg, calibration_status: status, last_updated: now };
-    });
+  const list = (m: Map<string, { n: number; won: number; prob: number }>): MarketStat[] =>
+    [...m].map(([market, e]) => ({ market, n: e.n, won: e.won, predicted: e.prob / e.n, actual: e.won / e.n })).sort((x, y) => y.n - x.n);
+  return { fictif: list(sums.fictif), reel: list(sums.reel) };
 }
-
-/** Titres clairs des marchés (le code interne « OU_2_5 » ne parle à personne). */
-export const MARKET_TITLES: Record<string, string> = {
-  '1X2': 'Victoire (1X2)',
-  BTTS: 'Les deux équipes marquent',
-  OU_2_5: 'Total de buts (plus / moins de X buts)',
-  '1ere_mi_temps': 'But en 1ère mi-temps',
-  corners: 'Corners',
-  cards: 'Cartons jaunes',
-  fouls: 'Fautes',
-  shots_on_target: 'Tirs cadrés (joueur)',
-  saves: 'Arrêts du gardien',
-};

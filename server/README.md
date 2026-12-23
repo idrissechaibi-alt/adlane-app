@@ -1,4 +1,4 @@
-# Serveur PC de l'app adlane (collecteur)
+# Serveur PC de l'app adlane (collecte et pronos)
 
 Tourne en continu sur un PC Windows allumé et **collecte** : stats de chaque match en direct minute par minute (matchs
 réels des 5 grands championnats et de la Ligue des champions chaque minute, les autres toutes les 5 min), avec les
@@ -6,9 +6,10 @@ marqueurs avancés (xG, touches dans la surface, momentum…), et le résultat f
 tout toutes les 2 min dans `data/server/live/<jour UTC>/` ; le téléphone le rapatrie à chacun de ses réveils (même app
 fermée, `src/core/serverFeed.ts`).
 
-Le **téléphone garde** l'analyse, les paris proposés, les notifications, le règlement, l'apprentissage et le rapport du
-soir. Quand un match réel atteint la 20e ou la 60e minute, le serveur envoie une alerte Telegram : ouvrir l'app lance
-l'analyse tout de suite.
+Il lance aussi les **pronos de Claude** (`pronos.mjs`, avec le `claude` installé et connecté sur le PC), les publie dans
+`data/server/pronos/<jour>.json`, vérifie les résultats, envoie les alertes Telegram des paris réels et le bilan de 23h30.
+Le **téléphone affiche** ces paris (`src/core/pcPicks.ts`). Les mêmes données sont visibles sur le PC, dans l'app desktop
+(`bureau.mjs`, http://127.0.0.1:4173).
 
 Le serveur garde aussi sur le PC une archive quotidienne de toutes les données de l'app (copie de la sauvegarde du
 téléphone + collecte).

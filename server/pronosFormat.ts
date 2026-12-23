@@ -1,0 +1,39 @@
+// Paris de server/pronos.mjs traduits au format de l'app, et texte du bilan du soir (sans accès au PC : testable seul).
+import type { InPlayProposal, TrackedMarket } from '../src/core/learnStore';
+
+/** Un pari tel que l'écrit pronos.mjs (<adlane-server>/pronos/paris/<jour>.json). */
+export interface PariPc {
+  id: string; match: string; quand: 20 | 60; ligue: string; reel: boolean; minute: number; score: string;
+  marche: TrackedMarket; q: string; sens: 'o' | 'n'; prob: number; raison: string; at: string; gagne?: boolean;
+}
+
+const numero = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+/** Texte du pari, dans la forme que l'app sait lire et régler (src/core/dailyReview.ts, settleReprojectedLeg). */
+export function selectionDe(b: PariPc, home: string, away: string): string {
+  const oui = b.sens === 'o', [quoi, ligne] = b.q.split('>'), cote = oui ? 'Plus' : 'Moins';
+  if (b.q === 'dom') return oui ? `Victoire ${home} — 1 (domicile)` : `${home} ne gagne pas (nul ou ${away})`;
+  if (b.q === 'ext') return oui ? `Victoire ${away} — 2 (extérieur)` : `${away} ne gagne pas (nul ou ${home})`;
+  if (b.q === 'btts') return oui ? 'Les deux équipes marquent (Oui)' : 'Les deux équipes ne marquent pas (Non)';
+  if (quoi === 'buts') return `${cote} de ${ligne} buts (total match)`;
+  if (quoi === 'dom') return `${cote} de ${ligne} but(s) — ${home} (domicile)`;
+  if (quoi === 'ext') return `${cote} de ${ligne} but(s) — ${away} (extérieur)`;
+  return `${cote} de ${ligne} ${quoi === 'corners' ? 'corners' : 'cartons jaunes'} sur le match`;
+}
+
+export function versApp(b: PariPc): InPlayProposal {
+  const nom = b.match.slice(b.match.indexOf('|') + 1), i = nom.indexOf(' - '), home = nom.slice(0, i), away = nom.slice(i + 3);
+  return {
+    id: `pc-${b.id}`, kind: b.quand === 20 ? 'minute20' : 'minute60', createdAt: b.at, minute: b.minute, window: `${b.quand}e → fin du match`, combinedProb: b.prob, real: b.reel,
+    legs: [{ pc: true, market: b.marche, selection: selectionDe(b, home, away), prob: b.prob, evidence: b.raison, estOdds: Math.round(100 / b.prob) / 100, fixtureId: numero(b.match), league: b.ligue, homeTeam: home, awayTeam: away, scoreLabel: b.score, ...(b.gagne == null ? {} : { settled: true, won: b.gagne }) }],
+  };
+}
+
+export function texteBilan(paris: PariPc[], jour: string): string {
+  const ligne = (nom: string, l: PariPc[]) => {
+    const r = l.filter((b) => b.gagne != null), g = r.filter((b) => b.gagne).length;
+    if (!l.length) return `${nom} : aucun pari`;
+    return `${nom} : ${r.length ? `${g} réussis sur ${r.length} (${Math.round((100 * g) / r.length)}%), annoncé ${Math.round((100 * r.reduce((s, b) => s + b.prob, 0)) / r.length)}%` : 'pas encore de résultat'}${l.length > r.length ? `, ${l.length - r.length} en attente` : ''}`;
+  };
+  return `📊 Bilan du ${jour.split('-').reverse().join('/')}\n\n${ligne('Paris réels', paris.filter((b) => b.reel))}\n${ligne('Entraînement', paris.filter((b) => !b.reel))}`;
+}

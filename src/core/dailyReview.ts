@@ -620,6 +620,9 @@ async function ingestAllTimelinesIntoPatterns(): Promise<void> {
   await AsyncStorage.setItem(PATTERN_BACKFILL_KEY, JSON.stringify({ at: Date.now(), doneDays: Array.from(done) })).catch(() => {});
 }
 
+/** Pari décidé par le PC (pcPicks.ts) : c'est le PC qui le règle, jamais ce bilan. Il compte dans les courbes. */
+const settledByPc = (p: InPlayProposal): boolean => p.legs.some((l) => l.pc);
+
 export async function runNightlyReviewIfDue(): Promise<number> {
   reviewDeadline = Date.now() + REVIEW_TIME_BUDGET_MS;
   const today = dayKey(new Date());
@@ -733,7 +736,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
   try {
     const attempts: Record<string, number> = JSON.parse((await AsyncStorage.getItem(CATCHUP_KEY)) ?? '{}');
     const oldest = dayKey(new Date(Date.now() - 14 * 86_400_000));
-    const open = Array.from(new Set(allProposals.filter((p) => p.legs.some((l) => !l.settled && !l.voided)).map((p) => p.createdAt.slice(0, 10))))
+    const open = Array.from(new Set(allProposals.filter((p) => !settledByPc(p) && p.legs.some((l) => !l.settled && !l.voided)).map((p) => p.createdAt.slice(0, 10))))
       .filter((d) => d >= oldest && d < yesterday && !pendingDays.includes(d) && Date.now() - (attempts[d] ?? 0) >= 6 * 3_600_000)
       .sort()
       .slice(0, 2);
@@ -764,7 +767,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
     // précédent.
     const unreviewedDayProposals = allProposals.filter(
       // Revu mais une jambe restée sans verdict (stat du joueur pas encore disponible…) : repris aux bilans suivants.
-      (p) => p.createdAt.startsWith(day) && (!p.reviewed || p.legs.some((l) => !l.settled && !l.voided))
+      (p) => !settledByPc(p) && p.createdAt.startsWith(day) && (!p.reviewed || p.legs.some((l) => !l.settled && !l.voided))
     );
     if (unreviewedDayProposals.length === 0) continue;
     // Budget : au-delà de 4 min, les jours de reprise (aujourd'hui, rattrapage) attendent le passage suivant — le tour de
@@ -950,7 +953,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
     // réglée à tort sur un match qui se joue encore (le live ne la confirme pas) est
     // remise en jeu.
     for (const p of allProposals) {
-      if (!p.createdAt.startsWith(day)) continue;
+      if (settledByPc(p) || !p.createdAt.startsWith(day)) continue;
       for (const l of p.legs) {
         if (finals.has(l.fixtureId)) continue; // match terminé : le règlement final s'en charge
         const live = await hubLiveStatus(l.homeTeam, l.awayTeam).catch(() => null);
@@ -976,7 +979,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
     const audit: Array<{ at: string; match: string; selection: string; was: string; now: string; real: boolean }> = [];
     const corrected: PredictionOutcome[] = [];
     for (const p of allProposals) {
-      if (!p.createdAt.startsWith(day)) continue;
+      if (settledByPc(p) || !p.createdAt.startsWith(day)) continue;
       for (const l of p.legs) {
         const result = finals.get(l.fixtureId);
         if (!result || !l.settled) continue;
@@ -1119,7 +1122,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
   const current = readInPlayProposals();
   const currentIds = new Set(current.map((p) => p.id));
   writeInPlayProposals([
-    ...current.map((p) => reviewedById.get(p.id) ?? p),
+    ...current.map((p) => (settledByPc(p) ? p : reviewedById.get(p.id) ?? p)),
     ...allProposals.filter((p) => !currentIds.has(p.id)),
   ]);
   invalidateDeltaCache();

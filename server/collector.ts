@@ -1,13 +1,12 @@
 // COLLECTE (serveur PC) : stats de chaque match en direct, minute par minute, et résultat final de chaque match terminé.
 // Publiées pour le téléphone dans data/server/live/<jour UTC>/<tranche>.json (lu par src/core/serverFeed.ts), toutes les
 // 2 min. Les matchs réels (5 grands championnats + Ligue des champions) sont relevés chaque minute, les autres toutes
-// les 5 min. Alerte Telegram quand un match réel atteint la 20e ou la 60e minute : le téléphone analyse dès l'ouverture.
+// les 5 min. Les paris sont faits par server/pronos.mjs.
 import { hubDateKey, hubFinalResult, hubHeatmap, hubLiveEvents, hubStats, HubMatch } from '../src/api/footballDataAPIs/liveDataHub';
 import { buildLiveSample, LiveStatsSample } from '../src/core/liveStatsStore';
 import type { FeedFinal, FeedMatch, FeedSlice } from '../src/core/serverFeed';
 import { SERVER_LIVE_DIR } from '../src/core/serverFeed';
 import { fetchRepoJson } from '../src/core/gitAutoSync';
-import { sendTelegramMessage } from '../src/core/telegram';
 import kvStore from '../src/core/kvStore';
 import { mapWithConcurrency } from '../src/core/concurrency';
 import { namesLikelyMatch, normalizeTeamName } from '../src/core/teamNameMatch';
@@ -154,21 +153,6 @@ function queueFinal(t: Tracked, key: string, f: FeedFinal): void {
   pending.set(t.day, p);
 }
 
-/** Alerte Telegram 20e / 60e d'un match réel (une seule fois par match et par moment), dans les fenêtres où le téléphone analyse (15e-35e, 55e-70e). */
-async function wakeIfDue(key: string, m: HubMatch): Promise<void> {
-  const moment = m.statusShort === '1H' && m.minute >= 18 && m.minute <= 30 ? '20' : m.statusShort === '2H' && m.minute >= 58 && m.minute <= 70 ? '60' : null;
-  if (!moment) return;
-  const store = `@server_wake_${hubDateKey()}`;
-  const done: string[] = JSON.parse((await kvStore.getItem(store)) ?? '[]');
-  const id = `${key}|${moment}`;
-  if (done.includes(id)) return;
-  done.push(id);
-  await kvStore.setItem(store, JSON.stringify(done));
-  await sendTelegramMessage(`⏱️ ${m.homeTeam} - ${m.awayTeam} (${m.homeGoals}-${m.awayGoals}) : ${m.minute}e minute. Ouvre l'app adlane pour l'analyse des paris de la ${moment}e.`).catch(() => false);
-}
-
-let wakeChain: Promise<void> = Promise.resolve();
-
 const TRACKED_KEY = '@server_tracked';
 let restored = false;
 
@@ -229,8 +213,6 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
       t = { match: { home: m.homeTeam, away: m.awayTeam, league: m.league ?? '', country: m.country ?? '', real }, day, lastSampleAt: 0, lastMinute: 0, lastStatus: '', lastSample: null, htSample: null, seenAt: now, finalTries: 0, done: false };
       tracked.set(key, t);
     }
-    // Alertes une par une : la liste « déjà envoyée » est relue puis réécrite, deux relevés simultanés en perdraient une.
-    if (real) await (wakeChain = wakeChain.then(() => wakeIfDue(key, m)).catch(() => {}));
     const stats = await hubStats(m.homeTeam, m.awayTeam, day, null, { needFirstHalf: false }).catch(() => null);
     t.lastSampleAt = now;
     t.lastMinute = m.minute;

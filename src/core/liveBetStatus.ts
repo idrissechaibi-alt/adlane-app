@@ -120,6 +120,12 @@ export async function checkLegStatus(leg: InPlayProposalLeg, dateKey: string): P
   if (hit && Date.now() - hit.at < CHECK_INTERVAL_MS) return hit.status;
 
   let status: LegStatus = 'pending';
+  if (leg.pc) {
+    // Pari du PC : son verdict fait foi ; en attendant, seul un résultat déjà certain en cours de match est annoncé.
+    status = leg.settled && leg.won != null ? (leg.won ? 'won' : 'lost') : await liveLegVerdict(leg, dateKey).catch(() => 'pending' as LegStatus);
+    cache.set(key, { at: Date.now(), status });
+    return status;
+  }
   try {
     const liveNow = await hubLiveStatus(leg.homeTeam, leg.awayTeam).catch(() => null);
     const inPlay = !!liveNow && ['1H', 'HT', '2H'].includes(liveNow.statusShort);

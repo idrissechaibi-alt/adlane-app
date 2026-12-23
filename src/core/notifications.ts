@@ -51,6 +51,12 @@ export async function ensureNotificationPermissions(): Promise<boolean> {
  * indépendants : l'échec de l'un n'empêche jamais l'autre.
  */
 export async function sendLocalNotification(title: string, body: string, data?: Record<string, unknown>): Promise<void> {
+  await notifyOnPhone(title, body, data);
+  await sendTelegramMessage(`${title}\n\n${body}`);
+}
+
+/** Notification sur le téléphone seulement (sans Telegram). */
+export async function notifyOnPhone(title: string, body: string, data?: Record<string, unknown>): Promise<void> {
   const granted = await ensureNotificationPermissions();
   if (granted) {
     await Notifications.scheduleNotificationAsync({
@@ -65,6 +71,4 @@ export async function sendLocalNotification(title: string, body: string, data?: 
   } else {
     console.warn('[Notifications] Permission refusée, notification locale non envoyée:', title);
   }
-
-  await sendTelegramMessage(`${title}\n\n${body}`);
 }

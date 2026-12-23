@@ -7,6 +7,8 @@
 // ouverte (boucle de premier plan dans App.tsx, qui appelle le même tick).
 
 import { pullServerLiveFeed } from './serverFeed';
+import { phoneDisplayOnly, pullPcPicks } from './pcPicks';
+import { syncFullBackupToGitHub } from './gitAutoSync';
 import { trainCombos } from './comboTrainer';
 import { reconcileShadowVerdicts } from './coaches/coachDesk';
 import { runCoachReviews } from './coaches/coachReview';
@@ -407,6 +409,10 @@ export function runRealFastTick(): Promise<void> {
   if (realFastInFlight) return realFastInFlight;
   realFastInFlight = (async () => {
     try {
+      if (phoneDisplayOnly()) {
+        await pullPcPicks();
+        return;
+      }
       await pullServerLiveFeed().catch(() => 0);
       void passPreMatchOpinions().catch((error: any) => console.warn('[Entraîneurs] Avis d\'avant-match échoués:', error?.message));
       const real = await fetchRealLiveFixturesShared();
@@ -663,7 +669,43 @@ function tickTooLong(): boolean {
   return !!currentTickStartedAt && Date.now() - Date.parse(currentTickStartedAt) > TICK_SOFT_LIMIT_MS;
 }
 
+/**
+ * Téléphone en affichage seul : paris, règlement, alertes, apprentissage et bilan du soir sont faits par le PC. Il reste ici
+ * ce qui remplit les écrans (paris du PC, relevés, planning, courbes) et la sauvegarde des données du téléphone.
+ */
+async function runDisplayTick(mode: TickMode): Promise<AutoLearnTickDiagnostics> {
+  currentTickStartedAt = new Date().toISOString();
+  const step = async (name: string, fn: () => Promise<unknown>) => {
+    await markTickStep(name);
+    return fn().catch((error: any) => console.warn(`[Affichage] ${name} :`, error?.message ?? error));
+  };
+  const diagnostics: AutoLearnTickDiagnostics = {
+    universeSize: 0, omnirouteConfigured: false, fictionalProgramSize: 0, fictionalProgramFromFeed: false, fictionalMatchesAhead: 0, fictionalCountriesTried: 0, fictionalCountriesTotal: 0,
+    fictionalSportmonksMatches: 0, fictionalSofascoreMatches: 0, fictionalOmnirouteMatches: 0, liveFixturesFound: 0, fictionalLiveFixturesFound: 0, liveFixturesSource: 'sources_live_gratuites',
+    liveMarkerObserved: 0, liveMarkerClosed: 0, freshInPlayProposals: 0,
+  };
+  await step('pronos du PC', async () => (diagnostics.freshInPlayProposals = await pullPcPicks()));
+  if (mode !== 'slow') {
+    await step('relevés du PC', pullServerLiveFeed);
+    await step('paris en attente', flushPendingBets);
+    await step('scan matinal', runMorningScanIfDue);
+    await step('cotes du planning', refreshPlanOddsIfDue);
+    await step('courbes', async () => {
+      try {
+        diagnostics.nightlyReviewPointsCreated = await runNightlyReviewIfDue();
+      } catch (error: any) {
+        diagnostics.nightlyReviewError = error?.message || 'erreur inconnue';
+      }
+    });
+    await step('sauvegarde', () => syncFullBackupToGitHub());
+  }
+  await markTickStep('terminé');
+  await saveLastTickDiagnostics(diagnostics, mode);
+  return diagnostics;
+}
+
 async function runAutoLearnTickLocked(mode: TickMode): Promise<AutoLearnTickDiagnostics> {
+  if (phoneDisplayOnly()) return runDisplayTick(mode);
   // Relevés minute par minute et résultats finaux collectés par le serveur PC : versés avant toute analyse.
   await pullServerLiveFeed().catch(() => 0);
   const doFast = mode !== 'slow';

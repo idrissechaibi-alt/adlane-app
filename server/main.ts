@@ -1,6 +1,6 @@
-// SERVEUR PC de l'app adlane : COLLECTEUR. Relève les stats de chaque match en direct minute par minute et le résultat
+// SERVEUR PC de l'app adlane : COLLECTE ET PRONOS. Relève les stats de chaque match en direct minute par minute et le résultat
 // final de chaque match terminé, et les publie pour le téléphone (data/server/live, lu par src/core/serverFeed.ts).
-// L'analyse, les paris, les notifications, le règlement et l'apprentissage restent sur le téléphone (choix du 20/10).
+// Lance aussi les pronos de Claude (server/pronos.mjs) et les publie : le téléphone ne fait qu'afficher (choix du 23/12).
 // Garde aussi sur le PC une archive quotidienne de toutes les données de l'app (copie de la sauvegarde du téléphone +
 // collecte du serveur).
 //
@@ -22,6 +22,7 @@ import kvStore from '../src/core/kvStore';
 import * as SecureStore from 'expo-secure-store';
 import { putRepoText, SERVER_HEARTBEAT_PATH } from '../src/core/gitAutoSync';
 import { collectOnce, publish } from './collector';
+import { bilanDuSoir, garderPronos, publierPronos } from './pronos';
 import { collectLineups } from './lineups';
 import { collectDueSites, loadSites, publishWeb, pruneWebFeed, webStatus } from './webCollector';
 import { mirrorPhoneBackup } from './restore';
@@ -158,6 +159,10 @@ async function main(): Promise<void> {
     if (await publish()) lastPublishAt = new Date().toISOString();
     writeStatus();
   }, false);
+  // Pronos de Claude : programme à part, relancé s'il s'arrête ; paris publiés pour le téléphone, alertes et bilan du soir.
+  every('Lancement des pronos', 60_000, async () => garderPronos());
+  every('Publication des pronos', 30_000, publierPronos, false);
+  every('Bilan du soir', 5 * 60_000, bilanDuSoir, false);
   // Une ligne de journal toutes les 15 min même quand rien ne change : on voit que le serveur est vivant.
   every('Pouls', 15 * 60_000, async () => log(`Serveur actif : ${liveNow} match(s) en direct, ${samplesSinceStart} relevé(s) depuis le démarrage.`), false);
   // Sites web déclarés dans <serveur>/sites.json : relevés toutes les 30 s (échéance propre à chaque site), publiés toutes
