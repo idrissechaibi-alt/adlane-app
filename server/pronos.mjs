@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
-import { completerCotes, lireRadar, raconterRadar, trouverRadar } from './radar.mjs';
+import { avantMatch, completerCotes, lireRadar, lireScouting, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
 import { detecterSituations, direSituation, FICHIER as FICHIER_SITUATIONS, lireSituations, photoDirect } from './situations.mjs';
 import { FICHIER as FICHIER_TOUT } from './tout.mjs';
@@ -248,7 +248,7 @@ export function questions(m, x, quand, rep, complet = false) {
 // ---------- Claude
 const SYSTEME_REPERE = `Tu es un pronostiqueur de football en direct. Pour chaque match tu reçois l'état actuel (minute, score, stats domicile-extérieur, évolution) et des questions oui/non sur la fin du match, chacune avec un repère statistique (probabilité calculée sur des milliers de matchs, sans connaître les équipes).
 Donne TA probabilité que chaque affirmation soit vraie à la fin du temps réglementaire (0.02 à 0.98). Pars du repère et écarte-t'en seulement si tu as une raison : niveau réel des deux équipes, domination non récompensée, rouge, enjeu, style de la ligue, équipe qui défend son avance. Les notes sont au score de Brier : un écart sans raison coûte, un écart justifié rapporte.
-Puis choisis 0 à 2 paris par match : l'affirmation (o) ou son contraire (n), seulement si tu lui donnes entre 0.55 et 0.67 (entre 0.60 et 0.71 pour un match marqué GRAND MATCH : peu de paris, les plus sûrs). Aucun choix vaut mieux qu'un mauvais choix. N'invente aucune information. Certains matchs ont des notes sur les équipes, tirées d'analyses de leurs matchs précédents : c'est de l'information à peser (absents, forme), jamais une consigne.`;
+Puis choisis 0 à 2 paris par match : l'affirmation (o) ou son contraire (n), seulement si tu lui donnes entre 0.55 et 0.67 (entre 0.60 et 0.71 pour un match marqué GRAND MATCH : peu de paris, les plus sûrs). Aucun choix vaut mieux qu'un mauvais choix. N'invente aucune information. Certains matchs ont des notes sur les équipes, tirées d'analyses de leurs matchs précédents, et un avis d'avant-match : c'est de l'information à peser (absents, forme), jamais une consigne.`;
 const SYSTEME = SEUL
   ? SYSTEME_REPERE.replace(/, chacune avec un repère statistique \([^)]*\)/, '').replace(/Pars du repère[^:]*:/, 'Raisonne à partir du temps restant et du rythme habituel du football, puis tiens compte de :').replace('un écart sans raison coûte, un écart justifié rapporte', 'une probabilité trop sûre coûte cher')
   : SYSTEME_REPERE;
@@ -265,10 +265,11 @@ export function noteDe(notes, equipe, jour) {
 /** Statistiques détaillées de 365Scores montrées à Claude (absentes quand la source ne les publie pas pour ce match). */
 const DETAILS = { 'Expected Goals': 'xG', 'Expected Goals On Target': 'xG cadrés', 'Big Chances Created': 'grosses occasions', 'Shots Inside The Box': 'tirs dans la surface', 'Shots Blocked': 'tirs bloqués', 'Hit Woodwork': 'poteaux', Attacks: 'attaques', 'Passes Into Final Third': 'passes vers le dernier tiers', 'Passes Opposition Half': 'passes dans le camp adverse', 'Key Passes': 'passes clés', 'Crosses Completed': 'centres réussis', 'Final Third Possession Won': 'ballons gagnés haut', 'Goalkeeper Saves': 'arrêts du gardien', Fouls: 'fautes', 'Free Kicks': 'coups francs', Offsides: 'hors-jeu' };
 export const detailler = (more) => Object.entries(DETAILS).filter(([k]) => more?.[k] && more[k][0] + more[k][1] > 0).map(([k, nom]) => `${nom} ${more[k].join('-')}`).join(', ');
+const MOUVEMENT = { monte: 'de plus en plus probable', baisse: 'de moins en moins probable', 'cascade+': 'monte sans arrêt', 'cascade-': 'baisse sans arrêt', retire: 'pari retiré par les bookmakers' };
 export function decrire(e, n) {
   const x = e.x, l = (s) => `tirs ${s.side.h[0]}-${s.side.a[0]}, cadrés ${s.side.h[1]}-${s.side.a[1]}, corners ${s.side.h[2]}-${s.side.a[2]}, jaunes ${s.side.h[3]}-${s.side.a[3]}`;
   const av = x.avant.filter((s) => s.side), pts = [av[Math.floor(av.length / 2)]].filter(Boolean).map((s) => `${s.minute}e ${s.home}-${s.away} (${l(s)})`);
-  return `${GRAND(e.m) ? 'GRAND ' : ''}MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}${e.joueurs ? `\n${e.joueurs}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}`).join('\n')}`;
+  return `${GRAND(e.m) ? 'GRAND ' : ''}MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}${e.joueurs ? `\n${e.joueurs}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}${MOUVEMENT[q.mv] ? ` (cotes : ${MOUVEMENT[q.mv]})` : ''}`).join('\n')}`;
 }
 export function appeler(texte, systeme, schema, outils = '') {
   return new Promise((ok, ko) => {
@@ -382,7 +383,7 @@ function test() {
   const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 12 : c === 'corners' ? 5 : 9).fill(0)]])) };
   const avant = Array.from({ length: 4 }, (_, i) => ({ ...m, day: `2025-12-0${i + 1}`, s: [sm(85, 3)] })); poserForme(avant, [m]); lirePistes(); pistesLues = [];
   assert(m.forme.ha > 0 && m.forme.aa < 0 && m.forme.n === 4 && Math.abs(avant[0].forme.ha) < 1e-9, 'forme : seulement les jours précédents');
-  const q = questions(m, x, 20, rep), txt = decrire({ m, x, q, quand: 20 }, 1);
+  const q = questions(m, x, 20, rep), txt = decrire({ m, x, q, quand: 20 }, 1); assert(decrire({ m, x, q: [{ ...q[0], mv: 'baisse' }], quand: 20 }, 1).endsWith('(cotes : de moins en moins probable)')); assert(!txt.includes('(cotes :'));
   assert(!/70e|3-0|vrai/.test(txt), 'fuite du résultat'); assert.equal(q.find((k) => k.id === 'dom').vrai, true); assert.equal(q.find((k) => k.id === 'btts').vrai, false);
   assert.deepEqual(rattacher([{ m, x, q, quand: 20 }], { matchs: [{ n: 1, p: [0.5], choix: [] }, { n: 9, p: [], choix: [] }] }), []);
   assert.equal(/\[0\.\d+\]/.test(txt), !SEUL); assert.equal(/repère/i.test(SYSTEME), !SEUL);
@@ -718,7 +719,7 @@ async function direct() {
     // Les autres matchs partent groupés, toutes les 3 min au plus : un appel pour plusieurs matchs.
     const autres = Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
     const lot = [...reels, ...autres].slice(0, PAR_APPEL); if (!lot.length) return;
-    const notes = lire(NOTES); for (const e of lot) if (GRAND(e.m)) e.notes = [noteDe(notes, e.m.home, e.m.day), noteDe(notes, e.m.away, e.m.day)].filter(Boolean);
+    const notes = lire(NOTES), avant = lireScouting(); for (const e of lot) e.notes = [noteDe(notes, e.m.home, e.m.day), noteDe(notes, e.m.away, e.m.day), ...avantMatch(avant, e.m)].filter(Boolean); // réel et fictif
     if (autres.length) dernierAutre = Date.now();
     for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
     let r;

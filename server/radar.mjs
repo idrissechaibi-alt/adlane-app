@@ -12,9 +12,13 @@ const MIN = 60_000, FICHIER = path.join(process.env.APPDATA || path.join(os.home
 export function lireRadar(f = FICHIER, t = Date.now()) { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return t - j.at < MIN ? j.matchs : []; } catch { return []; } }
 /** Le même match chez le Radar : deux équipes, même score, même moment, un seul candidat ; sinon null. */
 export function trouverRadar(R, m, s, t = Date.now()) { const l = R.filter((r) => t - r.at < 2 * MIN && r.score[0] === s.home && r.score[1] === s.away && Math.abs(r.sec / 60 - s.minute) <= 8 && memeNom(m.home, r.dom) && memeNom(m.away, r.ext)); return l.length === 1 ? l[0] : null; }
-/** Complète les cotes de l'agent : totaux du match qu'il n'a pas, et totaux de la 1re mi-temps (« mt> »). Ne remplace jamais une cote déjà lue. */
+const LIGNES = { 'M|O': 'buts', '1|O': 'mt', 'M|O1': 'dom', 'M|O2': 'ext' };
+/** Complète les cotes de l'agent : totaux du match, de la 1re mi-temps et de chaque équipe, victoire, les deux marquent. Ne remplace jamais une cote déjà lue. */
 export function completerCotes(c, r) {
-  const q = {}; for (const [k, o] of Object.entries(r?.cotes ?? {})) { const [m, p, l] = k.split('|'), u = r.cotes[`${m}|U|${l}`]; if (p !== 'O' || !u || !/\.5$/.test(l)) continue; const x = sansMarge([o, u]); if (x && x[0] > 0.03 && x[0] < 0.97) q[`${m === 'M' ? 'buts' : 'mt'}>${l}`] = { p: +x[0].toFixed(4), n: 1, c: [o, u] }; }
+  const q = {}, C = r?.cotes ?? {}, noter = (id, p, c) => { if (p > 0.03 && p < 0.97) q[id] = { p: +p.toFixed(4), n: 1, c }; };
+  for (const [k, o] of Object.entries(C)) { const [m, p, l] = k.split('|'), quoi = LIGNES[`${m}|${p}`], u = C[`${m}|${p.replace('O', 'U')}|${l}`], x = quoi && u && /\.5$/.test(l) && sansMarge([o, u]); if (x) noter(`${quoi}>${l}`, x[0], [o, u]); }
+  const v = sansMarge(['M|1|', 'M|X|', 'M|2|'].map((k) => C[k] ?? 0)), b = sansMarge([C['M|Y|'] ?? 0, C['M|N|'] ?? 0]);
+  if (v) { noter('dom', v[0], [C['M|1|'], C['M|X2|'] ?? null]); noter('ext', v[2], [C['M|2|'], C['M|1X|'] ?? null]); } if (b) noter('btts', b[0], [C['M|Y|'], C['M|N|']]);
   return Object.keys(q).length && !c?.decale ? { ...c, q: { ...q, ...c?.q } } : c;
 }
 const PARI = { 1: 'victoire domicile', X: 'nul', 2: 'victoire extérieur', '1X': 'domicile ou nul', 12: 'pas de nul', X2: 'extérieur ou nul', Y: 'les deux marquent', N: 'les deux ne marquent pas' };
@@ -24,9 +28,19 @@ export function raconterRadar(r, t = Date.now()) {
   if (!r) return []; const total = (s) => /^[M1]\|[OU]\|/.test(s.k), L = [], vus = new Set();
   const pics = [...r.signaux].sort((a, b) => total(b) - total(a) || Math.abs(b.var ?? 0) - Math.abs(a.var ?? 0)).filter((s) => !vus.has(s.k) && vus.add(s.k)).slice(0, 3);
   if (pics.length) L.push(`Mouvements de cotes (10 dernières min) : ${pics.map((s) => `${nom(s.k)} ${s.avant ? `${s.avant.toFixed(2)} → ${s.apres.toFixed(2)}` : 'suspendu'} il y a ${Math.max(0, Math.round((t - s.at) / MIN))} min`).join(' ; ')}.`);
+  const S = r.stats ?? {}, dit = [['danger', 'attaques dangereuses'], ['son', 'cadrés'], ['soff', 'non cadrés'], ['poss', 'possession'], ['red', 'rouges'], ['subs', 'changements']].filter(([k]) => S[k]?.[0] + S[k]?.[1] > 0).map(([k, n]) => `${n} ${S[k].join('-')}`);
+  if (dit.length) L.push(`Depuis le début, 2e source (domicile-extérieur) : ${dit.join(', ')}.`);
   const e = r.elan; if (e?.son) L.push(`Pression sur ${e.min} min (domicile-extérieur) : ${[['son', 'cadrés'], ['soff', 'non cadrés'], ['danger', 'attaques dangereuses'], ['corners', 'corners']].filter(([k]) => e[k]).map(([k, n]) => `${n} ${e[k].join('-')}`).join(', ')}.`);
   if (r.schema) L.push(`Schéma de cotes confirmé sur ${r.schema.n} matchs : but dans les 10 min ${Math.round(100 * r.schema.but)} % au lieu de ${Math.round(100 * r.schema.normal)} % d'habitude.`);
   return L;
+}
+// Avis d'avant-match et analyse du matin (server/matin.ts : recherche web, compositions, absents), grands matchs seulement.
+const SCOUTING = path.join(process.env.ADLANE_DATA_DIR || path.join(process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server'), 'data'), 'app-adlane', 'kv', '_40pc_5Fscouting_5Ftravail');
+export function lireScouting(f = SCOUTING) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+export function avantMatch(s, m) {
+  if (!s || Math.abs(Date.parse(s.day) - Date.parse(m.day)) > 86_400_000) return [];
+  const o = s.avis?.find((x) => memeNom(m.home, x.home) && memeNom(m.away, x.away)), a = Object.values(s.analyses ?? {}).find((x) => { const n = x.result.match, i = n.indexOf(' - '); return memeNom(m.home, n.slice(0, i)) && memeNom(m.away, n.slice(i + 3)); });
+  return [o && `Avis d'avant-match : ${[o.summary_fr, o.lineup_fr, o.web_fr, o.risks_fr?.join(' ; ')].filter(Boolean).map((t) => t.slice(0, 350)).join(' | ')}`, a && `Analyse du matin : ${a.result.generalAnalysis.slice(0, 600)}`].filter(Boolean);
 }
 
 function test() {
@@ -34,7 +48,11 @@ function test() {
   const m = { home: 'Atletico Madrid', away: 'Sevilla' }; assert.equal(trouverRadar([r], m, { home: 1, away: 0, minute: 31 }, t), r); assert.equal(trouverRadar([r], m, { home: 0, away: 0, minute: 31 }, t), null); assert.equal(trouverRadar([r, r], m, { home: 1, away: 0, minute: 31 }, t), null); assert.equal(trouverRadar([r], m, { home: 1, away: 0, minute: 31 }, t + 3 * MIN), null);
   const c = completerCotes({ q: { 'buts>2.5': { p: 0.6 } }, h: 1 }, r); assert.equal(c.q['buts>2.5'].p, 0.6); assert(Math.abs(c.q['mt>1.5'].p - 0.3103) < 1e-3); assert.equal(c.h, 1); assert.equal(c.q['buts>3'], undefined); assert.equal(completerCotes(null, r).q['buts>2.5'].p, 0.5); assert.equal(completerCotes(null, null), null); assert.deepEqual(completerCotes({ decale: true }, r), { decale: true });
   const l = raconterRadar(r, t); assert.equal(l.length, 3); assert(l[0].startsWith('Mouvements de cotes (10 dernières min) : plus de 1.5 but(s) (1re mi-temps) 3.40 → 3.00 il y a 3 min')); assert(l[0].includes('les deux marquent suspendu')); assert(l[2].includes('45 % au lieu de 21 %')); assert.deepEqual(raconterRadar(null), []); assert(!/undefined|NaN/.test(l.join()));
-  assert.deepEqual(lireRadar('/rien'), []);
+  const g = completerCotes(null, { cotes: { 'M|1|': 2, 'M|X|': 3.4, 'M|2|': 3.8, 'M|X2|': 1.75, 'M|Y|': 1.8, 'M|N|': 1.9, 'M|O1|1.5': 2, 'M|U1|1.5': 1.75 } }).q; assert.deepEqual(Object.keys(g).sort(), ['btts', 'dom', 'dom>1.5', 'ext']); assert.deepEqual(g.dom.c, [2, 1.75]); assert(g.dom.p > 0.46 && g.dom.p < 0.5); assert.deepEqual(g.ext.c, [3.8, null]);
+  assert(raconterRadar({ ...r, stats: { danger: [39, 27], poss: [0, 0] } }, t).includes('Depuis le début, 2e source (domicile-extérieur) : attaques dangereuses 39-27.'));
+  const sc = { day: '2026-12-26', avis: [{ home: 'Atlético Madrid', away: 'Sevilla', summary_fr: 'S', lineup_fr: 'L', web_fr: '', risks_fr: ['R'] }], analyses: { 1: { result: { match: 'Atlético Madrid - Sevilla', generalAnalysis: 'G' } } } };
+  assert.deepEqual(avantMatch(sc, { ...m, day: '2026-12-26' }), ["Avis d'avant-match : S | L | R", 'Analyse du matin : G']); assert.deepEqual(avantMatch(sc, { ...m, day: '2026-12-29' }), []); assert.deepEqual(avantMatch(sc, { home: 'Betis', away: 'Sevilla', day: '2026-12-26' }), []); assert.deepEqual(avantMatch(null, m), []);
+  assert.deepEqual(lireRadar('/rien'), []); assert.equal(lireScouting('/rien'), null);
   console.log('radar : tests bons');
 }
 if (path.basename(process.argv[1] ?? '') === 'radar.mjs') { if (process.argv[2] === '--test') test(); else for (const r of lireRadar(process.argv[2])) console.log(`${r.dom} - ${r.ext} ${r.score.join('-')} ${Math.floor(r.sec / 60)}e\n  ${Object.entries(completerCotes(null, r)?.q ?? {}).map(([k, x]) => `${k} ${Math.round(100 * x.p)}%`).join(', ')}\n  ${raconterRadar(r).join('\n  ')}`); }
