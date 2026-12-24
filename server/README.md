@@ -172,7 +172,13 @@ Match réel : aucune limite (choix de l'utilisateur,
 refuse un texte trop long. Autres matchs : 5 min d'écart et 6 passages au plus.
 
 Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
-minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
+minutes » → but, corners, carton, fautes ou tirs cadrés ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
+Grands matchs : aussi centres, têtes, contre-attaques, tirs de près, après corner ou coup de pied arrêté, fautes près du but.
+
+Formules (`formules.mjs`, 24/12, une recherche par jour, grands matchs) : toutes les séquences et toutes les habitudes pesées ensemble pour
+prévoir buts, corners, cartons, fautes et tirs cadrés de chaque équipe, dans les 10 minutes et d'ici la fin. Contrôle en avançant dans le
+temps sur environ 940 matchs jamais vus ; utilisée seulement si z ≥ 2,5. Un signal fort fait revenir Claude (`pronos/formules-direct.jsonl`).
+Le repère du calcul n'est pas modifié. `fil.jsonl` porte `o: 2` : positions ramenées à une seule échelle (la source a changé en août 2026).
 
 ## App desktop (`server/desktop`)
 

@@ -21,6 +21,7 @@ export const RESULTATS = {
   but: { eq: 1, k: 'buts', n: 1, d: 10, t: 'cette équipe marque dans les 10 min' }, but2: { k: 'buts', n: 1, d: 10, t: 'un but dans les 10 min' },
   corner: { eq: 1, k: 'corners', n: 1, d: 5, t: 'cette équipe obtient un corner dans les 5 min' }, corners2: { eq: 1, k: 'corners', n: 2, d: 10, t: 'cette équipe obtient au moins 2 corners dans les 10 min' }, corners3: { k: 'corners', n: 3, d: 10, t: 'au moins 3 corners dans les 10 min' },
   carton: { eq: 1, k: 'cartons jaunes', n: 1, d: 10, t: 'cette équipe prend un jaune dans les 10 min' }, fautes: { k: 'fautes', n: 4, d: 10, t: 'au moins 4 fautes dans les 10 min' },
+  cadre: { eq: 1, k: 'tirs cadrés', n: 1, d: 10, t: 'cette équipe cadre au moins un tir dans les 10 min' }, cadres2: { eq: 1, k: 'tirs cadrés', n: 2, d: 10, t: 'cette équipe cadre au moins 2 tirs dans les 10 min' }, carton2: { k: 'cartons jaunes', n: 1, d: 10, t: 'un carton jaune dans les 10 min' }, fautes3: { eq: 1, k: 'fautes', n: 3, d: 10, t: 'cette équipe commet au moins 3 fautes dans les 10 min' },
 };
 /** Photo d'un relevé : { m: minute de jeu, mt: mi-temps, s: { stat: [dom, ext] } }, toujours en cumul depuis le début du match. */
 const total = (s) => { if (s['tirs cadrés'] && s['tirs non cadrés']) s.tirs = [0, 1].map((e) => s['tirs cadrés'][e] + s['tirs non cadrés'][e]); return s; };
@@ -28,9 +29,11 @@ const total = (s) => { if (s['tirs cadrés'] && s['tirs non cadrés']) s.tirs = 
 export function photoArchive(sec, per, score, st) { const s = { buts: score.split('-').map(Number) }; for (const [i, nom] of Object.entries(NUM)) if (st[i]) s[nom] = st[i]; return { m: sec / 60, mt: per, s: total(s) }; }
 /** Relevé du suivi en direct (30 s) → photo ; `t` en vraies minutes pour ne pas dépendre de l'arrondi. */
 export function photoDirect(x) { const p = [x.side.h, x.side.a], g = (i) => [p[0][i], p[1][i]], s = { buts: [x.home, x.away], tirs: g(0), 'tirs cadrés': g(1), corners: g(2), 'cartons jaunes': g(3) }; if (p[0][4] + p[1][4] > 0) s.fautes = g(4); Object.assign(s, x.att); return { m: x.minute, mt: x.status === '2H' ? 2 : 1, s }; }
-function photosFil(f) {
-  const q = [['tirs', /^(shot|goal|penalty)/], ['tirs cadrés', /^(shot-on|goal|penalty---(scored|saved))/], ['corners', /^corner/], ['fautes', /^foul/], ['hors-jeu', /^offside/], ['cartons jaunes', /^yellow/], ['buts', /^(goal|penalty---scored)/]], r = [], l = f.fil.filter((a) => a[3] != null && a[0] <= 2);
-  for (const mt of [1, 2]) for (let m = mt === 1 ? 0 : 45; m <= (mt === 1 ? 45 : 90); m++) { const s = {}; for (const [k, re] of q) { s[k] = [0, 0]; for (const a of l) if ((a[0] < mt || (a[0] === mt && a[1] <= m)) && re.test(a[2])) s[k][a[3]]++; } r.push({ m, mt, s }); }
+/** Photos minute par minute d'un grand match, tirées de toutes ses actions ; en direct, s'arrêter à la minute en cours. */
+export function photosFil(f) {
+  const venu = (c) => (a) => /^(shot|goal)/.test(a[2]) && (a[6] ?? '').includes(c), sup = [['tirs de près', (a) => /^(shot|goal)/.test(a[2]) && a[4] != null && a[4] <= 0.12], ['tirs bloqués', (a) => a[2] === 'shot-blocked'], ['tirs sur centre', venu('c')], ['tirs après corner ou coup de pied arrêté', (a) => venu('k')(a) || venu('s')(a)], ['tirs en contre-attaque', venu('b')], ['têtes', venu('h')], ['fautes près de son but', (a) => a[2] === 'foul' && a[6] === 'a'], ['changements', (a) => /^subst/.test(a[2])]];
+  const q = [['tirs', /^(shot|goal|penalty)/], ['tirs cadrés', /^(shot-on|goal|penalty---(scored|saved))/], ['corners', /^corner/], ['fautes', /^foul/], ['hors-jeu', /^offside/], ['cartons jaunes', /^yellow/], ['buts', /^(goal|penalty---scored)/]].map(([k, re]) => [k, (a) => re.test(a[2])]).concat(sup), r = [], l = f.fil.filter((a) => a[3] != null && a[0] <= 2);
+  for (const mt of [1, 2]) for (let m = mt === 1 ? 0 : 45; m <= (mt === 1 ? 45 : 90); m++) { const s = {}; for (const [k, re] of q) { s[k] = [0, 0]; for (const a of l) if ((a[0] < mt || (a[0] === mt && a[1] <= m)) && re(a)) s[k][a[3]]++; } r.push({ m, mt, s }); }
   return r;
 }
 /** Photo la plus proche de la minute m (à 1 minute près), même mi-temps. */
@@ -113,6 +116,7 @@ function test() {
   assert.deepEqual(recents([p(10, 1)], p(30, 5), 0), {}); // pas de relevé au bon moment : on ne devine pas
   const g = { r: 'corner', si: [{ s: 'nous|tirs|5', op: '>=', v: 4 }], obtenu: 0.6, habituel: 0.4, n: 200, au_dela: 3 }, d = detecterSituations(ph, ph[3], [g]);
   assert.deepEqual(d.map((x) => x.eq), [0]); assert.match(direSituation(d[0], ['A', 'B']), /au moins 4 tirs en 5 min \(A\).*corner.*60 %.*40 %/);
+  { const ph = photosFil({ fil: [[1, 10, 'corner-awarded', 0, 0, 0], [1, 10.4, 'goal', 0, 0.08, 0.5, 'ckh'], [1, 12, 'foul', 1, 0.8, 0.1, 'a']] }), S = recents(ph, ph[12], 0); assert.deepEqual(['nous|tirs sur centre|3', 'nous|têtes|3', 'nous|tirs de près|3', 'nous|buts|3', 'eux|fautes près de son but|3', 'nous|tirs en contre-attaque|3'].map((k) => S[k]), [1, 1, 1, 1, 1, 0]); }
   assert.deepEqual(photoArchive(600, 1, '1-0', { 59: [2, 1], 60: [3, 1], 70: [4, 0] }).s.tirs, [5, 2]);
   console.log('situations : tests bons');
 }
