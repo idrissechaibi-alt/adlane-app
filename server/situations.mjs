@@ -45,9 +45,11 @@ export function recents(ph, x, e) {
 const vrai = (c, S) => S[c.s] != null && (c.op === '>=' ? S[c.s] >= c.v : S[c.s] <= c.v);
 export const nommer = (si) => si.map((c) => { const [q, k, W] = c.s.split('|'); return `${c.op === '>=' ? 'au moins' : c.v ? 'au plus' : 'aucun(e)'} ${c.op === '<=' && !c.v ? '' : `${c.v} `}${k}${q === 'eux' ? " de l'adversaire" : q === 'match' ? ' (deux équipes)' : ''} en ${W} min`; }).join(' et ');
 export const lireSituations = () => { try { return JSON.parse(fs.readFileSync(FICHIER, 'utf8')).gardees; } catch { return []; } };
+/** Les seuls moments où les pourcentages ont été mesurés : assez loin de la pause pour que les 10 minutes suivantes soient jouées dans la même mi-temps. */
+const mesurable = (x) => x.m >= 12 && x.m <= 85 && !(x.mt === 1 && x.m > 40) && !(x.mt === 2 && x.m < 50);
 /** Situations confirmées présentes maintenant : la plus solide par résultat et par équipe. */
 export function detecterSituations(ph, x, L) {
-  if (!L.length || x.m < 10 || x.m > 85) return []; const S = [recents(ph, x, 0), recents(ph, x, 1)], r = new Map();
+  if (!L.length || !mesurable(x)) return []; const S = [recents(ph, x, 0), recents(ph, x, 1)], r = new Map();
   for (const g of L) for (const e of [0, 1]) if (g.si.every((c) => vrai(c, S[e]))) { const eq = RESULTATS[g.r].eq ? e : null, k = `${g.r}|${eq}`; if (!r.has(k) || r.get(k).g.obtenu - r.get(k).g.habituel < g.obtenu - g.habituel) r.set(k, { g, eq }); }
   return [...r.values()];
 }
@@ -74,7 +76,7 @@ function lireArchives() {
 /** Tous les moments d'une base, toutes les 2 minutes, avec ce qui a suivi. */
 function moments(ms) {
   const L = []; ms.forEach(({ ph }, mi) => { let der = -9; for (const x of ph) {
-    if (x.m < 12 || (x.mt === 1 && x.m > 40) || x.m > 85 || (x.mt === 2 && x.m < 50) || (x.m - der < 2 && x.m > der)) continue; der = x.m; const T = x.m;
+    if (!mesurable(x) || (x.m - der < 2 && x.m > der)) continue; der = x.m; const T = x.m;
     const fut = {}; for (const d of [5, 10]) fut[d] = vers(ph, T + d, x.mt); const deux = vers(ph, T + 1, x.mt); if (!fut[5]) continue;
     for (const e of [0, 1]) {
       const S = recents(ph, x, e); if (!Object.keys(S).length) continue; const y = {};
@@ -115,6 +117,7 @@ function test() {
   assert.deepEqual([S['nous|tirs|3'], S['nous|tirs|5'], S['nous|tirs|10'], S['eux|tirs|10'], S['nous|corners|10']], [2, 4, 5, 0, 2]);
   assert.deepEqual(recents([p(10, 1)], p(30, 5), 0), {}); // pas de relevé au bon moment : on ne devine pas
   const g = { r: 'corner', si: [{ s: 'nous|tirs|5', op: '>=', v: 4 }], obtenu: 0.6, habituel: 0.4, n: 200, au_dela: 3 }, d = detecterSituations(ph, ph[3], [g]);
+  { const a = (mt, d) => ph.map((x) => ({ ...x, mt, m: x.m + d - ph[3].m })), v = (l) => detecterSituations(l, l[3], [g]).length; assert.deepEqual([v(a(1, 38)), v(a(1, 43)), v(a(2, 48)), v(a(2, 60))], [1, 0, 0, 1]); } // près de la pause, « dans les 10 min » ne veut plus dire la même chose
   assert.deepEqual(d.map((x) => x.eq), [0]); assert.match(direSituation(d[0], ['A', 'B']), /au moins 4 tirs en 5 min \(A\).*corner.*60 %.*40 %/);
   { const ph = photosFil({ fil: [[1, 10, 'corner-awarded', 0, 0, 0], [1, 10.4, 'goal', 0, 0.08, 0.5, 'ckh'], [1, 12, 'foul', 1, 0.8, 0.1, 'a']] }), S = recents(ph, ph[12], 0); assert.deepEqual(['nous|tirs sur centre|3', 'nous|têtes|3', 'nous|tirs de près|3', 'nous|buts|3', 'eux|fautes près de son but|3', 'nous|tirs en contre-attaque|3'].map((k) => S[k]), [1, 1, 1, 1, 1, 0]); }
   assert.deepEqual(photoArchive(600, 1, '1-0', { 59: [2, 1], 60: [3, 1], 70: [4, 0] }).s.tirs, [5, 2]);

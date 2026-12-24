@@ -31,13 +31,15 @@ export function changementsDeRythme(ev, T, joue) {
   for (const W of FENETRES) { const k = [n(0, T - W, T), n(1, T - W, T)]; if (k[0] && k[1] && rarete(k[0] + k[1], attendu(0, W) + attendu(1, W)) < 0.01) { r.push({ type: 'emballe', eq: null, W, k: k[0] + k[1], p: null }); break; } }
   return r;
 }
-/** Offensives datées à partir des relevés de 30 s (même mi-temps : l'horloge s'arrête à la pause). */
+/** Temps mort (minutes) entre deux relevés : la pause, où personne ne joue. Il ne compte jamais dans une fenêtre de temps. */
+const mort = (a, b, d) => (b.status === a.status && b.status !== 'HT' ? 0 : Math.max(0, d - Math.max(0, b.minute - a.minute)));
+/** Offensives datées à partir des relevés de 30 s, en minutes JOUÉES jusqu'à maintenant (T) : la pause est retirée. */
 export function evenementsDe(h, x) {
   const ev = [], T = Date.parse(x.ts) / 60_000, l = [...h, x].filter((s) => s.side); if (!l.length) return { ev, T, trou: true };
-  let trou = false;
+  let trou = false; const fin = l.map(() => 0); for (let i = l.length - 1; i > 0; i--) fin[i - 1] = fin[i] + mort(l[i - 1], l[i], (Date.parse(l[i].ts) - Date.parse(l[i - 1].ts)) / 60_000); // temps mort entre chaque relevé et maintenant
   // corners de la première photo : un tiers environ s'ajoute aux tirs (les autres suivent un tir)
   ['h', 'a'].forEach((c, e) => { const n = l[0].side[c][0] + Math.round(l[0].side[c][2] / 3); for (let i = 0; i < n; i++) ev.push([-1e6, e]); }); // avant le premier relevé : compte dans le total, sans date
-  for (let i = 1; i < l.length; i++) { const t = Date.parse(l[i].ts) / 60_000, d = t - Date.parse(l[i - 1].ts) / 60_000, a = l[i - 1].side, b = l[i].side; if (d > 2.5 && T - t < 8 && l[i].status === l[i - 1].status) trou = true; ['h', 'a'].forEach((c, e) => { const n = Math.max(b[c][0] - a[c][0], b[c][2] - a[c][2]); for (let k = 0; k < n; k++) ev.push([d > 2.5 ? t - d / 2 : t, e]); }); }
+  for (let i = 1; i < l.length; i++) { const t = Date.parse(l[i].ts) / 60_000 + fin[i], d = t - Date.parse(l[i - 1].ts) / 60_000 - fin[i - 1], a = l[i - 1].side, b = l[i].side; if (d > 2.5 && T - t < 8 && l[i].status === l[i - 1].status) trou = true; ['h', 'a'].forEach((c, e) => { const n = Math.max(b[c][0] - a[c][0], b[c][2] - a[c][2]); for (let k = 0; k < n; k++) ev.push([d > 2.5 ? t - d / 2 : t, e]); }); }
   return { ev, T, trou };
 }
 export const lireRythme = () => { try { return JSON.parse(fs.readFileSync(FICHIER, 'utf8')).mesures; } catch { return {}; } };
@@ -82,6 +84,9 @@ function test() {
   const r = (s, h, a = 0) => ({ ts: new Date(1e12 + s * 1000).toISOString(), minute: 30 + Math.floor(s / 60), status: '1H', side: { h: [h, 0, 0, 0, 0], a: [a, 0, 0, 0, 0] } }), h = Array.from({ length: 16 }, (_, i) => r(i * 30, 2));
   assert.deepEqual(detecterRythme(h, r(480, 5)).map((d) => d.type), ['poussee']); assert.deepEqual(detecterRythme(h, r(480, 2)), []);
   assert.deepEqual(detecterRythme(h.slice(0, 3), r(480, 5)), []); // relevés manquants : on ne sait pas quand les tirs ont eu lieu
+  // La pause ne compte pas : une équipe qui dominait n'est pas « à l'arrêt » parce que 15 minutes ont passé sans jeu.
+  const v = (min, mt, tirs, s) => ({ ts: new Date(1e12 + s * 1000).toISOString(), minute: min, status: mt, side: { h: [tirs, 0, 0, 0, 0], a: [0, 0, 0, 0, 0] } }), l = []; for (let k = 0; k <= 90; k++) l.push(v(Math.floor(k / 2), '1H', Math.floor(k / 4), k * 30)); for (let k = 1; k <= 30; k++) l.push(v(45, 'HT', 22, 2700 + k * 30)); for (let k = 0; k <= 6; k++) l.push(v(45 + Math.floor(k / 2), '2H', 22, 3630 + k * 30));
+  assert.deepEqual(detecterRythme(l.slice(0, -1), l.at(-1)), []); const { ev, T } = evenementsDe(l.slice(0, -1), l.at(-1)); assert(T - ev.at(-1)[0] < 6); assert.equal(evenementsDe(l.filter((x) => x.status !== 'HT').slice(0, -1), l.at(-1)).ev.at(-1)[0], ev.at(-1)[0]); // relevés de la pause absents : même résultat
   console.log('rythme : tests bons');
 }
 if (path.basename(process.argv[1] ?? '') === 'rythme.mjs') { if (process.argv[2] === '--test') test(); else mesurer(); }

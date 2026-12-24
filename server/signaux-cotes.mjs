@@ -14,8 +14,10 @@ export function usee(p, besoin, minute, ms) {
   let a = 0, b = 40; for (let i = 0; i < 40; i++) { const l = (a + b) / 2; if (pois(l, besoin) < p) a = l; else b = l; }
   const reste = Math.max(2, 94 - minute); return pois((a * reste) / (reste + ms / MIN), besoin);
 }
+/** Temps JOUÉ (ms) entre deux relevés, d'après le chrono du site : à la pause il est arrêté, une cote n'a pas à bouger. Sans chrono : le temps écoulé. */
+const joue = (a, b) => (a.s != null && b.s != null ? Math.min(b.t - a.t, Math.max(0, b.s - a.s) * 1000) : b.t - a.t);
 /** Relevés gardés pour un match : 6 dernières minutes. */
-export const garder = (h, c) => [...(h ?? []), { t: Date.parse(c.at), score: c.score, q: Object.fromEntries(Object.entries(c.q).map(([k, v]) => [k, v.p])) }].filter((x) => Date.parse(c.at) - x.t <= 6 * MIN);
+export const garder = (h, c) => [...(h ?? []), { t: Date.parse(c.at), score: c.score, ...(c.sec != null ? { s: c.sec } : {}), q: Object.fromEntries(Object.entries(c.q).map(([k, v]) => [k, v.p])) }].filter((x) => Date.parse(c.at) - x.t <= 6 * MIN);
 /** État de la cote d'une question : monte, baisse, cascade+ / cascade- (3 pas de suite), retire, calme ; undefined si l'historique est trop court.
  *  Un but remet tout à zéro pendant une minute, et un mouvement ne compte que s'il tient depuis une minute : sinon c'est souvent un but que notre score ne montre pas encore. */
 export function etatCote(h, k, x) {
@@ -24,7 +26,7 @@ export function etatCote(h, k, x) {
   if (n.q[k.id] == null) { const a = avant.findLast((y) => y.q[k.id] != null && n.t - y.t <= 3 * MIN), autres = a && Object.keys(a.q).filter((q) => q !== k.id); return autres?.length >= 3 && autres.filter((q) => n.q[q] != null).length >= 0.7 * autres.length ? 'retire' : undefined; }
   const s = avant.filter((y) => y.q[k.id] != null), base = s.find((y) => n.t - y.t >= 2 * MIN); if (!base) return undefined;
   const [quoi, ligne] = k.id.split('>'), deja = { buts: x.home + x.away, dom: x.home, ext: x.away }[quoi] ?? k.n0 ?? 0, besoin = ligne ? Math.floor(ligne - deja) : -1, seuil = besoin >= 0 ? SEUIL : SEUIL_LIBRE;
-  const ecart = (a, b) => b.q[k.id] - (besoin >= 0 ? usee(a.q[k.id], besoin, x.minute - (n.t - b.t) / MIN, b.t - a.t) : a.q[k.id]);
+  const ecart = (a, b) => b.q[k.id] - (besoin >= 0 ? usee(a.q[k.id], besoin, x.minute - joue(b, n) / MIN, joue(a, b)) : a.q[k.id]);
   const suite = [...s, n]; let ref = suite[0], sens = 0, pas = 0; for (const y of suite.slice(1)) { const e = ecart(ref, y); if (Math.abs(e) < 0.01) continue; pas = Math.sign(e) === sens ? pas + 1 : 1; sens = Math.sign(e); ref = y; }
   const e = ecart(base, n), tient = s.findLast((y) => n.t - y.t >= 55_000), f = tient && tient !== base ? ecart(base, tient) : 0;
   if (pas >= 3 && Math.sign(e) === sens && Math.abs(e) >= SEUIL) return sens > 0 ? 'cascade+' : 'cascade-';
@@ -48,6 +50,7 @@ function test() {
   assert.equal(e([0.5, 0.5, 0.58, 0.58, 0.58, 0.58]), 'monte'); assert.equal(e([0.5, 0.5, 0.42, 0.42, 0.42, 0.42]), 'baisse'); assert.equal(e([0.5, 0.5, 0.5, 0.5, 0.5, 0.58]), 'calme'); // trop récent : peut-être un but
   assert.equal(e([0.5, 0.52, 0.54, 0.56, 0.58, 0.6]), 'cascade+'); assert.equal(e([0.5, 0.5, 0.5, 0.5, 0.5, null]), 'retire');
   const t = [0]; for (let i = 0; i < 6; i++) t[i] = usee(0.6, 0, 80 + i / 2, i * 30_000); assert.equal(e(t, 'buts>0.5', { ...x, minute: 82 }), 'calme'); // la seule usure du temps n'est pas un signal
+  const gele = (s) => e(Array(12).fill(0.5), 'buts>1.5', { ...x, minute: 75 }) && etatCote(Array.from({ length: 12 }, (_, i) => ({ t: i * 30_000, score: '0-0', s: s(i), q: { 'buts>1.5': 0.5 } })), { id: 'buts>1.5' }, { ...x, minute: 75 }); assert.equal(gele(() => 2700), 'calme'); assert.notEqual(gele((i) => 4500 + i * 30), 'calme'); // chrono arrêté : une cote immobile est normale ; en plein jeu, non
   const but = [...serie([0.3, 0.3, 0.3], 'btts'), ...serie([0.6, 0.6, 0.6, 0.6], 'btts', '1-0').map((y) => ({ ...y, t: y.t + 90_000 }))]; assert.equal(etatCote(but, { id: 'btts' }, { home: 1, away: 0, minute: 30 }), undefined);
   assert.equal(etatCote(but, { id: 'btts' }, x), undefined); // score différent du nôtre
   assert.deepEqual([vuDuPari('monte', 'o'), vuDuPari('monte', 'n'), vuDuPari('cascade-', 'n'), vuDuPari('cascade-', 'o'), vuDuPari('retire', 'o'), vuDuPari(undefined, 'o')], ['pour', 'contre', 'cascade', 'contre', 'retire', undefined]);

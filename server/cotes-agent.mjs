@@ -101,7 +101,7 @@ const LIRE = {
       const g = await jeu(v.I); if (!g?.SC) return; luLe.set(`${site.nom}|${m.id}`, Date.now()); const q = lireZip(g.GE), at = Date.now(), fs1 = g.SC.FS ?? {};
       for (const [nom, quoi] of [['Corners', 'corners'], ['Yellow Cards', 'cartons']]) { const s = (g.SG ?? []).find((x) => x.TG === nom && !x.PN); if (s) Object.assign(q, lireZip((await jeu(s.I))?.GE, quoi)); }
       const st = {}; for (const s of g.SC.ST?.[0]?.Value ?? []) if (STATS[s.ID]) st[STATS[s.ID]] = [Number(s.S1), Number(s.S2)];
-      R.set(m.id, { at, q, score: `${fs1.S1 ?? 0}-${fs1.S2 ?? 0}`, st });
+      R.set(m.id, { at, q, score: `${fs1.S1 ?? 0}-${fs1.S2 ?? 0}`, sec: g.SC.TS, st });
     }); return R;
   },
   async echange(site, matchs) {
@@ -127,7 +127,7 @@ async function tour(sites, avant) {
     catch (x) { e.pause = Date.now() + (x.refus ? 30 : 5) * 60_000; if (e.dit !== x.message) { e.dit = x.message; dire(`${site.nom} : ${x.message}, nouvel essai dans ${x.refus ? 30 : 5} min`); } return null; }
   }));
   const D = Object.fromEntries(Object.entries(avant).filter(([, c]) => Date.now() - Date.parse(c.at) < 10 * 60_000));
-  for (const m of matchs) { const l = lus.map((R) => R?.get(m.id)).filter(Boolean), z = l.find((x) => x.score); if (!z) continue; const c = { at: new Date(z.at).toISOString(), score: z.score, st: z.st, sites: l.length, q: accord(l.map((x) => x.q)) }; D[m.id] = { ...c, h: garder(avant[m.id]?.h, c) }; }
+  for (const m of matchs) { const l = lus.map((R) => R?.get(m.id)).filter(Boolean), z = l.find((x) => x.score); if (!z) continue; const c = { at: new Date(z.at).toISOString(), score: z.score, sec: z.sec, st: z.st, sites: l.length, q: accord(l.map((x) => x.q)) }; D[m.id] = { ...c, h: garder(avant[m.id]?.h, c) }; }
   return { D, matchs: matchs.length };
 }
 async function tourner() {
