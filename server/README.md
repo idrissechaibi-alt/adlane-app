@@ -156,6 +156,9 @@ Depuis le 24/12 au soir (« utilise tout ») : aussi victoire, les deux marquent
 sens des cotes de l'agent, et l'avis d'avant-match / l'analyse du matin (grands matchs). `sans-notes.jsonl` garde la même question posée
 sans notes ni avis, pour mesurer s'ils aident.
 
+Patterns propres à une équipe ou à un joueur (`signatures.mjs`, 24/12, grands championnats) : recherchés chaque jour. Un type d'habitude n'est
+gardé que s'il prédit mieux que la moyenne sur les 30 % de matchs les plus récents, jamais vus (14 sur 35 au premier passage). Claude les lit.
+
 Le tableau de chaque match (`tableau.mjs`, 24/12, réel et fictif) : une ligne toutes les 30 s dans `<adlane-server>/tableaux/<jour>/<match>.jsonl`,
 avec toutes les statistiques de toutes les sources, les vraies cotes et, pour un grand match, chaque joueur. Seul ce qui change est écrit, rien
 n'est perdu. C'est un programme à part lancé par le serveur ; lui seul interroge les fournisseurs pour les grands matchs. Claude lit ce tableau
