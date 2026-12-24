@@ -196,10 +196,13 @@ export function verite(id, f, n0 = 0, suite = []) {
 
 // Cartons d'un grand match : [base, calcul général, tendance des équipes et de l'arbitre], mesurés sur 270 grands matchs (23/12).
 const CARTONS_GRANDS = [0.21, 0.88, 0.74];
+// Buts avant la pause d'un grand match : [base, calcul général, buts attendus d'après les occasions et les joueurs], mesurés sur 1 042 matchs jamais vus (24/12).
+const MT_GRANDS = [-0.185, 0.224, 0.744];
 /** Nombre d'événements encore attendus. `x.lamJ` : buts attendus d'après les joueurs sur le terrain (grands matchs, joueurs.mjs). */
 export function attendus(m, x, quand, rep) {
   const lam = Object.fromEntries([...BUTS, ...TOTAUX, ...AUTRES].map((c) => { const w = rep.poids[`${quand}:${c}`]; return [c, w ? Math.exp(traits(x, c, m).reduce((s, v, i) => s + v * w[i], 0)) : null]; }));
   if (x.cartonsJ != null && lam.cartons != null) lam.cartons = Math.exp(CARTONS_GRANDS[0] + CARTONS_GRANDS[1] * Math.log(lam.cartons) + CARTONS_GRANDS[2] * x.cartonsJ);
+  if (x.lamJ && lam.mt != null && x.minute < 47) lam.mt = Math.exp(MT_GRANDS[0] + MT_GRANDS[1] * Math.log(lam.mt) + MT_GRANDS[2] * Math.log(((x.lamJ[0] + x.lamJ[1]) * (48 - x.minute)) / (95 - x.minute)));
   return x.lamJ ? { ...lam, bd: x.lamJ[0], be: x.lamJ[1] } : lam;
 }
 /** Probabilité du calcul pour n'importe quelle affirmation (sert à réévaluer d'anciennes questions avec un calcul amélioré). */

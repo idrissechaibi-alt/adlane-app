@@ -178,6 +178,10 @@ Grands matchs : aussi centres, têtes, contre-attaques, tirs de près, après co
 Formules (`formules.mjs`, 24/12, une recherche par jour, grands matchs) : toutes les séquences et toutes les habitudes pesées ensemble pour
 prévoir buts, corners, cartons, fautes et tirs cadrés de chaque équipe, dans les 10 minutes et d'ici la fin. Contrôle en avançant dans le
 temps sur environ 940 matchs jamais vus ; utilisée seulement si z ≥ 2,5. Un signal fort fait revenir Claude (`pronos/formules-direct.jsonl`).
+Paris de buts (`QUESTIONS`) : une formule par question (encore 1 ou 2 buts avant la pause ou dans le match, retour au score, prochain but,
+cette équipe marque encore, victoire), comparée à un calcul qui connaît déjà score, minute, tirs, xG et rouges ; seul le prochain but passe (z 2,7).
+Les buts d'une équipe d'ici la fin passent aussi depuis que l'xG de chaque tir est suivi (z 2,7).
+Total 1re mi-temps des grands matchs (`MT_GRANDS`) : le calcul suit aussi les occasions et les joueurs, comme le total du match.
 Le repère du calcul n'est pas modifié. `fil.jsonl` porte `o: 2` : positions ramenées à une seule échelle (la source a changé en août 2026).
 
 ## App desktop (`server/desktop`)
