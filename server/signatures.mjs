@@ -93,7 +93,8 @@ function test() {
 }
 if (path.basename(process.argv[1] ?? '') === 'signatures.mjs') {
   if (process.argv[2] === '--test') test();
-  else { const { lireMatchs } = await import('./joueurs.mjs'), r = chercher(lireMatchs()); if (process.argv[2] !== '--voir') { fs.writeFileSync(FICHIER_SIGNATURES + '.tmp', JSON.stringify(r)); fs.renameSync(FICHIER_SIGNATURES + '.tmp', FICHIER_SIGNATURES); }
+  else import('./joueurs.mjs').then(({ lireMatchs }) => { const r = chercher(lireMatchs()); // sans « await » : joueurs.mjs dépend indirectement de ce fichier
+    if (process.argv[2] !== '--voir') { fs.writeFileSync(FICHIER_SIGNATURES + '.tmp', JSON.stringify(r)); fs.renameSync(FICHIER_SIGNATURES + '.tmp', FICHIER_SIGNATURES); }
     console.log(`${r.matchs} matchs`); for (const t of [...r.types].sort((a, b) => b.z - a.z)) console.log(`${t.garde ? 'GARDÉ ' : 'rejeté'} z ${t.z.toFixed(1).padStart(5)}  ${t.ou} : ${t.type} (${t.n})`);
-    for (const ou of ['equipes', 'joueurs']) { const l = Object.values(r[ou]); console.log(`\n${ou} avec un pattern : ${l.length}`); for (const v of l.sort((a, b) => Math.abs(b.l[0].p - b.l[0].base) - Math.abs(a.l[0].p - a.l[0].base)).slice(0, 8)) console.log(`  ${v.nom} : ${v.l.slice(0, 3).map(direUne).join(' ; ')}`); } }
+    for (const ou of ['equipes', 'joueurs']) { const l = Object.values(r[ou]); console.log(`\n${ou} avec un pattern : ${l.length}`); for (const v of l.sort((a, b) => Math.abs(b.l[0].p - b.l[0].base) - Math.abs(a.l[0].p - a.l[0].base)).slice(0, 8)) console.log(`  ${v.nom} : ${v.l.slice(0, 3).map(direUne).join(' ; ')}`); } });
 }
