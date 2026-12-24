@@ -256,7 +256,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
     sampled++;
   });
 
-  // Matchs sortis du direct après la 80e : résultat final (retenté à +5, +15, +45 min).
+  // Matchs sortis du direct après la 80e : résultat final (retenté à +5, +15, +45 min, +2 h, +5 h).
   let finals = 0;
   for (const [key, t] of tracked) {
     if (t.done || liveKeys.has(key)) continue;
@@ -265,7 +265,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
       if (gone > 3 * 3_600_000) tracked.delete(key);
       continue;
     }
-    const waits = [5, 15, 45, 120];
+    const waits = [5, 15, 45, 120, 300];
     if (t.finalTries >= waits.length) {
       t.done = true;
       continue;
@@ -276,7 +276,8 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
     let r = await hubFinalResult(t.match.home, t.match.away, t.day).catch(() => null);
     if (!r) {
       const noHt = await hubFinalResult(t.match.home, t.match.away, t.day, { needHalfTime: false }).catch(() => null);
-      if (noHt && t.htSample) r = { ...noHt, htHome: t.htSample.home, htAway: t.htSample.away };
+      // Pause inconnue : laissée vide, le reste du match compte quand même (un pari de 1re mi-temps reste alors sans résultat).
+      if (noHt) r = { ...noHt, htHome: t.htSample?.home as number, htAway: t.htSample?.away as number };
     }
     if (!r) continue;
     const last = t.lastSample;
@@ -314,7 +315,9 @@ export async function publish(): Promise<boolean> {
   const days = [...pending.keys()];
   let ok = true;
   for (const day of days) {
+    // Retiré de la file AVANT l'envoi : ce qui arrive pendant l'envoi part à la publication suivante (sinon il était effacé avec le reste).
     const p = pending.get(day)!;
+    pending.delete(day);
     // Copie de la tranche + nouveautés : la tranche n'est mise à jour qu'une fois l'envoi réussi (jamais de doublon).
     const base = slice && slice.id === id && slice.day === day ? slice.data : { day, matches: {}, samples: {}, finals: {} };
     const next: FeedSlice = { day, matches: { ...base.matches }, samples: Object.fromEntries(Object.entries(base.samples).map(([k, v]) => [k, [...v]])), finals: { ...base.finals } };
@@ -328,8 +331,12 @@ export async function publish(): Promise<boolean> {
     const done = await repoPut(path, JSON.stringify(next), `[serveur PC] Collecte ${day} ${id}`).catch(() => false);
     if (done) {
       slice = { id, day, data: next };
-      pending.delete(day);
-    } else ok = false;
+    } else {
+      const n = pending.get(day); // échec : remis dans la file, devant les nouveautés
+      for (const [k, list] of Object.entries(n?.samples ?? {})) (p.samples[k] ??= []).push(...list);
+      pending.set(day, { samples: p.samples, finals: { ...p.finals, ...n?.finals } });
+      ok = false;
+    }
   }
   return ok;
 }

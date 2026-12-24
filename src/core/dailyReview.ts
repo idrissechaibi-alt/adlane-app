@@ -805,7 +805,7 @@ export async function runNightlyReviewIfDue(): Promise<number> {
     for (const leg of allLegs) {
       if (finals.has(leg.fixtureId)) continue;
       const f = await serverFinalFor(leg.homeTeam, leg.awayTeam, day).catch(() => null);
-      if (f) finals.set(leg.fixtureId, f);
+      if (f && Number.isFinite(f.htHome + f.htAway)) finals.set(leg.fixtureId, f); // pause inconnue : une autre source la donnera
     }
 
     // SofaScore : résultat publié directement (score, mi-temps, corners et

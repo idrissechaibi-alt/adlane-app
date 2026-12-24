@@ -240,12 +240,13 @@ export async function publishWeb(): Promise<boolean> {
     // Nouvelle tranche d'un flux identifié : elle commence par l'état complet (chaque tranche se lit seule).
     const newSlice = !prev || prev.path !== file;
     const head: Snapshot[] = newSlice && site.key && st.current.size ? [{ at: new Date().toISOString(), items: [...st.current.values()].map((v) => JSON.parse(v)), full: true, keyField: site.key }] : [];
+    const envoyes = st.pending.length;
     const snapshots = newSlice && head.length ? head : [...(newSlice ? [] : prev!.snapshots), ...st.pending];
     const body = { id, name: site.name ?? id, slice: `${day} ${slice}`, status: st.status, lastCheckAt: st.lastCheckAt, snapshots };
     const done = await repoPut(file, JSON.stringify(body), `[serveur PC] Web ${id} ${day} ${slice}`).catch(() => false);
     if (done) {
       sliceCache.set(id, { path: file, snapshots });
-      st.pending = [];
+      st.pending = st.pending.slice(envoyes); // ce qui est arrivé pendant l'envoi reste dans la file
     } else ok = false;
   }
   return ok;
