@@ -164,7 +164,9 @@ n'est perdu. C'est un programme à part lancé par le serveur ; lui seul interro
 
 Le match entier (`dossier.mjs`, 24/12) : quand le tableau manque ou commence en cours de match, Claude reçoit aussi le film par tranches de 5 minutes. Pour un grand match (réel), il
 reçoit tout : statistiques d'équipe (365Scores, ESPN, LiveScore), chaque joueur, chaque tir, chaque fait, et toutes les cotes du moment.
-Un grand match est revu toutes les 3 min au plus et 12 fois au maximum, quand quelque chose change ; les autres : 5 min et 6 fois.
+Match réel : aucune limite (choix de l'utilisateur,
+24/12). Claude lit chaque valeur de chaque relevé, seul dans son appel, et revient à chaque changement ; le tableau n'est regroupé que si Claude
+refuse un texte trop long. Autres matchs : 5 min d'écart et 6 passages au plus.
 
 Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
 minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.

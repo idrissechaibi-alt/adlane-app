@@ -33,7 +33,8 @@ const SEUL = process.env.PRONOS_REPERE !== '1'; // Claude décide sans voir le r
 const ESSAI = path.join(OUT, SEUL ? 'essai-seul.jsonl' : 'essai.jsonl');
 const MODEL = process.env.PRONOS_MODEL || 'sonnet';
 const COUPURE = '2026-11-20'; // le repère de l'essai n'apprend que sur les matchs d'avant cette date
-const PAR_APPEL = 8, GRANDS_PAR_APPEL = 2; // un grand match porte tout son dossier (environ 15 000 caractères)
+const PAR_APPEL = 8; // petits matchs groupés ; un match réel a toujours son propre appel, sans limite de taille
+const APPELS = 3; // appels de Claude en même temps (mémoire du PC), les autres attendent leur tour
 const MAX_PROB = 1 / 1.4; // règle de l'app : cote d'au moins 1,40
 const MIN_PROB = 0.55;
 
@@ -657,6 +658,39 @@ async function direct() {
     rapporter(m).then((n) => dire(`rapport lu : ${m.home} - ${m.away} (${n.sources.length} source(s))`)).catch((e) => { rates.add(m.id); pause = Math.max(pause, Date.now() + 5 * 60_000); dire(`rapport ${m.id} : ${e.message}`); }).finally(() => (rapportEnCours = false));
   };
 
+  const enVol = new Set(), attente = []; let appels = 0; // matchs que Claude lit en ce moment : le suivi des autres continue
+  const place = () => new Promise((ok) => { if (appels < APPELS) { appels++; ok(); } else attente.push(ok); }), liberer = () => { const s = attente.shift(); if (s) s(); else appels--; };
+  /** Un envoi à Claude : un match réel seul, ou plusieurs petits matchs. */
+  const passer = async (lot) => {
+    for (const e of lot) enVol.add(e.m.id); await place();
+    try { if (Date.now() >= pause) await analyser(lot); } catch (e) { dire(`erreur : ${e.message.slice(0, 200)}`); } finally { for (const e of lot) enVol.delete(e.m.id); liberer(); }
+  };
+  const analyser = async (lot) => {
+    const notes = lire(NOTES), avant = lireScouting(); for (const e of lot) e.notes = [noteDe(notes, e.m.home, e.m.day), noteDe(notes, e.m.away, e.m.day), ...avantMatch(avant, e.m)].filter(Boolean); // réel et fictif
+    for (const e of lot) { // le tableau de tout le match, les cotes et les archives des équipes ; grand match : en plus chaque tir, chaque fait et les habitudes des joueurs
+      const L = lireTableau(e.m.id, new Date(Date.parse(e.x.ts) + 60_000).toISOString()), g = GRAND(e.m); e.lignes = L; e.tableau = raconterTableau(L, g ? Infinity : 12_000); e.tard = L[0]?.m > 8; e.cotes = direCotes(e.c);
+      e.archives = [...archives(index, e.m), g && habitudes(fiches.get(e.m.id)?.m, M365?.V)].filter(Boolean); if (g) e.tout = toutDe(e.m.id, e.x);
+    }
+    for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
+    let r;
+    const envoyer = () => demander(lot.map((e, i) => decrire(e, i + 1)).join('\n\n'));
+    try {
+      r = await envoyer().catch((e) => { // seule limite restante : ce que Claude peut lire en une fois ; alors on regroupe les minutes anciennes plutôt que de perdre le prono
+        if (!GRAND(lot[0].m) || lot[0].tableau.length < 300_000) throw e; dire(`tableau trop long (${lot[0].tableau.length} caractères), envoi regroupé : ${e.message}`); lot[0].tableau = raconterTableau(lot[0].lignes, 300_000); return envoyer();
+      }); etatClaude(true);
+    }
+    catch (e) { etatClaude(false); pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
+    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
+    // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
+    const avec = lot.filter((e) => e.notes?.length);
+    if (avec.length) demander(avec.map((e, i) => decrire({ ...e, notes: null }, i + 1)).join('\n\n')).then((s) => fs.appendFileSync(path.join(OUT, 'sans-notes.jsonl'), rattacher(avec, s).map((x) => JSON.stringify({ ...x, at }) + '\n').join(''))).catch((e) => dire(`comparaison sans notes : ${e.message}`));
+    fs.appendFileSync(DIRECT, rows.map((x) => JSON.stringify(x) + '\n').join('')); for (const x of rows) vus.add(`${x.id}|${x.quand}`);
+    for (const e of lot) regards.set(e.m.id, { at: Date.now(), x: e.x, n: (regards.get(e.m.id)?.n ?? 0) + 1 });
+    const paris = limiter(rows.flatMap((x) => retenir(x, w, R)), [...new Set(rows.map((x) => x.id.slice(0, 10)))].flatMap(lireParis));
+    for (const jour of new Set(paris.map((b) => b.match.slice(0, 10)))) ecrireParis(jour, [...lireParis(jour), ...paris.filter((b) => b.match.startsWith(jour))]);
+    dire(`${rows.length} match(s) analysé(s)${rows.some((x) => x.quoi) ? ` (${rows.filter((x) => x.quoi).map((x) => `${x.quoi} à la ${x.minute}e`).join(', ')})` : ''}, ${paris.length} pari(s) proposé(s)`);
+  };
+
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
     if (apprisLe !== heure) { connus = chargerMatchs(); index = indexer(connus); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
@@ -697,9 +731,9 @@ async function direct() {
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
       if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr, c });
-      // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus ; grands matchs : 3 min et 12 passages).
+      // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus ; matchs réels : aucune limite).
       const vu = regards.get(id), tranche = trancheDe(s);
-      if (!vu || !tranche || vu.n >= (GRAND(t.match) ? 12 : 6) || Date.now() - vu.at < (GRAND(t.match) ? 3 : 5) * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
+      if (!vu || !tranche || enVol.has(id) || (!GRAND(t.match) && (vu.n >= 6 || Date.now() - vu.at < 5 * 60_000)) || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
       const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
       const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
@@ -725,26 +759,9 @@ async function direct() {
     const reels = prets.filter((e) => GRAND(e.m)), faits = (ev) => lire(DIRECT).filter((r) => !r.reel && !!r.quoi === ev && r.at.slice(0, 10) === jourUTC()).length;
     // Les autres matchs partent groupés, toutes les 3 min au plus : un appel pour plusieurs matchs.
     const autres = Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
-    const lot = [...reels.slice(0, GRANDS_PAR_APPEL), ...autres].slice(0, PAR_APPEL); if (!lot.length) return;
-    const notes = lire(NOTES), avant = lireScouting(); for (const e of lot) e.notes = [noteDe(notes, e.m.home, e.m.day), noteDe(notes, e.m.away, e.m.day), ...avantMatch(avant, e.m)].filter(Boolean); // réel et fictif
-    for (const e of lot) { // le tableau de tout le match, les cotes et les archives des équipes ; grand match : en plus chaque tir, chaque fait et les habitudes des joueurs
-      const L = lireTableau(e.m.id, new Date(Date.parse(e.x.ts) + 60_000).toISOString()), g = GRAND(e.m); e.tableau = raconterTableau(L, g ? 60_000 : 12_000); e.tard = L[0]?.m > 8; e.cotes = direCotes(e.c);
-      e.archives = [...archives(index, e.m), g && habitudes(fiches.get(e.m.id)?.m, M365?.V)].filter(Boolean); if (g) e.tout = toutDe(e.m.id, e.x);
-    }
     if (autres.length) dernierAutre = Date.now();
-    for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
-    let r;
-    try { r = await demander(lot.map((e, i) => decrire(e, i + 1)).join('\n\n')); etatClaude(true); }
-    catch (e) { etatClaude(false); pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
-    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
-    // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
-    const avec = lot.filter((e) => e.notes?.length);
-    if (avec.length) demander(avec.map((e, i) => decrire({ ...e, notes: null }, i + 1)).join('\n\n')).then((s) => fs.appendFileSync(path.join(OUT, 'sans-notes.jsonl'), rattacher(avec, s).map((x) => JSON.stringify({ ...x, at }) + '\n').join(''))).catch((e) => dire(`comparaison sans notes : ${e.message}`));
-    fs.appendFileSync(DIRECT, rows.map((x) => JSON.stringify(x) + '\n').join('')); for (const x of rows) vus.add(`${x.id}|${x.quand}`);
-    for (const e of lot) regards.set(e.m.id, { at: Date.now(), x: e.x, n: (regards.get(e.m.id)?.n ?? 0) + 1 });
-    const paris = limiter(rows.flatMap((x) => retenir(x, w, R)), [...new Set(rows.map((x) => x.id.slice(0, 10)))].flatMap(lireParis));
-    for (const jour of new Set(paris.map((b) => b.match.slice(0, 10)))) ecrireParis(jour, [...lireParis(jour), ...paris.filter((b) => b.match.startsWith(jour))]);
-    dire(`${rows.length} match(s) analysé(s)${rows.some((x) => x.quoi) ? ` (${rows.filter((x) => x.quoi).map((x) => `${x.quoi} à la ${x.minute}e`).join(', ')})` : ''}, ${paris.length} pari(s) proposé(s)`);
+    for (const e of reels) if (!enVol.has(e.m.id)) void passer([e]);
+    const petits = autres.filter((e) => !enVol.has(e.m.id)).slice(0, PAR_APPEL); if (petits.length) void passer(petits);
   };
   dire(`Pronos de Claude démarrés (${SEUL ? 'Claude seul' : 'Claude + calcul'})`);
   for (;;) { try { await tour(); } catch (e) { dire(`erreur : ${e.message.slice(0, 200)}`); } await new Promise((ok) => setTimeout(ok, 30_000)); }

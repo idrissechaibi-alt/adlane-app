@@ -50,24 +50,25 @@ function dire(d) {
   return [...G].map(([g, l]) => `${g ? `[${g}] ` : ''}${l.join(', ')}`).join(' ');
 }
 /** Première ligne complète, puis seulement ce qui bouge. `serre` : les lignes de plus de `net` minutes sont regroupées par tranches de `serre` minutes. */
-function rendre(L, serre, net) {
+function rendre(L, serre, net, tout) {
   const fin = L.at(-1), paquets = []; let cle = null;
   for (const x of L) { const k = serre && fin.m - x.m > net ? `p${Math.floor(x.m / serre)}` : x.t; if (k === cle) { Object.assign(paquets.at(-1).d, x.d); paquets.at(-1).m = x.m; } else paquets.push({ m: x.m, d: { ...x.d } }); cle = k; }
   const vu = {}, attente = {}, T = []; let dernierVolume = -99;
   paquets.forEach((x, i) => {
     Object.assign(attente, x.d); const volume = x.m - dernierVolume >= 5 || i === paquets.length - 1, d = {}; if (volume) dernierVolume = x.m;
     for (const [k, v] of Object.entries(attente)) {
-      if (/\|moins de /.test(k)) continue; // le contraire du « plus de », gardé dans le fichier seulement
-      if (VOLUME.test(k) && !volume) continue; // passes et touches des joueurs : un point toutes les 5 min
-      if (/^[ca]\|/.test(k) && v && vu[k] && Math.abs(v / vu[k] - 1) < 0.02) continue; // comparé à la dernière valeur écrite : une lente dérive finit par apparaître
+      if (!tout && /\|moins de /.test(k)) continue; // le contraire du « plus de », gardé dans le fichier seulement
+      if (!tout && VOLUME.test(k) && !volume) continue; // passes et touches des joueurs : un point toutes les 5 min
+      if (!tout && /^[ca]\|/.test(k) && v && vu[k] && Math.abs(v / vu[k] - 1) < 0.02) continue; // comparé à la dernière valeur écrite : une lente dérive finit par apparaître
       delete attente[k]; if (vu[k] !== v) d[k] = vu[k] = v;
     }
     const t = dire(d); if (t) T.push(`${x.m}e | ${t}`);
   });
   return T.join('\n');
 }
+/** `max` infini (matchs réels) : absolument tout, chaque valeur de chaque relevé. */
 export function raconterTableau(L, max = 12_000) {
-  if (!L.length) return ''; let t = ''; for (const [p, net] of [[0, 0], [2, 15], [5, 15], [5, 8], [10, 5], [15, 3]]) { t = rendre(L, p, net); if (t.length <= max) break; }
+  if (!L.length) return ''; let t = ''; for (const [p, net] of [[0, 0], [2, 15], [5, 15], [5, 8], [10, 5], [15, 3]]) { t = rendre(L, p, net, max === Infinity); if (t.length <= max) break; }
   return `TABLEAU DU MATCH (un relevé toutes les 30 s, ${L.length} relevés, domicile-extérieur ; première ligne complète, puis seulement ce qui change ; cotes décimales) :\n${t}`;
 }
 
@@ -130,7 +131,7 @@ function test() {
   assert.deepEqual([d['s|score'], d['s|tirs'], d['s|possession'], d['s|attaques'], d['s|Nouvelle'], d['r|attaques dangereuses'], d['r|penaltys'], d['r|attaques'], d['c|plus de 2.5 but(s)'], d['a|plus de 2.5 but(s)'], d['a|plus de 8.5 corners'], d['e|wonCorners'], d['e|saves'], d['j|dom Saka|passes'], d['j|ext Banc|tirs']], ['1-0', '3-1', '55-45', '22-11', '1-0', '12-5', undefined, '21-11', 1.9, undefined, 1.7, '2-0', undefined, '5/7', undefined]);
   assert.deepEqual(changes({ a: 1, 'c|x': 2, 'a|y': 3 }, { a: 1, b: 2 }, ['c|']), { b: 2, 'c|x': null }); assert.deepEqual(changes({ 'c|x': null }, {}, ['c|']), {});
   const L = [{ t: '1', m: 10, d }, { t: '2', m: 10, d: {} }, { t: '3', m: 11, d: { 's|tirs': '4-1', 'c|plus de 2.5 but(s)': 1.88, 'j|dom Saka|passes': '6/8' } }, { t: '4', m: 12, d: { 'c|plus de 2.5 but(s)': 1.8, 'j|dom Saka|tirs': 3 } }, { t: '5', m: 40, d: { 'c|plus de 2.5 but(s)': null } }], r = raconterTableau(L).split('\n');
-  assert.equal(r[2], '11e | tirs 4-1'); assert.equal(r[3], '12e | [cotes] plus de 2.5 but(s) 1.8 [dom Saka] tirs 3'); assert.equal(r[4], '40e | [dom Saka] passes 6/8 [cotes] plus de 2.5 but(s) suspendu'); assert.equal(r.length, 5); assert.equal(raconterTableau([]), '');
+  assert.equal(r[2], '11e | tirs 4-1'); assert.equal(r[3], '12e | [cotes] plus de 2.5 but(s) 1.8 [dom Saka] tirs 3'); assert.equal(r[4], '40e | [dom Saka] passes 6/8 [cotes] plus de 2.5 but(s) suspendu'); assert.equal(r.length, 5); assert.equal(raconterTableau(L, Infinity).split('\n')[2], '11e | tirs 4-1 [cotes] plus de 2.5 but(s) 1.88 [dom Saka] passes 6/8'); assert.equal(raconterTableau([]), '');
   assert(raconterTableau(Array.from({ length: 180 }, (_, i) => ({ t: String(i).padStart(3, '0'), m: Math.floor(i / 2), d: { 's|attaques': `${i}-0`, 's|passes': `${i * 4}-0` } })), 3500).length < 3700);
   const k = (day, home, away, h, a, m70) => ({ day, home, away, f: { goalsHome: h, goalsAway: a }, s: [{ minute: 45, status: '1H', home: 0, away: 0 }, { minute: 70, status: '2H', home: m70[0], away: m70[1] }, { minute: 90, status: '2H', home: h, away: a, side: { h: [10, 4, 6, 1], a: [8, 2, 3, 2] } }] });
   const A = archives(indexer([k('2026-01-01', 'A', 'B', 2, 1, [1, 1]), k('2026-01-05', 'C', 'A', 3, 0, [3, 0]), k('2026-01-09', 'A', 'B', 9, 9, [9, 9])]), { home: 'A', away: 'B', day: '2026-01-09' });
