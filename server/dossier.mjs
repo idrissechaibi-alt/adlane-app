@@ -65,4 +65,4 @@ function test() {
   assert.equal(direCotes({ q: { 'buts>2.5': { p: 0.57 }, dom: { p: 0.3 } } }), 'Cotes du moment, en chances selon les bookmakers : plus de 2.5 buts au total 57 %, victoire domicile 30 %'); assert.equal(direCotes(null), '');
   console.log('dossier : tests bons');
 }
-if (path.basename(process.argv[1] ?? '') === 'dossier.mjs') { if (process.argv[2] === '--test') test(); else { const { lireMatchs } = await import('./joueurs.mjs'), { lireFils } = await import('./fil.mjs'), F = lireFils(), m = lireMatchs().filter((x) => F.has(x.id)).sort((a, b) => a.date.localeCompare(b.date)).at(-1); console.log(dossier({ ...m, espn: F.get(m.id) })); } }
+if (path.basename(process.argv[1] ?? '') === 'dossier.mjs') { if (process.argv[2] === '--test') test(); else Promise.all([import('./joueurs.mjs'), import('./fil.mjs')]).then(([{ lireMatchs }, { lireFils }]) => { const F = lireFils(), m = lireMatchs().filter((x) => F.has(x.id)).sort((a, b) => a.date.localeCompare(b.date)).at(-1); console.log(dossier({ ...m, espn: F.get(m.id) })); }); }
