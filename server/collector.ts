@@ -207,6 +207,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
   const unique: Array<{ m: HubMatch; key: string; real: boolean }> = [];
   const seenNames: Seen[] = [];
   for (const m of live) {
+    if (!m.homeTeam?.trim() || !m.awayTeam?.trim()) continue; // adversaire inconnu : n'importe quel match terminé lui ressemblerait
     const key = keyOf(m, seenNames);
     const same = unique.find((u) => u.key === key);
     if (same) {
@@ -259,6 +260,7 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
   // Matchs sortis du direct après la 80e : résultat final (retenté à +5, +15, +45 min, +2 h, +5 h).
   let finals = 0;
   for (const [key, t] of tracked) {
+    if (!t.match.home.trim() || !t.match.away.trim()) { tracked.delete(key); continue; }
     if (t.done || liveKeys.has(key)) continue;
     const gone = now - t.lastSampleAt;
     if (t.lastMinute < 80 && t.lastStatus !== 'HT') {
