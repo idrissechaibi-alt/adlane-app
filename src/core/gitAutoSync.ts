@@ -254,6 +254,9 @@ export interface ServerHeartbeat {
   startedAt?: string;
   lastTickAt?: string | null;
   lastFullBackupAt?: string | null;
+  liveMatches?: number;
+  /** Dernier appel à Claude pour les pronos : quand, et s'il a répondu. */
+  claude?: { at: string; ok: boolean } | null;
 }
 
 export async function getServerStatus(force = false): Promise<{ alive: boolean; info: ServerHeartbeat | null }> {

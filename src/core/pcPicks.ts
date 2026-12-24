@@ -1,7 +1,7 @@
 // PRONOS DU PC : le téléphone affiche les paris décidés par le PC (server/pronos.ts), il n'en fabrique plus
 // (demande de l'utilisateur, 23/12). Le PC choisit, règle et alerte sur Telegram ; ici on rapatrie et on enregistre.
 import AsyncStorage from './kvStore';
-import { fetchRepoText, listRepoDir } from './gitAutoSync';
+import { fetchRepoText, listRepoDir, type ServerHeartbeat } from './gitAutoSync';
 import { InPlayProposal, readInPlayProposals, writeInPlayProposals } from './learnStore';
 import { notifyOnPhone } from './notifications';
 import { isRunningOnServer } from './serverMode';
@@ -31,6 +31,17 @@ export function mergePicks(current: InPlayProposal[], incoming: InPlayProposal[]
   });
   const fresh = [...byId.values()];
   return { all: [...all, ...fresh], fresh, changed: changed || fresh.length > 0 };
+}
+
+/** Voyants de l'écran Analyses : Claude et les données en direct, d'après le dernier signal du PC. */
+export function pcIndicators({ alive, info }: { alive: boolean; info: ServerHeartbeat | null }): Array<{ ok: boolean; text: string }> {
+  const h = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (!alive) return [{ ok: false, text: info ? `PC injoignable : dernier signal à ${h(info.at)}. Claude ne peut pas analyser.` : 'PC injoignable : aucun signal reçu.' }];
+  const c = info?.claude;
+  return [
+    { ok: c?.ok !== false, text: !c ? 'Claude fait les pronos sur le PC : en attente du prochain match' : c.ok ? `Claude connecté : dernière analyse à ${h(c.at)}` : `Claude n'a pas répondu à ${h(c.at)} : nouvel essai automatique` },
+    { ok: true, text: `Données live : ${info?.liveMatches ?? 0} match(s) suivi(s) par le PC` },
+  ];
 }
 
 let pulling: Promise<number> | null = null;

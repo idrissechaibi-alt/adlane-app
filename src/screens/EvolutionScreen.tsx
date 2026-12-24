@@ -23,11 +23,9 @@ import { generateImprovementReport } from '../core/reporter';
 import { Lesson, Bet, DailyReport } from '../types';
 import { useIsFocused } from '@react-navigation/native';
 import { sendTelegramMessage } from '../core/telegram';
-import { loadOmnirouteConfig } from '../core/focusEnrichment';
-import { getWebCapableRoutes } from '../core/llmRouter';
-import { getHubStatus } from '../api/footballDataAPIs/liveDataHub';
 import { ensureDeltaSamplesLoaded } from '../core/deltaLearning';
-import { getRecentSearchSource, probeAnySearch } from '../core/webSearch';
+import { getServerStatus } from '../core/gitAutoSync';
+import { pcIndicators } from '../core/pcPicks';
 import { getComboProgress } from '../core/comboTrainer';
 import { getAgentLearningDigest, getAccuracyTrend, AccuracyTrend, buildMarketDayPointsFromPaperBets, buildLearningReport } from '../core/autoLearn';
 import Hero from '../components/Hero';
@@ -65,75 +63,13 @@ export default function EvolutionScreen() {
   const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
   /** Paris annulés (toujours sans verdict 48 h après : stat introuvable), exclus des courbes et de la calibration. */
   const [voidedCount, setVoidedCount] = useState<{ fictional: number; real: number; total: number } | null>(null);
-  /** Modèles avec accès internet vérifié (llmRouter) : null = pas encore chargé. */
-  const [webCapableModels, setWebCapableModels] = useState<string[] | null>(null);
-  /** Fournisseurs dont l'API de recherche web (OmniRoute /v1/search) répond. */
-  const [searchProviders, setSearchProviders] = useState<string[]>([]);
+  /** Claude et les données en direct, d'après le signal du PC : null = pas encore chargé. */
+  const [indicators, setIndicators] = useState<ReturnType<typeof pcIndicators> | null>(null);
 
-  const [liveSources, setLiveSources] = useState<Awaited<ReturnType<typeof getHubStatus>>>({});
-
-  const refreshWebAccess = async () => {
-    try {
-      setLiveSources(await getHubStatus());
-    } catch {
-      /* statut SofaScore indisponible */
-    }
-    try {
-      const config = await loadOmnirouteConfig();
-      if (!config) {
-        setWebCapableModels([]);
-        setSearchProviders([]);
-        return;
-      }
-      const source = (await getRecentSearchSource()) ?? (await probeAnySearch(config));
-      setSearchProviders(source ? [source] : []);
-      setWebCapableModels(await getWebCapableRoutes(config));
-    } catch {
-      setWebCapableModels([]);
-    }
-  };
-
-  /** Voyant accès internet du pipe fictif : vert si au moins un modèle a
-   * prouvé son accès au web, rouge sinon (le pipe fictif ne peut alors ni
-   * relever les matchs en direct, ni régler ses paris). */
-  const renderWebAccessIndicator = () => {
-    if (webCapableModels == null) return null;
-    const ok = webCapableModels.length > 0 || searchProviders.length > 0;
-    const parts = [
-      ...(searchProviders.length > 0 ? [`tous les modèles cherchent via ${searchProviders.join(', ')}`] : []),
-      ...(webCapableModels.length > 0
-        ? [`${webCapableModels.length} modèle${webCapableModels.length > 1 ? 's' : ''} qui cherche${webCapableModels.length > 1 ? 'nt' : ''} lui-même (${webCapableModels.slice(0, 3).map((m) => m.split(' · ').pop()).join(', ')}${webCapableModels.length > 3 ? '…' : ''})`]
-        : []),
-    ];
-    const sourceNames = Object.keys(liveSources);
-    const sourcesOk = sourceNames.filter((n) => liveSources[n].ok);
-    const liveOk = sourcesOk.length > 0;
-    return (
-      <View>
-        <View style={styles.webAccessRow}>
-          <View style={[styles.webAccessDot, { backgroundColor: ok ? '#7BD88F' : '#F58A7E' }]} />
-          <Text style={styles.webAccessText}>
-            {ok
-              ? `Accès internet : ${parts.join(' + ')}`
-              : "Pas d'accès internet : aucune source de recherche ne répond (OmniRoute, Gemini, Google Actualités, DuckDuckGo) et aucun modèle vérifié."}
-          </Text>
-        </View>
-        <View style={styles.webAccessRow}>
-          <View style={[styles.webAccessDot, { backgroundColor: liveOk ? '#7BD88F' : '#F58A7E' }]} />
-          <Text style={styles.webAccessText}>
-            {liveOk
-              ? `Données live : ${sourcesOk.length}/${sourceNames.length} sources (${sourcesOk.map((n) => `${n} ${liveSources[n].count ?? 0}`).join(', ')})`
-              : sourceNames.length === 0
-                ? 'Données live : pas encore relevées (premier scan en attente)'
-                : 'Données live injoignables : le pipe fictif utilise les fournisseurs IA'}
-          </Text>
-        </View>
-      </View>
-    );
-  };
+  const refreshIndicators = async () => setIndicators(pcIndicators(await getServerStatus()));
 
   const refreshLiveCounters = () => {
-    void refreshWebAccess();
+    void refreshIndicators();
     try {
       const bets = readPaperBets();
       const cum = readCumulativeCounts('paper');
@@ -625,7 +561,12 @@ export default function EvolutionScreen() {
           );
         })()}
 
-        {renderWebAccessIndicator()}
+        {indicators?.map((i) => (
+          <View key={i.text} style={styles.webAccessRow}>
+            <View style={[styles.webAccessDot, { backgroundColor: i.ok ? '#7BD88F' : '#F58A7E' }]} />
+            <Text style={styles.webAccessText}>{i.text}</Text>
+          </View>
+        ))}
         {paperBetsSummary && paperBetsSummary.total > 0 && (
           <View style={styles.paperBetsBox}>
             <Ionicons name="pulse" size={16} color="#B9A4FF" />

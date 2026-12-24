@@ -289,6 +289,8 @@ export function appeler(texte, systeme, schema, outils = '') {
     c.stdin.end(texte);
   });
 }
+/** Claude a-t-il répondu au dernier appel ? Lu par le battement de cœur (server/main.ts), affiché par l'app. */
+const etatClaude = (ok) => { try { fs.writeFileSync(path.join(OUT, 'claude.json'), JSON.stringify({ at: new Date().toISOString(), ok })); } catch { /* voyant seulement */ } };
 const demander = async (texte) => { const r = await appeler(texte, SYSTEME, SCHEMA); return { ...r, matchs: r.sortie.matchs }; };
 /** Réponses de Claude rattachées aux questions ; une réponse incomplète ou hors bornes est rejetée. */
 export function rattacher(lot, rep) {
@@ -720,8 +722,8 @@ async function direct() {
     if (autres.length) dernierAutre = Date.now();
     for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
     let r;
-    try { r = await demander(lot.map((e, i) => decrire(e, i + 1)).join('\n\n')); }
-    catch (e) { pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
+    try { r = await demander(lot.map((e, i) => decrire(e, i + 1)).join('\n\n')); etatClaude(true); }
+    catch (e) { etatClaude(false); pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
     const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
     // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
     const avec = lot.filter((e) => e.notes?.length);

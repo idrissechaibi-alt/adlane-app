@@ -71,10 +71,19 @@ function writeStatus(): void {
   }
 }
 
+/** Dernière réponse de Claude (écrite par pronos.mjs), ou null s'il n'a pas encore été appelé. */
+function claudeState(): { at: string; ok: boolean } | null {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(serverRoot(), 'pronos', 'claude.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 async function heartbeat(): Promise<void> {
   const ok = await putRepoText(
     SERVER_HEARTBEAT_PATH,
-    JSON.stringify({ at: new Date().toISOString(), host: os.hostname(), role: 'collecte', startedAt, lastTickAt: lastCollectAt, liveMatches: liveNow, sites: webStatus() }, null, 2),
+    JSON.stringify({ at: new Date().toISOString(), host: os.hostname(), role: 'collecte', startedAt, lastTickAt: lastCollectAt, liveMatches: liveNow, claude: claudeState(), sites: webStatus() }, null, 2),
     '[serveur PC] Battement de cœur'
   ).catch(() => false);
   if (!ok) log('Battement de cœur non envoyé (réseau ou jeton GitHub ?)');

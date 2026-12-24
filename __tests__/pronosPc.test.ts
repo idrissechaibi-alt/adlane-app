@@ -9,7 +9,7 @@ jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('../src/database/storage', () => ({}));
 
 import { settleReprojectedLeg } from '../src/core/dailyReview';
-import { mergePicks } from '../src/core/pcPicks';
+import { mergePicks, pcIndicators } from '../src/core/pcPicks';
 import { versApp, texteBilan } from '../server/pronosFormat';
 
 const pari = (q, sens, marche, extra = {}) => ({ id: `J|A|60|${q}|${sens}`, match: '2026-12-23|Kalba - Baniyas', quand: 60, ligue: 'L', reel: true, minute: 60, score: '1-0', marche, q, sens, prob: 0.62, raison: 'r', at: '2026-12-23T13:00:00.000Z', ...extra });
@@ -23,6 +23,16 @@ test('chaque pari du PC est lu par l’app dans le bon sens', () => {
     // « ne gagne pas » : l'app ne sait pas le régler seule (null) et attend le verdict du PC, jamais un verdict faux.
     expect([q, settleReprojectedLeg(m, n.selection, fin)]).toEqual([q, m === '1X2' ? null : !vrai]);
   }
+});
+
+test('voyants : état réel de Claude sur le PC', () => {
+  const info = { at: '2026-12-24T15:00:00Z', liveMatches: 14 }, v = (claude, alive = true) => pcIndicators({ alive, info: { ...info, claude } });
+  expect(v({ at: info.at, ok: true })[0]).toMatchObject({ ok: true, text: expect.stringContaining('Claude connecté') });
+  expect(v({ at: info.at, ok: false })[0].ok).toBe(false);
+  expect(v(undefined)[0].ok).toBe(true); // ancien serveur : pas encore d'information
+  expect(v(null)[1].text).toContain('14');
+  expect(v({ at: info.at, ok: true }, false)).toHaveLength(1);
+  expect(pcIndicators({ alive: false, info: null })[0].ok).toBe(false);
 });
 
 test('fusion : nouveaux paris ajoutés une fois, verdict reporté, cote saisie et anciens paris gardés', () => {
