@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MarketTrendChart from '../components/MarketTrendChart';
 import { MarketDayPoint, TRACKED_MARKETS, TrackedMarket, marketLabel, readInPlayProposals, readMarketSeries, readMarketSeriesReal, readMarketSeriesFictional, readCumulativeCounts, readPaperBets, readAccuracySnapshots } from '../core/learnStore';
 import { getAllBets, getAllLessons, getDailyReports } from '../database/storage';
-import { MarketStat, marketStats, pcCounter } from '../core/calibration';
+import { marketStats, pcCounter } from '../core/calibration';
 import { LegExplanation, Pattern, describePattern, getPatterns, patternStatus, readExplanations } from '../core/patternEngine';
 import { generateImprovementReport } from '../core/reporter';
 import { Lesson, Bet, DailyReport } from '../types';
@@ -29,6 +29,7 @@ import { pcIndicators } from '../core/pcPicks';
 import { getComboProgress } from '../core/comboTrainer';
 import { getAgentLearningDigest, getAccuracyTrend, AccuracyTrend, buildMarketDayPointsFromPaperBets, buildLearningReport } from '../core/autoLearn';
 import Hero from '../components/Hero';
+import CalibrationPanels from '../components/CalibrationPanels';
 
 export default function EvolutionScreen() {
   const isFocused = useIsFocused();
@@ -218,99 +219,6 @@ export default function EvolutionScreen() {
       </SafeAreaView>
     );
   }
-
-  /** « 65 %  Fictif » : la réussite devant le titre, un tiret sans pari réglé. */
-  const renderRateTitle = (title: string, rate: number | null) => (
-    <View style={styles.rateTitle}>
-      <Text style={[styles.rateValue, rate == null ? null : rate < 0.5 ? styles.negative : styles.positive]}>{rate == null ? '–' : `${Math.round(rate * 100)} %`}</Text>
-      <Text style={styles.rateLabel}>{title}</Text>
-    </View>
-  );
-
-  /** Évolution de la réussite : ▲ verte, ▼ rouge, « = stable » jaune, tiret tant qu'il n'y a rien à comparer. */
-  const renderChange = (label: string, d: number | null) => (
-    <View style={styles.changeItem}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, d == null ? { color: '#A39A8C' } : d > 0 ? styles.positive : d < 0 ? styles.negative : { color: '#F5B83D' }]}>
-        {d == null ? '–' : d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= stable'}
-      </Text>
-    </View>
-  );
-
-  /** Une carte par marché : prédictions (et réussies), taux prédit, taux réel, écart (réel − prédit), puis l'évolution sur 24 h et 10 jours. */
-  const renderStatsCards = (title: string, rows: MarketStat[], rate: number | null) => (
-    <View>
-      {renderRateTitle(title, rate)}
-      {rows.length === 0 && <Text style={styles.statsEmpty}>Aucun pari réglé</Text>}
-      {rows.map((r) => {
-        const gap = (r.actual - r.predicted) * 100;
-        const statusColor = r.n < 5 ? '#8C8376' : gap < -15 ? '#FF9F5A' : '#7BD88F';
-        const statusLabel = r.n < 5 ? 'Échantillon faible' : gap < -15 ? 'Suspect' : 'Calibré';
-        return (
-          <View key={r.market} style={styles.calibrationCard}>
-            <View style={styles.calibrationHeader}>
-              <Text style={styles.marketLabel}>{marketLabel(r.market)}</Text>
-              <View style={[styles.statusBadge, { borderColor: statusColor }]}>
-                <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-              </View>
-            </View>
-            <View style={styles.calibrationStats}>
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Prédictions</Text>
-                <Text style={styles.statValue}>{r.n}</Text>
-                <Text style={styles.statSub}>{r.won} réussies</Text>
-              </View>
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Taux Prédit</Text>
-                <Text style={styles.statValue}>{r.n ? `${(r.predicted * 100).toFixed(1)}%` : '–'}</Text>
-              </View>
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Taux Réel</Text>
-                <Text style={[styles.statValue, { color: statusColor }]}>{r.n ? `${(r.actual * 100).toFixed(1)}%` : '–'}</Text>
-              </View>
-              <View style={styles.statItem}>
-                <Text style={styles.statLabel}>Écart</Text>
-                <Text style={[styles.statValue, !r.n ? null : gap < 0 ? styles.negative : styles.positive]}>{r.n ? `${gap > 0 ? '+' : ''}${gap.toFixed(1)}` : '–'}</Text>
-              </View>
-            </View>
-            <View style={styles.changeRow}>
-              {renderChange('24 h', r.d1)}
-              {renderChange('10 jours', r.d10)}
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
-
-  const renderCalibrationView = () =>
-    stats && (
-      <View>
-        {([['Fictif', stats.pc.fictif], ['Réel', stats.pc.reel]] as const).map(([title, n]) => (
-            <View key={title} style={styles.calibrationCard}>
-              {renderRateTitle(title, n.rate)}
-              <View style={styles.calibrationStats}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Paris terminés</Text>
-                  <Text style={styles.counterValue}>{n.settled}</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Réussis</Text>
-                  <Text style={[styles.counterValue, styles.positive]}>{n.won}</Text>
-                </View>
-              </View>
-              {([['En attente de résultat', n.placed - n.settled], ['Paris placés', n.placed]] as const).map(([label, value]) => (
-                <View key={label} style={styles.counterRow}>
-                  <Text style={styles.counterRowLabel}>{label}</Text>
-                  <Text style={styles.counterRowValue}>{value}</Text>
-                </View>
-              ))}
-            </View>
-        ))}
-        {renderStatsCards('Fictif', stats.fictif, stats.pc.fictif.rate)}
-        {renderStatsCards('Réel', stats.reel, stats.pc.reel.rate)}
-      </View>
-    );
 
   /** Compteur d'un motif : matchs testés, fois où il s'est réalisé, %, et le suivi depuis sa validation (il reste testé). */
   const renderPatternCounter = (p: Pattern) => {
@@ -705,86 +613,20 @@ export default function EvolutionScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {selectedTab === 'courbes' && renderCurvesView()}
-        {selectedTab === 'calibration' && renderCalibrationView()}
-        {selectedTab === 'lessons' && renderLessonsView()}
-        {selectedTab === 'report' && renderReportView()}
-      </ScrollView>
+      {selectedTab === 'calibration' ? (
+        stats && <CalibrationPanels stats={stats} />
+      ) : (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          {selectedTab === 'courbes' && renderCurvesView()}
+          {selectedTab === 'lessons' && renderLessonsView()}
+          {selectedTab === 'report' && renderReportView()}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  calibrationCard: {
-    backgroundColor: '#1E1B17',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#3A352D',
-  },
-  calibrationHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  marketLabel: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    gap: 4,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  calibrationStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  statItem: {
-    flex: 1,
-    backgroundColor: '#141210',
-    borderRadius: 6,
-    padding: 8,
-    alignItems: 'center',
-  },
-  counterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#141210', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
-  counterRowLabel: { fontSize: 14, color: '#A39A8C' },
-  counterRowValue: { fontSize: 16, fontWeight: 'bold', color: '#F5EFE6' },
-  changeRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 8 },
-  changeItem: { width: '24%', backgroundColor: '#141210', borderRadius: 6, padding: 8, alignItems: 'center' },
-  rateTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },
-  rateValue: { fontSize: 26, fontWeight: '800', color: '#A39A8C' },
-  rateLabel: { fontSize: 18, fontWeight: 'bold', color: '#F5EFE6' },
-  statLabel: {
-    fontSize: 12,
-    color: '#8C8376',
-    marginBottom: 2,
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#F5EFE6',
-  },
-  counterValue: { fontSize: 24, fontWeight: '800', color: '#F5EFE6' },
-  statSub: {
-    fontSize: 12,
-    color: '#8C8376',
-    marginTop: 1,
-  },
-  statsEmpty: { color: '#A39A8C', fontSize: 14, paddingVertical: 12 },
   patternChip: {
     color: '#D9D2C6',
     fontSize: 12,
