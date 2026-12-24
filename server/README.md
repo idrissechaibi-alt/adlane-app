@@ -156,6 +156,10 @@ Depuis le 24/12 au soir (« utilise tout ») : aussi victoire, les deux marquent
 sens des cotes de l'agent, et l'avis d'avant-match / l'analyse du matin (grands matchs). `sans-notes.jsonl` garde la même question posée
 sans notes ni avis, pour mesurer s'ils aident.
 
+Le match entier (`dossier.mjs`, 24/12) : Claude reçoit le film de chaque match par tranches de 5 minutes. Pour un grand match (réel), il
+reçoit tout : statistiques d'équipe (365Scores, ESPN, LiveScore), chaque joueur, chaque tir, chaque fait, et toutes les cotes du moment.
+Un grand match est revu toutes les 3 min au plus et 12 fois au maximum, quand quelque chose change ; les autres : 5 min et 6 fois.
+
 Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
 minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
 

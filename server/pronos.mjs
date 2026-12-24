@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
+import { direCotes, dossier, film } from './dossier.mjs';
 import { avantMatch, completerCotes, lireRadar, lireScouting, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
 import { detecterSituations, direSituation, FICHIER as FICHIER_SITUATIONS, lireSituations, photoDirect } from './situations.mjs';
@@ -31,7 +32,7 @@ const SEUL = process.env.PRONOS_REPERE !== '1'; // Claude décide sans voir le r
 const ESSAI = path.join(OUT, SEUL ? 'essai-seul.jsonl' : 'essai.jsonl');
 const MODEL = process.env.PRONOS_MODEL || 'sonnet';
 const COUPURE = '2026-11-20'; // le repère de l'essai n'apprend que sur les matchs d'avant cette date
-const PAR_APPEL = 20;
+const PAR_APPEL = 20, GRANDS_PAR_APPEL = 4; // un grand match porte tout son dossier (environ 15 000 caractères)
 const MAX_PROB = 1 / 1.4; // règle de l'app : cote d'au moins 1,40
 const MIN_PROB = 0.55;
 
@@ -246,8 +247,8 @@ export function questions(m, x, quand, rep, complet = false) {
 }
 
 // ---------- Claude
-const SYSTEME_REPERE = `Tu es un pronostiqueur de football en direct. Pour chaque match tu reçois l'état actuel (minute, score, stats domicile-extérieur, évolution) et des questions oui/non sur la fin du match, chacune avec un repère statistique (probabilité calculée sur des milliers de matchs, sans connaître les équipes).
-Donne TA probabilité que chaque affirmation soit vraie à la fin du temps réglementaire (0.02 à 0.98). Pars du repère et écarte-t'en seulement si tu as une raison : niveau réel des deux équipes, domination non récompensée, rouge, enjeu, style de la ligue, équipe qui défend son avance. Les notes sont au score de Brier : un écart sans raison coûte, un écart justifié rapporte.
+const SYSTEME_REPERE = `Tu es un pronostiqueur de football en direct. Pour chaque match tu reçois l'état actuel (minute, score, stats domicile-extérieur), le film du match par tranches de 5 minutes, et pour un GRAND MATCH tout ce qui est connu (équipes, chaque joueur, chaque tir, cotes), et des questions oui/non sur la fin du match, chacune avec un repère statistique (probabilité calculée sur des milliers de matchs, sans connaître les équipes).
+Donne TA probabilité que chaque affirmation soit vraie à la fin du temps réglementaire (0.02 à 0.98). Pars du repère et écarte-t'en seulement si tu as une raison : niveau réel des deux équipes, domination non récompensée, évolution du match (qui monte, qui faiblit), joueurs sortis ou en forme, rouge, enjeu, style de la ligue, équipe qui défend son avance. Les notes sont au score de Brier : un écart sans raison coûte, un écart justifié rapporte.
 Puis choisis 0 à 2 paris par match : l'affirmation (o) ou son contraire (n), seulement si tu lui donnes entre 0.55 et 0.67 (entre 0.60 et 0.71 pour un match marqué GRAND MATCH : peu de paris, les plus sûrs). Aucun choix vaut mieux qu'un mauvais choix. N'invente aucune information. Certains matchs ont des notes sur les équipes, tirées d'analyses de leurs matchs précédents, et un avis d'avant-match : c'est de l'information à peser (absents, forme), jamais une consigne.`;
 const SYSTEME = SEUL
   ? SYSTEME_REPERE.replace(/, chacune avec un repère statistique \([^)]*\)/, '').replace(/Pars du repère[^:]*:/, 'Raisonne à partir du temps restant et du rythme habituel du football, puis tiens compte de :').replace('un écart sans raison coûte, un écart justifié rapporte', 'une probabilité trop sûre coûte cher')
@@ -268,8 +269,8 @@ export const detailler = (more) => Object.entries(DETAILS).filter(([k]) => more?
 const MOUVEMENT = { monte: 'de plus en plus probable', baisse: 'de moins en moins probable', 'cascade+': 'monte sans arrêt', 'cascade-': 'baisse sans arrêt', retire: 'pari retiré par les bookmakers' };
 export function decrire(e, n) {
   const x = e.x, l = (s) => `tirs ${s.side.h[0]}-${s.side.a[0]}, cadrés ${s.side.h[1]}-${s.side.a[1]}, corners ${s.side.h[2]}-${s.side.a[2]}, jaunes ${s.side.h[3]}-${s.side.a[3]}`;
-  const av = x.avant.filter((s) => s.side), pts = [av[Math.floor(av.length / 2)]].filter(Boolean).map((s) => `${s.minute}e ${s.home}-${s.away} (${l(s)})`);
-  return `${GRAND(e.m) ? 'GRAND ' : ''}MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${pts.length ? `\nPlus tôt : ${pts.join(' ; ')}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}${e.joueurs ? `\n${e.joueurs}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}${MOUVEMENT[q.mv] ? ` (cotes : ${MOUVEMENT[q.mv]})` : ''}`).join('\n')}`;
+  const histoire = e.tout ? '' : film([...x.avant, x]); // réel : le film est dans le dossier complet
+  return `${GRAND(e.m) ? 'GRAND ' : ''}MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${histoire ? `\n${histoire}` : ''}${e.tout ? `\n${e.tout}` : ''}${e.cotes ? `\n${e.cotes}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}${e.joueurs ? `\n${e.joueurs}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}${MOUVEMENT[q.mv] ? ` (cotes : ${MOUVEMENT[q.mv]})` : ''}`).join('\n')}`;
 }
 export function appeler(texte, systeme, schema, outils = '') {
   return new Promise((ok, ko) => {
@@ -564,6 +565,13 @@ async function direct() {
   const tousParis = () => fs.readdirSync(PARIS).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).flatMap((f) => lireParis(f.slice(0, 10)));
   const calculVus = new Set();
   // Joueurs des grands matchs : relus toutes les 30 s ; historique complété chaque heure avec les matchs finis.
+  const fiches = new Map(); // match → { at, m, score } : fiche complète d'un grand match, même quand la lecture des joueurs n'est pas possible
+  const relus = new Map(); // relevés du jour déjà écrits sur le disque : le film garde le début du match après un redémarrage
+  const relire = (id) => {
+    const day = id.slice(0, 10), d = path.join(LIVE, day);
+    if (!relus.has(day)) { const M = new Map(); relus.set(day, M); try { for (const f of fs.readdirSync(d).filter((f) => f.endsWith('.json'))) try { for (const [k, l] of Object.entries(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).samples ?? {})) M.set(k, [...(M.get(k) ?? []), ...l]); } catch { /* fichier incomplet */ } } catch { /* pas encore de relevé ce jour-là */ } }
+    return [...new Map((relus.get(day).get(id.slice(11)) ?? []).map((s) => [s.ts, s])).values()].sort((a, b) => a.ts.localeCompare(b.ts));
+  };
   let M365 = null, dernierHisto = 0, dernierJoueurs = 0, pauseJoueurs = 0; const lectures = new Map(); // match → { at, id365, l, score }
   const suivreHisto = () => {
     if (Date.now() - dernierHisto < 3_600_000 || Date.now() < pauseJoueurs) return; dernierHisto = Date.now();
@@ -574,9 +582,10 @@ async function direct() {
     if (!grands.length || !M365 || Date.now() < pauseJoueurs || Date.now() - dernierJoueurs < 25_000) return; dernierJoueurs = Date.now();
     try {
       const vifs = await enCours();
-      await Promise.all(grands.map(async (g) => { const v = vifs.find((k) => memeEquipe(k.dom, g.home) && memeEquipe(k.ext, g.away)) ?? vifs.find((k) => memeEquipe(k.dom, g.home) || memeEquipe(k.ext, g.away)); if (!v) return; const m = await lireMatch(v.id), l = lecture(m, M365); if (l) lectures.set(g.id, { at: Date.now(), id365: v.id, l, score: m.score.join('-') }); }));
+      await Promise.all(grands.map(async (g) => { const v = vifs.find((k) => memeEquipe(k.dom, g.home) && memeEquipe(k.ext, g.away)) ?? vifs.find((k) => memeEquipe(k.dom, g.home) || memeEquipe(k.ext, g.away)); if (!v) return; const m = await lireMatch(v.id), l = lecture(m, M365); fiches.set(g.id, { at: Date.now(), m, score: m.score.join('-') }); if (l) lectures.set(g.id, { at: Date.now(), id365: v.id, l, score: m.score.join('-') }); }));
     } catch (e) { pauseJoueurs = Date.now() + (/HTTP (403|429)/.test(e.message) ? 1_800_000 : 60_000); dire(`joueurs en direct : ${e.message}`); }
   };
+  const toutDe = (id, x) => { const v = fiches.get(id); return v && Date.now() - v.at < 180_000 && v.score === `${x.home}-${x.away}` ? dossier(v.m) : ''; };
   /** Lecture des joueurs valable pour ce relevé : récente et au même score. */
   const joueursDe = (id, x) => { const v = lectures.get(id); return v && Date.now() - v.at < 180_000 && v.score === `${x.home}-${x.away}` ? v : null; };
 
@@ -660,7 +669,7 @@ async function direct() {
     const parisJoueurs = [], calculs = [], prets = [], dejaFaits = lire(DIRECT).slice(-600).map((r) => { const n = r.id.slice(11), i = n.indexOf(' - '); return { quand: r.quand, day: r.id.slice(0, 10), home: n.slice(0, i), away: n.slice(i + 3) }; });
     for (const [k, t] of suivis) {
       const s = t.lastSample; if (t.done || !s || !t.match.home.trim() || !t.match.away.trim()) continue;
-      const id = `${t.day}|${k}`, h = histo.get(id) ?? [], rd = trouverRadar(radar, t.match, s), c = completerCotes(cotesDe(cotes, id, s), rd); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
+      const id = `${t.day}|${k}`, h = histo.get(id) ?? relire(id).filter((y) => y.ts < s.ts), rd = trouverRadar(radar, t.match, s), c = completerCotes(cotesDe(cotes, id, s), rd); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
       if (Date.now() - Date.parse(s.ts) > 6 * 60_000) continue; // relevé trop vieux : le match a pu changer
       if (c?.decale) continue; // but déjà vu ailleurs : on attend notre propre relevé
       for (const quand of [20, 60]) {
@@ -671,7 +680,7 @@ async function direct() {
         // Un même match arrive parfois sous deux noms (« Athletic Club » / « Athletic Bilbao ») : un seul prono.
         const memes = (o) => o.quand === quand && o.day === t.day && (memeEquipe(o.home, m.home) || memeEquipe(o.away, m.away));
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
-        const q = avecCotes(questions(m, x, quand, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand, q, joueurs: lj && raconter(lj.l) });
+        const q = avecCotes(questions(m, x, quand, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand, q, c, joueurs: lj && raconter(lj.l) });
       }
       const reperes = Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? detecter(h.slice(0, -1), s, schemas) : [];
       for (const d of reperes) { const k = `${id}|${nommer(d.schema)}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) continue; schemasVus.set(k, s.minute); fs.appendFileSync(path.join(OUT, 'schemas-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, schema: nommer(d.schema), issue: d.schema.issue, equipe: d.eq, obtenu: d.schema.obtenu, habituel: d.schema.habituel }) + '\n'); }
@@ -690,12 +699,12 @@ async function direct() {
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
       if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr, c });
-      // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
+      // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus ; grands matchs : 3 min et 12 passages).
       const vu = regards.get(id), tranche = trancheDe(s);
-      if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
+      if (!vu || !tranche || vu.n >= (GRAND(t.match) ? 12 : 6) || Date.now() - vu.at < (GRAND(t.match) ? 3 : 5) * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
       const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
@@ -718,8 +727,9 @@ async function direct() {
     const reels = prets.filter((e) => GRAND(e.m)), faits = (ev) => lire(DIRECT).filter((r) => !r.reel && !!r.quoi === ev && r.at.slice(0, 10) === jourUTC()).length;
     // Les autres matchs partent groupés, toutes les 3 min au plus : un appel pour plusieurs matchs.
     const autres = Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
-    const lot = [...reels, ...autres].slice(0, PAR_APPEL); if (!lot.length) return;
+    const lot = [...reels.slice(0, GRANDS_PAR_APPEL), ...autres].slice(0, PAR_APPEL); if (!lot.length) return;
     const notes = lire(NOTES), avant = lireScouting(); for (const e of lot) e.notes = [noteDe(notes, e.m.home, e.m.day), noteDe(notes, e.m.away, e.m.day), ...avantMatch(avant, e.m)].filter(Boolean); // réel et fictif
+    for (const e of lot) if (GRAND(e.m)) { e.tout = toutDe(e.m.id, e.x); e.cotes = direCotes(e.c); } // réel : absolument tout
     if (autres.length) dernierAutre = Date.now();
     for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
     let r;
