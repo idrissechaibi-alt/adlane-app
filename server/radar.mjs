@@ -22,12 +22,12 @@ export function completerCotes(c, r) {
   return Object.keys(q).length && !c?.decale ? { ...c, q: { ...q, ...c?.q } } : c;
 }
 const PARI = { 1: 'victoire domicile', X: 'nul', 2: 'victoire extérieur', '1X': 'domicile ou nul', 12: 'pas de nul', X2: 'extérieur ou nul', Y: 'les deux marquent', N: 'les deux ne marquent pas' };
-const nom = (k) => { const [m, p, l] = k.split('|'), eq = p[1] === '1' ? ' domicile' : p[1] === '2' ? ' extérieur' : ''; return `${PARI[p] ?? (p[0] === 'H' ? `handicap${eq} ${l}` : `${p[0] === 'O' ? 'plus' : 'moins'} de ${l} but(s)${eq}`)}${m === '1' ? ' (1re mi-temps)' : m === '2' ? ' (2e mi-temps)' : ''}`; };
+export const nomCote = (k) => { const [m, p, l] = k.split('|'), eq = p[1] === '1' ? ' domicile' : p[1] === '2' ? ' extérieur' : ''; return `${PARI[p] ?? (p[0] === 'H' ? `handicap${eq} ${l}` : `${p[0] === 'O' ? 'plus' : 'moins'} de ${l} but(s)${eq}`)}${m === '1' ? ' (1re mi-temps)' : m === '2' ? ' (2e mi-temps)' : ''}`; };
 /** Ce que Claude lit, réel comme fictif : 3 mouvements au plus (totaux de buts d'abord), la pression, et un schéma seulement s'il est confirmé. */
 export function raconterRadar(r, t = Date.now()) {
   if (!r) return []; const total = (s) => /^[M1]\|[OU]\|/.test(s.k), L = [], vus = new Set();
   const pics = [...r.signaux].sort((a, b) => total(b) - total(a) || Math.abs(b.var ?? 0) - Math.abs(a.var ?? 0)).filter((s) => !vus.has(s.k) && vus.add(s.k)).slice(0, 3);
-  if (pics.length) L.push(`Mouvements de cotes (10 dernières min) : ${pics.map((s) => `${nom(s.k)} ${s.avant ? `${s.avant.toFixed(2)} → ${s.apres.toFixed(2)}` : 'suspendu'} il y a ${Math.max(0, Math.round((t - s.at) / MIN))} min`).join(' ; ')}.`);
+  if (pics.length) L.push(`Mouvements de cotes (10 dernières min) : ${pics.map((s) => `${nomCote(s.k)} ${s.avant ? `${s.avant.toFixed(2)} → ${s.apres.toFixed(2)}` : 'suspendu'} il y a ${Math.max(0, Math.round((t - s.at) / MIN))} min`).join(' ; ')}.`);
   const S = r.stats ?? {}, dit = [['danger', 'attaques dangereuses'], ['son', 'cadrés'], ['soff', 'non cadrés'], ['poss', 'possession'], ['red', 'rouges'], ['subs', 'changements']].filter(([k]) => S[k]?.[0] + S[k]?.[1] > 0).map(([k, n]) => `${n} ${S[k].join('-')}`);
   if (dit.length) L.push(`Depuis le début, 2e source (domicile-extérieur) : ${dit.join(', ')}.`);
   const e = r.elan; if (e?.son) L.push(`Pression sur ${e.min} min (domicile-extérieur) : ${[['son', 'cadrés'], ['soff', 'non cadrés'], ['danger', 'attaques dangereuses'], ['corners', 'corners']].filter(([k]) => e[k]).map(([k, n]) => `${n} ${e[k].join('-')}`).join(', ')}.`);

@@ -156,7 +156,13 @@ Depuis le 24/12 au soir (« utilise tout ») : aussi victoire, les deux marquent
 sens des cotes de l'agent, et l'avis d'avant-match / l'analyse du matin (grands matchs). `sans-notes.jsonl` garde la même question posée
 sans notes ni avis, pour mesurer s'ils aident.
 
-Le match entier (`dossier.mjs`, 24/12) : Claude reçoit le film de chaque match par tranches de 5 minutes. Pour un grand match (réel), il
+Le tableau de chaque match (`tableau.mjs`, 24/12, réel et fictif) : une ligne toutes les 30 s dans `<adlane-server>/tableaux/<jour>/<match>.jsonl`,
+avec toutes les statistiques de toutes les sources, les vraies cotes et, pour un grand match, chaque joueur. Seul ce qui change est écrit, rien
+n'est perdu. C'est un programme à part lancé par le serveur ; lui seul interroge les fournisseurs pour les grands matchs. Claude lit ce tableau
+(les lignes anciennes sont regroupées s'il est trop long) avec les archives des équipes et les habitudes des joueurs.
+`node server/tableau.mjs --voir "Arsenal"` montre ce qu'il lit.
+
+Le match entier (`dossier.mjs`, 24/12) : quand le tableau manque ou commence en cours de match, Claude reçoit aussi le film par tranches de 5 minutes. Pour un grand match (réel), il
 reçoit tout : statistiques d'équipe (365Scores, ESPN, LiveScore), chaque joueur, chaque tir, chaque fait, et toutes les cotes du moment.
 Un grand match est revu toutes les 3 min au plus et 12 fois au maximum, quand quelque chose change ; les autres : 5 min et 6 fois.
 

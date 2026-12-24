@@ -64,5 +64,6 @@ function garder(nom: string, fichier: string, args: string[], journal: string): 
 }
 export function garderPronos(): void {
   garder('Pronos de Claude', 'pronos.mjs', ['--direct'], 'pronos.log');
+  garder('Tableau des matchs', 'tableau.mjs', [], 'tableau.log'); // une ligne toutes les 30 s par match
   garder('Agent des cotes', 'cotes-agent.mjs', [], 'cotes-agent.log'); // autonome, sans Claude
 }
