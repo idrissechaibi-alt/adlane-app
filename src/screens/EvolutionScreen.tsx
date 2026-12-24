@@ -83,12 +83,12 @@ export default function EvolutionScreen() {
     } catch (error) {
       console.warn('Paris fictifs indisponibles:', error);
     }
-    getAllBets()
-      .then((all) => {
-        const proposals = readInPlayProposals();
-        setStats({ ...marketStats(all, proposals), pc: pcCounter(proposals) });
-      })
-      .catch((error) => console.warn('Stats par marché indisponibles:', error));
+    try {
+      const proposals = readInPlayProposals();
+      setStats({ ...marketStats(proposals), pc: pcCounter(proposals) });
+    } catch (error) {
+      console.warn('Stats par marché indisponibles:', error);
+    }
     try {
       const allProps = readInPlayProposals();
       const legs = allProps.flatMap((p) => p.legs.map((l) => ({ l, real: p.real !== false })));
@@ -219,10 +219,28 @@ export default function EvolutionScreen() {
     );
   }
 
-  /** Une carte par marché : prédictions (et réussies), taux prédit, taux réel, écart (réel − prédit). */
-  const renderStatsCards = (title: string, rows: MarketStat[]) => (
+  /** « 65 %  Fictif » : la réussite devant le titre, un tiret sans pari réglé. */
+  const renderRateTitle = (title: string, rate: number | null) => (
+    <View style={styles.rateTitle}>
+      <Text style={[styles.rateValue, rate == null ? null : rate < 0.5 ? styles.negative : styles.positive]}>{rate == null ? '–' : `${Math.round(rate * 100)} %`}</Text>
+      <Text style={styles.rateLabel}>{title}</Text>
+    </View>
+  );
+
+  /** Évolution de la réussite : ▲ verte, ▼ rouge, « = stable » jaune, tiret tant qu'il n'y a rien à comparer. */
+  const renderChange = (label: string, d: number | null) => (
+    <View style={styles.changeItem}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statValue, d == null ? { color: '#A39A8C' } : d > 0 ? styles.positive : d < 0 ? styles.negative : { color: '#F5B83D' }]}>
+        {d == null ? '–' : d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= stable'}
+      </Text>
+    </View>
+  );
+
+  /** Une carte par marché : prédictions (et réussies), taux prédit, taux réel, écart (réel − prédit), puis l'évolution sur 24 h et 10 jours. */
+  const renderStatsCards = (title: string, rows: MarketStat[], rate: number | null) => (
     <View>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      {renderRateTitle(title, rate)}
       {rows.length === 0 && <Text style={styles.statsEmpty}>Aucun pari réglé</Text>}
       {rows.map((r) => {
         const gap = (r.actual - r.predicted) * 100;
@@ -244,16 +262,20 @@ export default function EvolutionScreen() {
               </View>
               <View style={styles.statItem}>
                 <Text style={styles.statLabel}>Taux Prédit</Text>
-                <Text style={styles.statValue}>{(r.predicted * 100).toFixed(1)}%</Text>
+                <Text style={styles.statValue}>{r.n ? `${(r.predicted * 100).toFixed(1)}%` : '–'}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={styles.statLabel}>Taux Réel</Text>
-                <Text style={[styles.statValue, { color: statusColor }]}>{(r.actual * 100).toFixed(1)}%</Text>
+                <Text style={[styles.statValue, { color: statusColor }]}>{r.n ? `${(r.actual * 100).toFixed(1)}%` : '–'}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={styles.statLabel}>Écart</Text>
-                <Text style={[styles.statValue, gap < 0 ? styles.negative : styles.positive]}>{gap > 0 ? '+' : ''}{gap.toFixed(1)}</Text>
+                <Text style={[styles.statValue, !r.n ? null : gap < 0 ? styles.negative : styles.positive]}>{r.n ? `${gap > 0 ? '+' : ''}${gap.toFixed(1)}` : '–'}</Text>
               </View>
+            </View>
+            <View style={styles.changeRow}>
+              {renderChange('24 h', r.d1)}
+              {renderChange('10 jours', r.d10)}
             </View>
           </View>
         );
@@ -266,9 +288,7 @@ export default function EvolutionScreen() {
       <View>
         {([['Fictif', stats.pc.fictif], ['Réel', stats.pc.reel]] as const).map(([title, n]) => (
             <View key={title} style={styles.calibrationCard}>
-              <View style={styles.calibrationHeader}>
-                <Text style={styles.marketLabel}>{title}</Text>
-              </View>
+              {renderRateTitle(title, n.rate)}
               <View style={styles.calibrationStats}>
                 <View style={styles.statItem}>
                   <Text style={styles.statLabel}>Paris placés</Text>
@@ -281,8 +301,8 @@ export default function EvolutionScreen() {
               </View>
             </View>
         ))}
-        {renderStatsCards('Fictif', stats.fictif)}
-        {renderStatsCards('Réel', stats.reel)}
+        {renderStatsCards('Fictif', stats.fictif, stats.pc.fictif.rate)}
+        {renderStatsCards('Réel', stats.reel, stats.pc.reel.rate)}
       </View>
     );
 
@@ -734,6 +754,11 @@ const styles = StyleSheet.create({
     padding: 8,
     alignItems: 'center',
   },
+  changeRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 8 },
+  changeItem: { width: '24%', backgroundColor: '#141210', borderRadius: 6, padding: 8, alignItems: 'center' },
+  rateTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },
+  rateValue: { fontSize: 26, fontWeight: '800', color: '#A39A8C' },
+  rateLabel: { fontSize: 18, fontWeight: 'bold', color: '#F5EFE6' },
   statLabel: {
     fontSize: 12,
     color: '#8C8376',

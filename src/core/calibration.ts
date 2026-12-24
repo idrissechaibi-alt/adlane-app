@@ -82,56 +82,55 @@ export function isMarketReliable(market: Market, calibrations: MarketCalibration
   return cal.calibration_status === 'calibre';
 }
 
-/** Anciens paris posés hors direct : leur code de marché → celui des propositions. */
-const MARKET_TO_TRACKED: Record<Market, string> = {
-  '1X2': '1X2', OU_2_5: 'total_buts', BTTS: 'btts', '1ere_mi_temps': 'buts_1ere_mt',
-  corners: 'corners', cards: 'cartons', fouls: 'fautes', shots_on_target: 'tirs_cadres', saves: 'Arrêts du gardien',
-};
+/** Départ des statistiques affichées : Claude sur le PC avec toutes les nouvelles données (demande du 24/12, 17 h 51). Rien n'est effacé avant. */
+export const PC_COUNT_START = Date.parse('2026-12-24T16:51:00Z');
+const DAY = 86_400_000;
 
-export interface MarketStat { market: string; n: number; won: number; /** Moyennes entre 0 et 1. */ predicted: number; actual: number }
-type StatProposal = { kind?: string; real?: boolean; legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean; voided?: boolean; fixtureId?: number; selection?: string }> };
+export interface MarketStat {
+  market: string; n: number; won: number;
+  /** Moyennes entre 0 et 1 ; 0 sans pari réglé. */
+  predicted: number; actual: number;
+  /** Évolution de la réussite en points entiers : dernières 24 h contre les 24 h d'avant, 10 derniers jours contre les 10 d'avant. null : pas de pari dans l'une des deux périodes. */
+  d1: number | null; d10: number | null;
+}
+type StatProposal = { id: string; createdAt: string; kind?: string; real?: boolean; legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean; voided?: boolean; fixtureId?: number; selection?: string }> };
+const counted = (p: { id: string; createdAt: string }) => p.id.startsWith('pc-') && Date.parse(p.createdAt) >= PC_COUNT_START;
 
 /**
- * Réussite par marché sur tout l'historique, fictif et réel séparés : paris réglés (jambe par jambe), un même pari compté
- * une fois. Les anciens paris posés hors direct comptent dans le réel ; ceux posés en direct (« live-… ») y sont déjà par
- * leur proposition.
+ * Réussite par marché des paris du PC depuis le départ, fictif et réel séparés : paris réglés, un même pari compté une fois.
+ * Les deux listes ont les mêmes marchés : un marché sans pari d'un côté y est à 0.
  */
-export function marketStats(bets: Bet[], proposals: StatProposal[]): { fictif: MarketStat[]; reel: MarketStat[] } {
-  const sums = { fictif: new Map<string, { n: number; won: number; prob: number }>(), reel: new Map<string, { n: number; won: number; prob: number }>() };
-  const add = (side: 'fictif' | 'reel', market: string, won: boolean, prob: number) => {
-    const e = sums[side].get(market) ?? { n: 0, won: 0, prob: 0 };
-    e.n += 1;
-    if (won) e.won += 1;
-    e.prob += prob || 0;
-    sums[side].set(market, e);
-  };
-  for (const bet of bets) {
-    if (bet.id.startsWith('live-') || bet.excluded_from_pnl || !['won', 'lost'].includes(bet.status)) continue;
-    for (const leg of bet.legs) if (!leg.is_void) add('reel', MARKET_TO_TRACKED[leg.market] ?? leg.market, leg.result === 'won', leg.estimated_prob ?? 0);
-  }
+export function marketStats(proposals: StatProposal[], now = Date.now()): { fictif: MarketStat[]; reel: MarketStat[] } {
+  const sides = { fictif: new Map<string, Array<{ at: number; won: boolean; prob: number }>>(), reel: new Map<string, Array<{ at: number; won: boolean; prob: number }>>() };
   const seen = new Set<string>();
   for (const p of proposals) {
+    if (!counted(p)) continue;
     const side = p.real === false ? 'fictif' : 'reel';
     for (const l of p.legs) {
       const key = `${side}|${l.fixtureId}|${l.market}|${l.selection}|${p.kind}`;
       if (!l.settled || l.voided || seen.has(key)) continue;
       seen.add(key);
-      add(side, l.market, !!l.won, l.prob);
+      sides[side].set(l.market, [...(sides[side].get(l.market) ?? []), { at: Date.parse(p.createdAt), won: !!l.won, prob: l.prob || 0 }]);
     }
   }
-  const list = (m: Map<string, { n: number; won: number; prob: number }>): MarketStat[] =>
-    [...m].map(([market, e]) => ({ market, n: e.n, won: e.won, predicted: e.prob / e.n, actual: e.won / e.n })).sort((x, y) => y.n - x.n);
-  return { fictif: list(sums.fictif), reel: list(sums.reel) };
+  const markets = [...new Set([...sides.fictif.keys(), ...sides.reel.keys()])];
+  const list = (m: typeof sides.fictif, order: string[]): MarketStat[] =>
+    order.map((market) => {
+      const l = m.get(market) ?? [], n = l.length, won = l.filter((b) => b.won).length;
+      const rate = (from: number, to: number) => { const w = l.filter((b) => b.at > now - from * DAY && b.at <= now - to * DAY); return w.length ? w.filter((b) => b.won).length / w.length : null; };
+      const change = (days: number) => { const last = rate(days, 0), before = rate(2 * days, days); return last == null || before == null ? null : Math.round((last - before) * 100) || 0; };
+      return { market, n, won, predicted: n ? l.reduce((a, b) => a + b.prob, 0) / n : 0, actual: n ? won / n : 0, d1: change(1), d10: change(10) };
+    }).sort((x, y) => y.n - x.n);
+  const fictif = list(sides.fictif, markets);
+  return { fictif, reel: list(sides.reel, fictif.map((r) => r.market)) };
 }
 
-/** Départ du compteur de la nouvelle méthode (paris du PC), demandé par l'utilisateur le 23/12 à 15 h 50. */
-export const PC_COUNT_START = Date.parse('2026-12-23T14:50:00Z');
-
-/** Paris du PC depuis ce départ : combien placés, combien réussis, fictif et réel séparés. */
-export function pcCounter(proposals: Array<{ id: string; createdAt: string; real?: boolean; legs: Array<{ settled?: boolean; won?: boolean }> }>) {
+/** Paris du PC depuis le départ : placés, réussis, et part de réussis parmi les réglés (null si aucun), fictif et réel séparés. */
+export function pcCounter(proposals: Array<{ id: string; createdAt: string; real?: boolean; legs: Array<{ settled?: boolean; won?: boolean; voided?: boolean }> }>) {
   const count = (real: boolean) => {
-    const l = proposals.filter((p) => p.id.startsWith('pc-') && (p.real !== false) === real && Date.parse(p.createdAt) >= PC_COUNT_START);
-    return { placed: l.length, won: l.filter((p) => p.legs.every((x) => x.settled && x.won)).length };
+    const l = proposals.filter((p) => counted(p) && (p.real !== false) === real);
+    const settled = l.filter((p) => p.legs.every((x) => x.settled && !x.voided)), won = settled.filter((p) => p.legs.every((x) => x.won)).length;
+    return { placed: l.length, won, rate: settled.length ? won / settled.length : null };
   };
   return { fictif: count(false), reel: count(true) };
 }
