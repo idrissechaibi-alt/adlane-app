@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
 import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
+import { completerCotes, lireRadar, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
 import { detecterSituations, direSituation, FICHIER as FICHIER_SITUATIONS, lireSituations, photoDirect } from './situations.mjs';
 import { FICHIER as FICHIER_TOUT } from './tout.mjs';
@@ -651,12 +652,12 @@ async function direct() {
     if (apprisLe !== heure) { connus = chargerMatchs(); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
-    const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), cotes = lireDernieres();
+    const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), cotes = lireDernieres(), radar = lireRadar();
     await suivreJoueurs(suivis.filter(([, t]) => !t.done && GRAND(t.match) && t.lastSample && Date.now() - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, home: t.match.home, away: t.match.away })));
     const parisJoueurs = [], calculs = [], prets = [], dejaFaits = lire(DIRECT).slice(-600).map((r) => { const n = r.id.slice(11), i = n.indexOf(' - '); return { quand: r.quand, day: r.id.slice(0, 10), home: n.slice(0, i), away: n.slice(i + 3) }; });
     for (const [k, t] of suivis) {
       const s = t.lastSample; if (t.done || !s || !t.match.home.trim() || !t.match.away.trim()) continue;
-      const id = `${t.day}|${k}`, h = histo.get(id) ?? [], c = cotesDe(cotes, id, s); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
+      const id = `${t.day}|${k}`, h = histo.get(id) ?? [], rd = trouverRadar(radar, t.match, s), c = completerCotes(cotesDe(cotes, id, s), rd); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
       if (Date.now() - Date.parse(s.ts) > 6 * 60_000) continue; // relevé trop vieux : le match a pu changer
       if (c?.decale) continue; // but déjà vu ailleurs : on attend notre propre relevé
       for (const quand of [20, 60]) {
@@ -680,7 +681,8 @@ async function direct() {
       const sits = (Date.now() - Date.parse(s.ts) <= 2 * 60_000 && s.side ? detecterSituations(h.slice(0, -1).filter((y) => y.side && s.minute - y.minute <= 12).map(photoDirect), photoDirect(s), situations) : []).filter((d) => { const k = `${id}|situation ${d.g.r}|${d.eq}`; if (s.minute - (schemasVus.get(k) ?? -99) < 10) return false; schemasVus.set(k, s.minute); return true; });
       for (const d of sits) { const texte = direSituation(d, [t.match.home, t.match.away]), f = situationsVues.get(id) ?? []; f.push({ minute: s.minute, texte }); situationsVues.set(id, f); fs.appendFileSync(path.join(OUT, 'situations-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, r: d.g.r, eq: d.eq, obtenu: d.g.obtenu, habituel: d.g.habituel, si: d.g.si }) + '\n'); }
       textes.push(...(situationsVues.get(id) ?? []).filter((r) => s.minute - r.minute <= 5).slice(-3).map((r) => `${r.minute}e : ${r.texte}`));
-      for (const e of prets) if (e.m.id === id) e.schemas = textes;
+      textes.push(...raconterRadar(rd)); // réel et fictif
+      for (const e of prets) if (e.m.id === id) { e.schemas = textes; e.radar = rd; }
       const tr = trancheDe(s), lj = joueursDe(id, s);
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
@@ -688,9 +690,9 @@ async function direct() {
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus).
       const vu = regards.get(id), tranche = trancheDe(s);
       if (!vu || !tranche || vu.n >= 6 || Date.now() - vu.at < 5 * 60_000 || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null); if (!quoi) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
@@ -720,7 +722,7 @@ async function direct() {
     let r;
     try { r = await demander(lot.map((e, i) => decrire(e, i + 1)).join('\n\n')); }
     catch (e) { pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
-    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(lot.find((e) => e.m.id === x.id && e.quand === x.quand)?.quoi ? { quoi: lot.find((e) => e.m.id === x.id && e.quand === x.quand).quoi } : {}) }));
+    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
     // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
     const avec = lot.filter((e) => e.notes?.length);
     if (avec.length) demander(avec.map((e, i) => decrire({ ...e, notes: null }, i + 1)).join('\n\n')).then((s) => fs.appendFileSync(path.join(OUT, 'sans-notes.jsonl'), rattacher(avec, s).map((x) => JSON.stringify({ ...x, at }) + '\n').join(''))).catch((e) => dire(`comparaison sans notes : ${e.message}`));

@@ -149,6 +149,10 @@ Mouvements de cotes (`signaux-cotes.mjs`, test en fictif seulement) : règles fi
 cote monte, baisse, s'enchaîne (3 pas) ou est retirée ; aucun pari n'est changé. Le bilan avec et sans la règle est dans
 `<adlane-server>/pronos/signaux-cotes.json` et dans le journal des pronos. Rien ne passe au réel sans l'accord de l'utilisateur.
 
+Radar Cotes (`radar.mjs`, 24/12, réel et fictif à la demande de l'utilisateur) : lit le fichier local que l'app Radar écrit toutes les
+10 s. Claude reçoit les pics de cotes, la pression des 5 dernières minutes et le schéma de but s'il est confirmé ; les totaux que l'agent
+n'a pas, 1re mi-temps comprise, corrigent nos probabilités. Radar fermé ou relevé de plus d'une minute : les pronos font sans.
+
 Situations qui se répètent (`situations.mjs`, une recherche par jour) : « tant de tirs, corners, attaques ou fautes en 3, 5 ou 10
 minutes » → but, corners, carton ou fautes ensuite ; gardées seulement si elles se confirment sur des matchs jamais regardés.
 
