@@ -291,14 +291,20 @@ export default function EvolutionScreen() {
               {renderRateTitle(title, n.rate)}
               <View style={styles.calibrationStats}>
                 <View style={styles.statItem}>
-                  <Text style={styles.statLabel}>Paris placés</Text>
-                  <Text style={styles.counterValue}>{n.placed}</Text>
+                  <Text style={styles.statLabel}>Paris terminés</Text>
+                  <Text style={styles.counterValue}>{n.settled}</Text>
                 </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statLabel}>Réussis</Text>
                   <Text style={[styles.counterValue, styles.positive]}>{n.won}</Text>
                 </View>
               </View>
+              {([['En attente de résultat', n.placed - n.settled], ['Paris placés', n.placed]] as const).map(([label, value]) => (
+                <View key={label} style={styles.counterRow}>
+                  <Text style={styles.counterRowLabel}>{label}</Text>
+                  <Text style={styles.counterRowValue}>{value}</Text>
+                </View>
+              ))}
             </View>
         ))}
         {renderStatsCards('Fictif', stats.fictif, stats.pc.fictif.rate)}
@@ -754,6 +760,9 @@ const styles = StyleSheet.create({
     padding: 8,
     alignItems: 'center',
   },
+  counterRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#141210', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
+  counterRowLabel: { fontSize: 14, color: '#A39A8C' },
+  counterRowValue: { fontSize: 16, fontWeight: 'bold', color: '#F5EFE6' },
   changeRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 8 },
   changeItem: { width: '24%', backgroundColor: '#141210', borderRadius: 6, padding: 8, alignItems: 'center' },
   rateTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },

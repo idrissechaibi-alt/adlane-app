@@ -85,6 +85,8 @@ interface Seen {
   away: string;
   minute: number;
   score: string;
+  /** Minutes écoulées depuis son dernier relevé : le match a pu avancer d'autant (redémarrage, source muette). */
+  gap?: number;
 }
 
 const firstWord = (n: string) => n.split(' ')[0] ?? '';
@@ -104,10 +106,10 @@ function keyOf(m: { homeTeam: string; awayTeam: string; minute: number; homeGoal
   const score = `${m.homeGoals}-${m.awayGoals}`;
   const candidates: Seen[] = [
     ...seen,
-    ...[...tracked.entries()].filter(([, t]) => !t.done).map(([key, t]) => ({ key, home: t.match.home, away: t.match.away, minute: t.lastMinute, score: '' })),
+    ...[...tracked.entries()].filter(([, t]) => !t.done).map(([key, t]) => ({ key, home: t.match.home, away: t.match.away, minute: t.lastMinute, score: '', gap: (Date.now() - t.lastSampleAt) / 60_000 })),
   ];
   for (const c of candidates) {
-    if (Math.abs(c.minute - m.minute) > 6) continue;
+    if (m.minute < c.minute - 6 || m.minute > c.minute + 6 + (c.gap ?? 0)) continue;
     const ch = normalizeTeamName(c.home);
     const ca = normalizeTeamName(c.away);
     const homeSame = namesLikelyMatch(h, ch);

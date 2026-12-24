@@ -125,12 +125,12 @@ export function marketStats(proposals: StatProposal[], now = Date.now()): { fict
   return { fictif, reel: list(sides.reel, fictif.map((r) => r.market)) };
 }
 
-/** Paris du PC depuis le départ : placés, réussis, et part de réussis parmi les réglés (null si aucun), fictif et réel séparés. */
+/** Paris du PC depuis le départ : placés (= terminés + en attente ; annulés à part), réussis, et part de réussis parmi les terminés (null si aucun), fictif et réel séparés. */
 export function pcCounter(proposals: Array<{ id: string; createdAt: string; real?: boolean; legs: Array<{ settled?: boolean; won?: boolean; voided?: boolean }> }>) {
   const count = (real: boolean) => {
-    const l = proposals.filter((p) => counted(p) && (p.real !== false) === real);
-    const settled = l.filter((p) => p.legs.every((x) => x.settled && !x.voided)), won = settled.filter((p) => p.legs.every((x) => x.won)).length;
-    return { placed: l.length, won, rate: settled.length ? won / settled.length : null };
+    const l = proposals.filter((p) => counted(p) && (p.real !== false) === real && !p.legs.some((x) => x.voided));
+    const settled = l.filter((p) => p.legs.every((x) => x.settled)), won = settled.filter((p) => p.legs.every((x) => x.won)).length;
+    return { placed: l.length, settled: settled.length, won, rate: settled.length ? won / settled.length : null };
   };
   return { fictif: count(false), reel: count(true) };
 }

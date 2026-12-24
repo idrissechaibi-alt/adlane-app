@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_SCHEMAS, ISSUES } from './schemas.mjs';
-import { avecCotes, cotesDe, fondre, lireDernieres } from './cotes-agent.mjs';
+import { avecCotes, cotesDe, fondre, lireDernieres, memeNom } from './cotes-agent.mjs';
 import { direCotes, dossier, film } from './dossier.mjs';
 import { archives, GRAND, habitudes, indexer, lireFiche, lireTableau, raconterTableau } from './tableau.mjs';
 import { direSignatures, FICHIER_SIGNATURES, lireSignatures } from './signatures.mjs';
@@ -265,6 +265,20 @@ const SCHEMA = { type: 'object', required: ['matchs'], properties: { matchs: { t
 // Notes tirées des analyses d'après-match (voir rapports) : la plus récente de chaque équipe, toujours d'un jour ANTÉRIEUR au match.
 const NOTES = path.join(OUT, 'notes.jsonl');
 const memeEquipe = (a, b) => { const x = norm(a), y = norm(b); return x === y || (Math.min(x.length, y.length) >= 6 && (x.includes(y) || y.includes(x))); };
+/**
+ * Un match change parfois de nom en route (« Dodoma Jiji » → « Dodoma Jiji FC ») : la suite et le score final arrivent sous le second
+ * nom. Le premier les reçoit ici, si les deux équipes, l'heure du coup d'envoi (25 min près) et le score collent, sans autre candidat.
+ */
+export function sousAutreNom(ms) {
+  const debut = (m) => { const x = m.s.at(-1); return Date.parse(x.ts) - (x.minute + (x.status === '2H' ? 15 : 0)) * 60_000; };
+  const equipe = (a, b) => memeEquipe(a, b) && memeNom(a, b);
+  return ms.map((m) => {
+    const x = m.s.at(-1); if (m.f || !x) return m;
+    const l = ms.filter((k) => k.f && k.day === m.day && k.s.length && equipe(k.home, m.home) && equipe(k.away, m.away) && k.f.goalsHome >= x.home && k.f.goalsAway >= x.away && Math.abs(debut(k) - debut(m)) <= 25 * 60_000);
+    if (!l.length || new Set(l.map((k) => `${k.f.goalsHome}-${k.f.goalsAway}`)).size > 1) return m;
+    return { ...m, f: l[0].f, s: [...m.s, ...l[0].s].sort((a, b) => a.ts.localeCompare(b.ts)) };
+  });
+}
 export function noteDe(notes, equipe, jour) {
   const l = notes.filter((n) => n.day < jour && Date.parse(jour) - Date.parse(n.day) <= 21 * 86_400_000).flatMap((n) => [[n.home, n.dom], [n.away, n.ext]].filter(([e, t]) => t && memeEquipe(e, equipe)).map(([, t]) => ({ day: n.day, ...t })));
   const d = l.sort((a, b) => b.day.localeCompare(a.day))[0];
@@ -423,6 +437,16 @@ function test() {
   assert.deepEqual([calculerRegles(fb(60, 0.6, 24)).coupes, calculerRegles(fb(60, 0.6, 35)).coupes, calculerRegles(fb(40, 0.6, 5)).coupes], [['btts'], [], []]);
   const finB = { goalsHome: 2, goalsAway: 1, htHome: 1, htAway: 0, cornersHomeFT: 5, cornersAwayFT: 3, foulsFT: 20 }, suiteB = [{ home: 1, away: 0 }, { home: 1, away: 1 }];
   assert.deepEqual([verite('prochain:ext>1-0', finB, 0, suiteB), verite('prochain:dom>1-0', finB, 0, suiteB), verite('prochain:dom>1-1', finB, 0, suiteB), verite('prochain:dom>2-1', finB), verite('prochain:dom>1-0', finB)], [true, false, true, false, null]);
+  const rel = (ts, minute, home, away, status = '2H') => ({ ts: `2026-12-24T${ts}:00Z`, minute, home, away, status }), nomme = (home, away, s, f) => ({ id: `${home}-${away}`, day: '2026-12-24', home, away, s, f });
+  const fini = nomme('Dodoma Jiji FC', 'Young Africans', [rel('19:44', 90, 0, 5)], { goalsHome: 0, goalsAway: 5 }), score = (m, ...l) => sousAutreNom([m, ...l])[0].f?.goalsAway ?? null;
+  assert.deepEqual([
+    score(nomme('Dodoma Jiji', 'Young Africans', [rel('19:14', 60, 0, 2)]), fini), // même match, autre nom
+    score(nomme('Dodoma Jiji', 'Young Africans', [rel('19:14', 60, 1, 2)]), fini), // déjà 1 but : pas ce match
+    score(nomme('Dodoma Jiji', 'Young Africans', [rel('16:14', 60, 0, 2)]), fini), // pas à la même heure
+    score(nomme('Dodoma Jiji (W)', 'Young Africans (W)', [rel('19:14', 60, 0, 2)]), fini), // équipe féminine
+    score(nomme('Hapoel Raanana', 'Young Africans', [rel('19:14', 60, 0, 2)]), nomme('Hapoel Tel Aviv', 'Young Africans', fini.s, fini.f)), // un mot commun ne suffit pas
+    score(nomme('Dodoma Jiji', 'Young Africans', [rel('19:14', 60, 0, 2)]), fini, nomme('Dodoma Jiji SC', 'Young Africans', fini.s, { goalsHome: 0, goalsAway: 4 })), // deux scores possibles
+  ], [5, null, null, null, null, null]);
   assert.deepEqual([verite('mt>1.5', finB), verite('cd>4.5', finB, 2), verite('ce>4.5', finB, 1), verite('fautes>21.5', finB, 9)], [false, true, false, false]);
   const lj = { minute: 40, joueurs: [{ id: 7, nom: 'A', e: 0, min: 900, tirs: 2, tc: 1, cadre: 0.61 }, { id: 8, nom: 'B', e: 1, min: 90, tirs: 0, tc: 0, cadre: 0.64 }, { id: 9, nom: 'C', e: 1, min: 900, tirs: 0, tc: 0, cadre: 0.3 }] }, mj = { id: 'M', league: 'L', home: 'H', away: 'X', score: '0-0' };
   assert.deepEqual([pariJoueur(mj, lj, 5).q, pariJoueur(mj, lj, 5).reel, pariJoueur(mj, lj, 5, { ...REGLES_DEPART, joueurs: true }).reel], ['tc:7>1.5', false, true]);
@@ -596,8 +620,8 @@ async function direct() {
   let sansCotes = [];
   const regler = () => {
     recupererTranches();
-    recents = chargerMatchs(jourUTC(-5));
-    const F = new Map(recents.filter((m) => m.f).map((m) => [m.id, m.f])), S = new Map(recents.map((m) => [m.id, m.s])), deja = new Set(lire(REGLES).map((r) => `${r.id}|${r.quand}`));
+    recents = chargerMatchs(jourUTC(-5)); const finis = sousAutreNom(recents);
+    const F = new Map(finis.filter((m) => m.f).map((m) => [m.id, m.f])), S = new Map(finis.map((m) => [m.id, m.s])), deja = new Set(lire(REGLES).map((r) => `${r.id}|${r.quand}`));
     const neufs = lire(DIRECT).filter((r) => F.has(r.id) && !deja.has(`${r.id}|${r.quand}`)).map((r) => ({ ...r, q: r.q.map((q) => ({ ...q, vrai: verite(q.id, F.get(r.id), q.n0, S.get(r.id)) })) }));
     // Tous les paris en attente, ceux de Claude comme ceux de l'entraînement.
     const F365 = new Map(lireMatchs().slice(-400).map((m) => [m.id, m]));

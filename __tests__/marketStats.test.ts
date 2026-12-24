@@ -24,6 +24,6 @@ test('évolution : 24 h contre les 24 h d’avant, 10 jours contre les 10 d’av
 test('compteur du PC : seulement ses paris, depuis le départ, et la réussite des paris réglés', () => {
   const p = (id, at, real, l) => ({ id, createdAt: at, real, legs: [l] }), ok = { settled: true, won: true }, ko = { settled: true, won: false }, T = '2026-12-24T18:00:00Z';
   expect(pcCounter([
-    p('pc-1', '2026-12-24T16:50:59Z', false, ok), p('x-2', T, false, ok), p('pc-3', T, false, ok), p('pc-4', T, false, ko), p('pc-5', T, false, {}), p('pc-6', T, true, {}),
-  ])).toEqual({ fictif: { placed: 3, won: 1, rate: 0.5 }, reel: { placed: 1, won: 0, rate: null } });
+    p('pc-1', '2026-12-24T16:50:59Z', false, ok), p('x-2', T, false, ok), p('pc-3', T, false, ok), p('pc-4', T, false, ko), p('pc-5', T, false, {}), p('pc-6', T, true, {}), p('pc-7', T, false, { voided: true }),
+  ])).toEqual({ fictif: { placed: 3, settled: 2, won: 1, rate: 0.5 }, reel: { placed: 1, settled: 0, won: 0, rate: null } });
 });
