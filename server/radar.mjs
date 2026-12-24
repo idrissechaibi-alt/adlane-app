@@ -23,8 +23,9 @@ export function completerCotes(c, r) {
 }
 const PARI = { 1: 'victoire domicile', X: 'nul', 2: 'victoire extérieur', '1X': 'domicile ou nul', 12: 'pas de nul', X2: 'extérieur ou nul', Y: 'les deux marquent', N: 'les deux ne marquent pas' };
 export const nomCote = (k) => { const [m, p, l] = k.split('|'), eq = p[1] === '1' ? ' domicile' : p[1] === '2' ? ' extérieur' : ''; return `${PARI[p] ?? (p[0] === 'H' ? `handicap${eq} ${l}` : `${p[0] === 'O' ? 'plus' : 'moins'} de ${l} but(s)${eq}`)}${m === '1' ? ' (1re mi-temps)' : m === '2' ? ' (2e mi-temps)' : ''}`; };
-/** Ce que Claude lit, réel comme fictif : 3 mouvements au plus (totaux de buts d'abord), la pression, et un schéma seulement s'il est confirmé. */
-export function raconterRadar(r, t = Date.now()) {
+/** Ce que Claude lit, réel comme fictif : 3 mouvements au plus (totaux de buts d'abord), la pression, et un schéma seulement s'il est confirmé.
+ *  Les combinés de mouvements confirmés : en fictif seulement (choix de l'utilisateur, 25/12). */
+export function raconterRadar(r, t = Date.now(), fictif = false) {
   if (!r) return []; const total = (s) => /^[M1]\|[OU]\|/.test(s.k), L = [], vus = new Set();
   const pics = [...r.signaux].sort((a, b) => total(b) - total(a) || Math.abs(b.var ?? 0) - Math.abs(a.var ?? 0)).filter((s) => !vus.has(s.k) && vus.add(s.k)).slice(0, 3);
   if (pics.length) L.push(`Mouvements de cotes (10 dernières min) : ${pics.map((s) => `${nomCote(s.k)} ${s.avant ? `${s.avant.toFixed(2)} → ${s.apres.toFixed(2)}` : 'suspendu'} il y a ${Math.max(0, Math.round((t - s.at) / MIN))} min`).join(' ; ')}.`);
@@ -32,6 +33,7 @@ export function raconterRadar(r, t = Date.now()) {
   if (dit.length) L.push(`Depuis le début, 2e source (domicile-extérieur) : ${dit.join(', ')}.`);
   const e = r.elan; if (e?.son) L.push(`Pression sur ${e.min} min (domicile-extérieur) : ${[['son', 'cadrés'], ['soff', 'non cadrés'], ['danger', 'attaques dangereuses'], ['corners', 'corners']].filter(([k]) => e[k]).map(([k, n]) => `${n} ${e[k].join('-')}`).join(', ')}.`);
   if (r.schema) L.push(`Schéma de cotes confirmé sur ${r.schema.n} matchs : but dans les 10 min ${Math.round(100 * r.schema.but)} % au lieu de ${Math.round(100 * r.schema.normal)} % d'habitude.`);
+  if (fictif) for (const c of (r.combines ?? []).slice(0, 2)) L.push(`Combiné de mouvements de cotes confirmé sur ${c.n} matchs : « ${nomCote(c.k)} » passe ${Math.round(100 * c.taux)} fois sur 100, sa cote ${c.cote.toFixed(2)} en exige ${Math.round(100 / c.cote)}.`);
   return L;
 }
 // Avis d'avant-match et analyse du matin (server/matin.ts : recherche web, compositions, absents), grands matchs seulement.
@@ -47,7 +49,7 @@ function test() {
   const t = 1e12, r = { dom: 'Atlético Madrid', ext: 'Sevilla', sec: 1800, score: [1, 0], at: t, cotes: { 'M|O|2.5': 1.9, 'M|U|2.5': 1.9, '1|O|1.5': 3, '1|U|1.5': 1.35, 'M|O|3': 2 }, elan: { min: 5, son: [2, 0], danger: [9, 2] }, schema: { but: 0.45, normal: 0.21, n: 62 }, signaux: [{ type: 'anomalie', k: 'M|1|', at: t, avant: 2, apres: 1.5, var: -25 }, { type: 'anomalie', k: '1|O|1.5', at: t - 3 * MIN, avant: 3.4, apres: 3, var: -11.8 }, { type: 'blocage', k: 'M|Y|', at: t }] };
   const m = { home: 'Atletico Madrid', away: 'Sevilla' }; assert.equal(trouverRadar([r], m, { home: 1, away: 0, minute: 31 }, t), r); assert.equal(trouverRadar([r], m, { home: 0, away: 0, minute: 31 }, t), null); assert.equal(trouverRadar([r, r], m, { home: 1, away: 0, minute: 31 }, t), null); assert.equal(trouverRadar([r], m, { home: 1, away: 0, minute: 31 }, t + 3 * MIN), null);
   const c = completerCotes({ q: { 'buts>2.5': { p: 0.6 } }, h: 1 }, r); assert.equal(c.q['buts>2.5'].p, 0.6); assert(Math.abs(c.q['mt>1.5'].p - 0.3103) < 1e-3); assert.equal(c.h, 1); assert.equal(c.q['buts>3'], undefined); assert.equal(completerCotes(null, r).q['buts>2.5'].p, 0.5); assert.equal(completerCotes(null, null), null); assert.deepEqual(completerCotes({ decale: true }, r), { decale: true });
-  const l = raconterRadar(r, t); assert.equal(l.length, 3); assert(l[0].startsWith('Mouvements de cotes (10 dernières min) : plus de 1.5 but(s) (1re mi-temps) 3.40 → 3.00 il y a 3 min')); assert(l[0].includes('les deux marquent suspendu')); assert(l[2].includes('45 % au lieu de 21 %')); assert.deepEqual(raconterRadar(null), []); assert(!/undefined|NaN/.test(l.join()));
+  const l = raconterRadar(r, t); assert.equal(l.length, 3); assert(l[0].startsWith('Mouvements de cotes (10 dernières min) : plus de 1.5 but(s) (1re mi-temps) 3.40 → 3.00 il y a 3 min')); assert(l[0].includes('les deux marquent suspendu')); assert(l[2].includes('45 % au lieu de 21 %')); assert.deepEqual(raconterRadar(null), []); { const k = { ...r, combines: [{ nom: 'x', k: 'M|O|1.5', cote: 1.9, taux: 0.62, n: 130 }] }; assert.equal(raconterRadar(k, t).length, 3); assert(raconterRadar(k, t, true)[3].includes('130 matchs : « plus de 1.5 but(s) » passe 62 fois sur 100, sa cote 1.90 en exige 53.')); } assert(!/undefined|NaN/.test(l.join()));
   const g = completerCotes(null, { cotes: { 'M|1|': 2, 'M|X|': 3.4, 'M|2|': 3.8, 'M|X2|': 1.75, 'M|Y|': 1.8, 'M|N|': 1.9, 'M|O1|1.5': 2, 'M|U1|1.5': 1.75 } }).q; assert.deepEqual(Object.keys(g).sort(), ['btts', 'dom', 'dom>1.5', 'ext']); assert.deepEqual(g.dom.c, [2, 1.75]); assert(g.dom.p > 0.46 && g.dom.p < 0.5); assert.deepEqual(g.ext.c, [3.8, null]);
   assert(raconterRadar({ ...r, stats: { danger: [39, 27], poss: [0, 0] } }, t).includes('Depuis le début, 2e source (domicile-extérieur) : attaques dangereuses 39-27.'));
   const sc = { day: '2026-12-26', avis: [{ home: 'Atlético Madrid', away: 'Sevilla', summary_fr: 'S', lineup_fr: 'L', web_fr: '', risks_fr: ['R'] }], analyses: { 1: { result: { match: 'Atlético Madrid - Sevilla', generalAnalysis: 'G' } } } };

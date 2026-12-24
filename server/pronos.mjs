@@ -730,7 +730,7 @@ async function direct() {
       }); etatClaude(true);
     }
     catch (e) { etatClaude(false); pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
-    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
+    const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null, ...(z.combines?.length ? { combines: z.combines.map((c) => c.nom) } : {}) } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
     // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
     const avec = lot.filter((e) => e.notes?.length);
     if (avec.length) demander(avec.map((e, i) => decrire({ ...e, notes: null }, i + 1)).join('\n\n')).then((s) => fs.appendFileSync(path.join(OUT, 'sans-notes.jsonl'), rattacher(avec, s).map((x) => JSON.stringify({ ...x, at }) + '\n').join(''))).catch((e) => dire(`comparaison sans notes : ${e.message}`));
@@ -778,7 +778,7 @@ async function direct() {
       // Formules : un signal fort (une fois par 10 minutes) fait revenir Claude sur le match ; tout est noté pour mesurer ensuite.
       const forts = (GRAND(t.match) && Date.now() - Date.parse(s.ts) <= 2 * 60_000 ? formulesDe(id, s) : []).filter((d) => { const k = `${id}|formule ${d.c} ${d.h}|${d.e}`; if (!d.signal || s.minute - (schemasVus.get(k) ?? -99) < 10) return false; schemasVus.set(k, s.minute); return true; });
       for (const d of forts) fs.appendFileSync(path.join(OUT, 'formules-direct.jsonl'), JSON.stringify({ at: s.ts, id, minute: s.minute, score: `${s.home}-${s.away}`, c: d.c, h: d.h, eq: d.e, habituel: +d.habituel.toFixed(3), attendu: +d.attendu.toFixed(3), effet: d.effet }) + '\n');
-      textes.push(...raconterRadar(rd)); // réel et fictif
+      textes.push(...raconterRadar(rd, Date.now(), !GRAND(t.match))); // réel et fictif ; combinés de cotes : fictif seulement
       for (const e of prets) if (e.m.id === id) { e.schemas = textes; e.radar = rd; }
       const tr = trancheDe(s), lj = joueursDe(id, s);
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
@@ -787,7 +787,7 @@ async function direct() {
       // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus ; matchs réels : aucune limite).
       const vu = regards.get(id), tranche = trancheDe(s);
       if (!vu || !tranche || enVol.has(id) || (!GRAND(t.match) && (vu.n >= 6 || Date.now() - vu.at < 5 * 60_000)) || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (forts.length ? 'formule' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (forts.length ? 'formule' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema || (!GRAND(t.match) && rd?.combines?.length) ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
       const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
     }
