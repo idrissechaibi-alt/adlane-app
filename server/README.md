@@ -159,6 +159,11 @@ sans notes ni avis, pour mesurer s'ils aident.
 Patterns propres à une équipe ou à un joueur (`signatures.mjs`, 24/12, grands championnats) : recherchés chaque jour. Un type d'habitude n'est
 gardé que s'il prédit mieux que la moyenne sur les 30 % de matchs les plus récents, jamais vus (14 sur 35 au premier passage). Claude les lit.
 
+Matchs d'avant nos relevés (`passe.mjs`, 25/12) : 25 000 matchs du 1er janvier au 18 octobre 2026 (ESPN), téléchargés une seule fois dans
+`<adlane-server>/passe.jsonl` (`node passe.mjs --telecharger`). Ils donnent la forme des équipes (buts, tirs cadrés, cartons) dès le premier match
+suivi. Sur 3 850 matchs jamais vus : cartons sûrs réussis 62,1 → 64,4 %, buts un peu plus justes, corners inchangés. Sans le fichier, l'app marche
+comme avant. football-data.co.uk n'est pas utilisé : il interdit les robots et l'entraînement.
+
 Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fiche 365Scores (équipes, joueurs, tirs, faits), plus ESPN,
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.

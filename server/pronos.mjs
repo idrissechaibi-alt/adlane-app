@@ -26,6 +26,7 @@ import { detecterRythme, direRythme, FICHIER as FICHIER_RYTHME, lireRythme } fro
 import { butsFinal, cadresFinal, completer, lecture, lireMatchs, modele, raconter } from './joueurs.mjs';
 import { aRelire, decalage, ouvrir, PAR_BILAN, recoitLecons, SCHEMA as SCHEMA_BILAN, SYSTEME as SYSTEME_BILAN } from './bilans.mjs';
 import assert from 'node:assert/strict';
+import { ajouter, basePasse, cleEquipe, vide } from './passe.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 
 const ROOT = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server');
@@ -76,28 +77,28 @@ export function photo(m, quand) {
 
 // ---------- Forme des équipes
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const GLOB = { b: 2.7, c: 9.5, j: 4 };
+const GLOB = { b: 2.7, c: 9.5, j: 4, t: 4 }; // t : tirs cadrés d'une équipe
 
-/** Forme de chaque équipe AVANT le match : uniquement les matchs des jours précédents, ramenée vers la moyenne quand il y en a peu. */
+/** Forme de chaque équipe AVANT le match : uniquement les matchs des jours précédents (et `base`, d'avant nos relevés), ramenée vers la moyenne quand il y en a peu. */
 const repos = (e, day) => (e.d ? Math.min(14, (Date.parse(day) - Date.parse(e.d)) / 86_400_000) : 7); // jours depuis le dernier match connu
-export function poserForme(ms, aussi = []) {
-  const T = new Map(), L = new Map(), get = (M, k) => { if (!M.has(k)) M.set(k, { n: 0, bp: 0, bc: 0, nc: 0, c: 0, nj: 0, j: 0 }); return M.get(k); };
+export function poserForme(ms, aussi = [], base = basePasse()) {
+  const T = new Map(), L = new Map(), get = (M, k) => { if (!M.has(k)) M.set(k, { ...vide(), ...(M === T ? base.get(k) : null) }); return M.get(k); };
+  const equipes = (m) => [get(T, cleEquipe(m.home, m.league)), get(T, cleEquipe(m.away, m.league))];
   const parJour = Map.groupBy([...ms, ...aussi], (m) => m.day);
   for (const day of [...parJour.keys()].sort()) {
     const l = parJour.get(day);
     for (const m of l) {
-      const g = get(L, m.league), h = get(T, norm(m.home)), a = get(T, norm(m.away)), K = 6;
+      const g = get(L, m.league), [h, a] = equipes(m), K = 6;
       const lb = (g.bp + 15 * GLOB.b) / (g.n + 15), lc = (g.c + 15 * GLOB.c) / (g.nc + 15), lj = (g.j + 15 * GLOB.j) / (g.nj + 15);
-      const r = (s, n, moy) => Math.log((s + K * moy) / (n + K) / moy);
+      const r = (s, n, moy) => Math.log((s + K * moy) / (n + K) / moy), rt = (s, n) => r(s, n, GLOB.t);
       m.lig = { b: Math.log(lb / GLOB.b), c: Math.log(lc / GLOB.c), j: Math.log(lj / GLOB.j) };
-      m.forme = { ha: r(h.bp, h.n, lb / 2), hd: r(h.bc, h.n, lb / 2), aa: r(a.bp, a.n, lb / 2), ad: r(a.bc, a.n, lb / 2), c: r(h.c, h.nc, lc) + r(a.c, a.nc, lc), j: r(h.j, h.nj, lj) + r(a.j, a.nj, lj), n: Math.min(h.n, a.n), rh: repos(h, day), ra: repos(a, day) };
+      m.forme = { ha: r(h.bp, h.n, lb / 2), hd: r(h.bc, h.n, lb / 2), aa: r(a.bp, a.n, lb / 2), ad: r(a.bc, a.n, lb / 2), c: r(h.c, h.nc, lc) + r(a.c, a.nc, lc), j: r(h.j, h.nj, lj) + r(a.j, a.nj, lj), tha: rt(h.tp, h.nt), thd: rt(h.tc, h.nt), taa: rt(a.tp, a.nt), tad: rt(a.tc, a.nt), n: Math.min(h.n, a.n), rh: repos(h, day), ra: repos(a, day) };
     }
     for (const m of l) {
       if (!m.f || (m.s.at(-1)?.minute ?? 0) < 80) continue;
-      const g = get(L, m.league), h = get(T, norm(m.home)), a = get(T, norm(m.away)), t = m.f.goalsHome + m.f.goalsAway;
-      g.n++; g.bp += t; h.n++; h.bp += m.f.goalsHome; h.bc += m.f.goalsAway; a.n++; a.bp += m.f.goalsAway; a.bc += m.f.goalsHome; h.d = a.d = day;
-      if (m.f.cornersFT > 0) for (const o of [g, h, a]) { o.nc++; o.c += m.f.cornersFT; }
-      if (m.f.cardsFT != null) for (const o of [g, h, a]) { o.nj++; o.j += m.f.cardsFT; }
+      const g = get(L, m.league), [h, a] = equipes(m), fin = m.s.at(-1).side;
+      g.n++; g.bp += m.f.goalsHome + m.f.goalsAway; if (m.f.cornersFT > 0) { g.nc++; g.c += m.f.cornersFT; } if (m.f.cardsFT != null) { g.nj++; g.j += m.f.cardsFT; }
+      ajouter(h, a, { b: [m.f.goalsHome, m.f.goalsAway], corners: m.f.cornersFT, cartons: m.f.cardsFT, tc: fin && [fin.h[1], fin.a[1]], day });
     }
   }
 }
@@ -129,13 +130,13 @@ function traitsBase(x, cible, m) {
   const L = Math.log(95 - x.minute);
   if (cible === 'bd' || cible === 'be') {
     const [p, q, e] = cible === 'bd' ? [h, a, x.home - x.away] : [a, h, x.away - x.home];
-    return [1, L, (p[1] / t) * 20, (p[0] / t) * 10, (p[2] / t) * 10, (q[1] / t) * 20, Math.max(-2, Math.min(2, e)), cible === 'bd' ? 1 : 0, Math.min(2, x.reds ?? 0), m.lig.b, ...(cible === 'bd' ? [F.ha, F.ad, poss] : [F.aa, F.hd, -poss])];
+    return [1, L, (p[1] / t) * 20, (p[0] / t) * 10, (p[2] / t) * 10, (q[1] / t) * 20, Math.max(-2, Math.min(2, e)), cible === 'bd' ? 1 : 0, Math.min(2, x.reds ?? 0), m.lig.b, ...(cible === 'bd' ? [F.ha, F.ad, poss, F.tha, F.tad] : [F.aa, F.hd, -poss, F.taa, F.thd])];
   }
   if (cible === 'cd' || cible === 'ce') { const d = cible === 'cd', [p, q] = d ? [h, a] : [a, h], e = d ? x.home - x.away : x.away - x.home; return [1, L, (p[2] / t) * 10, (q[2] / t) * 10, (p[0] / t) * 10, (q[0] / t) * 10, Math.max(-2, Math.min(2, e)), d ? 1 : 0, m.lig.c, F.c, d ? poss : -poss]; }
   if (cible === 'fautes') return [1, L, ((h[4] + a[4]) / t) * 5, ((h[3] + a[3]) / t) * 10, Math.min(2, Math.abs(x.home - x.away)), F.j, m.lig.j];
   if (cible === 'mt') return [1, Math.log(Math.max(1, 48 - x.minute)), ((h[1] + a[1]) / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(3, x.home + x.away), m.lig.b, F.ha + F.aa + F.hd + F.ad];
   const n = cible === 'corners' ? h[2] + a[2] : h[3] + a[3];
-  return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c] : [m.lig.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
+  return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c] : [m.lig.j, F.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
 }
 const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT ?? NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersHomeFT ?? NaN) - x.side.h[2], ce: (m.f.cornersAwayFT ?? NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN })[cible];
 
@@ -403,8 +404,8 @@ function test() {
   assert(Math.abs(plusDe(2.5, 2) - 0.4562) < 1e-3);
   const sm = (minute, home, corners = 2) => ({ ts: String(minute), minute, status: minute > 45 ? '2H' : '1H', home, away: 0, corners, cards: 1, side: { h: [5, 2, corners, 1, 0], a: [1, 0, 0, 0, 0] } });
   const m = { id: '2026-01-01|A - B', day: '2026-01-01', home: 'A', away: 'B', league: 'L', s: [sm(10, 0), sm(20, 0), sm(70, 3)], f: { goalsHome: 3, goalsAway: 0, cornersFT: 9, cardsFT: 4 } };
-  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 12 : c === 'corners' ? 5 : 9).fill(0)]])) };
-  const avant = Array.from({ length: 4 }, (_, i) => ({ ...m, day: `2025-12-0${i + 1}`, s: [sm(85, 3)] })); poserForme(avant, [m]); lirePistes(); pistesLues = [];
+  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 14 : c === 'corners' ? 5 : 10).fill(0)]])) };
+  const avant = Array.from({ length: 4 }, (_, i) => ({ ...m, day: `2025-12-0${i + 1}`, s: [sm(85, 3)] })); poserForme(avant, [m], new Map()); lirePistes(); pistesLues = [];
   assert(m.forme.ha > 0 && m.forme.aa < 0 && m.forme.n === 4 && Math.abs(avant[0].forme.ha) < 1e-9, 'forme : seulement les jours précédents');
   const q = questions(m, x, 20, rep), txt = decrire({ m, x, q, quand: 20 }, 1); assert(decrire({ m, x, q: [{ ...q[0], mv: 'baisse' }], quand: 20 }, 1).endsWith('(cotes : de moins en moins probable)')); assert(!txt.includes('(cotes :'));
   assert(!/70e|3-0|vrai/.test(txt), 'fuite du résultat'); assert.equal(q.find((k) => k.id === 'dom').vrai, true); assert.equal(q.find((k) => k.id === 'btts').vrai, false);
