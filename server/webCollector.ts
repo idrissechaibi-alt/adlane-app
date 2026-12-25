@@ -223,7 +223,7 @@ export async function collectDueSites(): Promise<number> {
   return done;
 }
 
-const sliceCache = new Map<string, { path: string; snapshots: Snapshot[] }>();
+const sliceCache = new Map<string, { path: string; snapshots: Snapshot[]; status: string }>();
 
 /** Publie ce qui a changé (tranche de 10 min par site, réécrite tant qu'elle est en cours). */
 export async function publishWeb(): Promise<boolean> {
@@ -234,7 +234,7 @@ export async function publishWeb(): Promise<boolean> {
   let ok = true;
   for (const [id, st] of states) {
     const site = sites.get(id);
-    if (!site || (st.pending.length === 0 && st.status === 'ok')) continue;
+    if (!site || (st.pending.length === 0 && (st.status === 'ok' || st.status === sliceCache.get(id)?.status))) continue; // site bloqué : dit une fois, pas toutes les 30 s
     const file = `${WEB_DIR}/${id}/${day}/${slice}.json`;
     const prev = sliceCache.get(id);
     // Nouvelle tranche d'un flux identifié : elle commence par l'état complet (chaque tranche se lit seule).
@@ -245,7 +245,7 @@ export async function publishWeb(): Promise<boolean> {
     const body = { id, name: site.name ?? id, slice: `${day} ${slice}`, status: st.status, lastCheckAt: st.lastCheckAt, snapshots };
     const done = await repoPut(file, JSON.stringify(body), `[serveur PC] Web ${id} ${day} ${slice}`).catch(() => false);
     if (done) {
-      sliceCache.set(id, { path: file, snapshots });
+      sliceCache.set(id, { path: file, snapshots, status: body.status });
       st.pending = st.pending.slice(envoyes); // ce qui est arrivé pendant l'envoi reste dans la file
     } else ok = false;
   }
