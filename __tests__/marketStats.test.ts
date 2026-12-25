@@ -20,6 +20,7 @@ test('évolution : 24 h contre les 24 h d’avant, 10 jours contre les 10 d’av
   expect(un([0.5, false], [1.5, true])).toEqual([-100, null]);
   expect(un([0.5, true], [1.5, true], [12, true], [13, false])).toEqual([0, 50]);
   expect(un([5, true], [12, true])).toEqual([null, 0]);
+  expect(un([0.5, true], [0.6, false], [0.7, false], [1.5, true], [1.6, false])).toEqual([-16.67, null]);
 });
 test('compteur du PC : seulement ses paris, depuis le départ, et la réussite des paris réglés', () => {
   const p = (id, at, real, l) => ({ id, createdAt: at, real, legs: [l] }), ok = { settled: true, won: true }, ko = { settled: true, won: false }, T = '2026-12-24T18:00:00Z';

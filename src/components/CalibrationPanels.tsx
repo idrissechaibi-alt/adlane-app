@@ -20,7 +20,7 @@ function Change({ label, d }: { label: string; d: number | null }) {
   return (
     <View style={styles.changeBox}>
       <Text style={styles.boxLabel}>{label}</Text>
-      <Text style={[styles.boxValue, { color }]}>{d == null ? '–' : d > 0 ? `▲ +${d}` : d < 0 ? `▼ −${-d}` : '= stable'}</Text>
+      <Text style={[styles.boxValue, { color }]}>{d == null ? '–' : d === 0 ? '= stable' : `${d > 0 ? '▲ +' : '▼ −'}${Math.abs(d).toFixed(2).replace('.', ',')}%`}</Text>
     </View>
   );
 }
@@ -195,6 +195,6 @@ const styles = StyleSheet.create({
   marketName: { flexShrink: 1, fontSize: 15, fontWeight: 'bold', color: '#F5EFE6' },
   badge: { fontSize: 12, fontWeight: 'bold', borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   changes: { justifyContent: 'center', marginTop: 8 },
-  changeBox: { ...BOX, width: '24%' },
+  changeBox: { ...BOX, width: '32%' },
   empty: { color: '#A39A8C', fontSize: 14, padding: 12 },
 });

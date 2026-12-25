@@ -90,7 +90,7 @@ export interface MarketStat {
   market: string; n: number; won: number;
   /** Moyennes entre 0 et 1 ; 0 sans pari réglé. */
   predicted: number; actual: number;
-  /** Évolution de la réussite en points entiers : dernières 24 h contre les 24 h d'avant, 10 derniers jours contre les 10 d'avant. null : pas de pari dans l'une des deux périodes. */
+  /** Évolution de la réussite, en pour cent à 2 décimales (55 % puis 58,25 % : 3.25) : dernières 24 h contre les 24 h d'avant, 10 derniers jours contre les 10 d'avant. null : pas de pari dans l'une des deux périodes. */
   d1: number | null; d10: number | null;
 }
 type StatProposal = { id: string; createdAt: string; kind?: string; real?: boolean; legs: Array<{ market: string; prob: number; settled?: boolean; won?: boolean; voided?: boolean; fixtureId?: number; selection?: string }> };
@@ -118,7 +118,7 @@ export function marketStats(proposals: StatProposal[], now = Date.now()): { fict
     order.map((market) => {
       const l = m.get(market) ?? [], n = l.length, won = l.filter((b) => b.won).length;
       const rate = (from: number, to: number) => { const w = l.filter((b) => b.at > now - from * DAY && b.at <= now - to * DAY); return w.length ? w.filter((b) => b.won).length / w.length : null; };
-      const change = (days: number) => { const last = rate(days, 0), before = rate(2 * days, days); return last == null || before == null ? null : Math.round((last - before) * 100) || 0; };
+      const change = (days: number) => { const last = rate(days, 0), before = rate(2 * days, days); return last == null || before == null ? null : Math.round((last - before) * 10_000) / 100 || 0; };
       return { market, n, won, predicted: n ? l.reduce((a, b) => a + b.prob, 0) / n : 0, actual: n ? won / n : 0, d1: change(1), d10: change(10) };
     }).sort((x, y) => y.n - x.n);
   const fictif = list(sides.fictif, markets);
