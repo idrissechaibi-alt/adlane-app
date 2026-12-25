@@ -90,6 +90,10 @@ Tout match qui a des statistiques est relu toutes les 30 s (`collector.ts`) ; ch
 `%USERPROFILE%\adlane-server\direct\<jour>.jsonl`. `pronos.mjs` recalcule à chaque tour et rappelle Claude à la 20e, à la 60e, et dès
 qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris au plus par match, un seul par type de pari.
 
+Domination récente (25/12) : la possession des 10 à 20 dernières minutes entre dans le calcul des buts et des corners par équipe
+(`possRecente`, coefficients appris sur nos propres matchs). L'idée vient d'une étude des données ouvertes StatsBomb, réservées à un
+usage non commercial : à revoir avec eux avant toute vente de l'app. Leurs données ne sont jamais dans ce dépôt.
+
 Statistiques : tirs, corners, cartons, fautes, possession, complétés par tout ce que publie 365Scores pour le match (jusqu'à 45 :
 xG, attaques, tirs dans la surface, grosses occasions…, champ `more`). FotMob refuse les robots (403) : ce blocage n'est pas contourné.
 

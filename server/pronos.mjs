@@ -124,15 +124,22 @@ export const valeurPiste = (p, x, c, m) => { const V = variables(x, c, m), v = (
 export function traits(x, cible, m, pistes = lirePistes()) {
   return [...traitsBase(x, cible, m), ...pistes.filter((p) => p.cibles.includes(cible)).map((p) => valeurPiste(p, x, cible, m))];
 }
+/** Domination récente : possession du domicile sur les 10 à 20 dernières minutes, tirée des relevés cumulés ; celle du match si le recul manque. Adoptée le 25/12 (3 973 matchs jamais vus : buts z 2,5, corners par équipe z 2,6). */
+export function possRecente(x) {
+  if (!x.possessionHome) return 50;
+  let r = null; const loin = (s) => Math.abs(x.minute - s.minute - 15);
+  for (const s of x.avant ?? []) if (s.possessionHome && s.minute >= 5 && x.minute - s.minute >= 9 && x.minute - s.minute <= 21 && (!r || loin(s) < loin(r))) r = s;
+  return r ? Math.max(10, Math.min(90, (x.possessionHome * x.minute - r.possessionHome * r.minute) / (x.minute - r.minute))) : x.possessionHome;
+}
 function traitsBase(x, cible, m) {
-  const F = m.forme, poss = ((x.possessionHome || 50) - 50) / 20;
+  const F = m.forme, poss = ((x.possessionHome || 50) - 50) / 20, dom = (possRecente(x) - 50) / 20;
   const [h, a] = [x.side.h, x.side.a], t = Math.max(10, x.minute);
   const L = Math.log(95 - x.minute);
   if (cible === 'bd' || cible === 'be') {
     const [p, q, e] = cible === 'bd' ? [h, a, x.home - x.away] : [a, h, x.away - x.home];
-    return [1, L, (p[1] / t) * 20, (p[0] / t) * 10, (p[2] / t) * 10, (q[1] / t) * 20, Math.max(-2, Math.min(2, e)), cible === 'bd' ? 1 : 0, Math.min(2, x.reds ?? 0), m.lig.b, ...(cible === 'bd' ? [F.ha, F.ad, poss, F.tha, F.tad] : [F.aa, F.hd, -poss, F.taa, F.thd])];
+    return [1, L, (p[1] / t) * 20, (p[0] / t) * 10, (p[2] / t) * 10, (q[1] / t) * 20, Math.max(-2, Math.min(2, e)), cible === 'bd' ? 1 : 0, Math.min(2, x.reds ?? 0), m.lig.b, ...(cible === 'bd' ? [F.ha, F.ad, poss, F.tha, F.tad, dom] : [F.aa, F.hd, -poss, F.taa, F.thd, -dom])];
   }
-  if (cible === 'cd' || cible === 'ce') { const d = cible === 'cd', [p, q] = d ? [h, a] : [a, h], e = d ? x.home - x.away : x.away - x.home; return [1, L, (p[2] / t) * 10, (q[2] / t) * 10, (p[0] / t) * 10, (q[0] / t) * 10, Math.max(-2, Math.min(2, e)), d ? 1 : 0, m.lig.c, F.c, d ? poss : -poss]; }
+  if (cible === 'cd' || cible === 'ce') { const d = cible === 'cd', [p, q] = d ? [h, a] : [a, h], e = d ? x.home - x.away : x.away - x.home; return [1, L, (p[2] / t) * 10, (q[2] / t) * 10, (p[0] / t) * 10, (q[0] / t) * 10, Math.max(-2, Math.min(2, e)), d ? 1 : 0, m.lig.c, F.c, d ? poss : -poss, d ? dom : -dom]; }
   if (cible === 'fautes') return [1, L, ((h[4] + a[4]) / t) * 5, ((h[3] + a[3]) / t) * 10, Math.min(2, Math.abs(x.home - x.away)), F.j, m.lig.j];
   if (cible === 'mt') return [1, Math.log(Math.max(1, 48 - x.minute)), ((h[1] + a[1]) / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(3, x.home + x.away), m.lig.b, F.ha + F.aa + F.hd + F.ad];
   const n = cible === 'corners' ? h[2] + a[2] : h[3] + a[3];
@@ -404,7 +411,7 @@ function test() {
   assert(Math.abs(plusDe(2.5, 2) - 0.4562) < 1e-3);
   const sm = (minute, home, corners = 2) => ({ ts: String(minute), minute, status: minute > 45 ? '2H' : '1H', home, away: 0, corners, cards: 1, side: { h: [5, 2, corners, 1, 0], a: [1, 0, 0, 0, 0] } });
   const m = { id: '2026-01-01|A - B', day: '2026-01-01', home: 'A', away: 'B', league: 'L', s: [sm(10, 0), sm(20, 0), sm(70, 3)], f: { goalsHome: 3, goalsAway: 0, cornersFT: 9, cardsFT: 4 } };
-  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 14 : c === 'corners' ? 5 : 10).fill(0)]])) };
+  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 15 : c === 'corners' ? 5 : c === 'cartons' ? 10 : 11).fill(0)]])) };
   const avant = Array.from({ length: 4 }, (_, i) => ({ ...m, day: `2025-12-0${i + 1}`, s: [sm(85, 3)] })); poserForme(avant, [m], new Map()); lirePistes(); pistesLues = [];
   assert(m.forme.ha > 0 && m.forme.aa < 0 && m.forme.n === 4 && Math.abs(avant[0].forme.ha) < 1e-9, 'forme : seulement les jours précédents');
   const q = questions(m, x, 20, rep), txt = decrire({ m, x, q, quand: 20 }, 1); assert(decrire({ m, x, q: [{ ...q[0], mv: 'baisse' }], quand: 20 }, 1).endsWith('(cotes : de moins en moins probable)')); assert(!txt.includes('(cotes :'));
@@ -428,6 +435,7 @@ function test() {
     assert.deepEqual(l({ reel: false, q: r.q.map((q) => ({ ...q, repere: 0.58, claude: 0.58 })) }), []); // rien d'assez sûr : aucun pari
     assert.deepEqual(l({ reel: false, q: [Q('buts>2.5', 'total_buts', 0.63), Q('btts', 'btts', 0.66), { ...Q('dom', '1X2', 0.9), claude: 0.5 }] }), ['bttso', 'buts>2.5o']); // le plus sûr d'abord ; sans l'accord de Claude, rien
     const aj = [{ marche: 'btts', de: 46, a: 90, etat: 'nul', sens: 'trop haut', etape: 'fictif' }]; assert.ok(!l({ reel: false }, { ...REGLES_DEPART, ajustements: [{ ...aj[0] }, { ...aj[0] }] }).includes('bttso')); }
+  assert.deepEqual([possRecente({ minute: 60, possessionHome: 55, avant: [{ minute: 30, possessionHome: 40 }, { minute: 45, possessionHome: 50 }] }), possRecente({ minute: 12, possessionHome: 61, avant: [] }), possRecente({ minute: 40 })], [70, 61, 50]);
   assert.equal(trancheDe({ minute: 37, status: '1H' }), 40); assert.equal(trancheDe({ minute: 47, status: '2H' }), 50); assert.equal(trancheDe({ minute: 88, status: '2H' }), null);
   assert.deepEqual([10, 30, 40, 50, 70, 80].filter((t) => momentCalcul('M', t)).length, 4); assert.equal(momentCalcul('M', 20), false);
   const xc = { minute: 33, home: 1, away: 0, side: { h: [5, 2, 3, 0, 0], a: [1, 0, 0, 0, 0] } }, qc = [{ id: 'btts', marche: 'btts', texte: '', repere: 0.4, n0: 0 }, { id: 'buts>2.5', marche: 'total_buts', texte: '', repere: 0.66, n0: 1 }, { id: 'dom', marche: '1X2', texte: '', repere: 0.9, n0: 0 }];
