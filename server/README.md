@@ -191,3 +191,7 @@ Ses données viennent de la sauvegarde du téléphone, relue toutes les 10 min, 
 ce qu'on y saisit (cote, pari) reste sur le PC et n'arrive pas sur le téléphone.
 Installation : `cd server/desktop && npm install --legacy-peer-deps && node node_modules/electron/install.js && node build.mjs --installer`
 (copie dans `%USERPROFILE%\adlane-server\bureau`). Ensuite le serveur la reconstruit à chaque mise à jour du code.
+
+## Bilan de chaque match
+
+`bilans.mjs` : Claude relit chaque match terminé (par 8), note la cause des réussites et des erreurs (`pronos/bilans.jsonl`), tient 8 leçons au plus et propose des ajustements (`pronos/ajustements.json`). Un ajustement sert en fictif s'il aurait amélioré les matchs passés, en réel seulement après confirmation sur 40 matchs nouveaux. Les leçons vont à un match fictif sur deux jusqu'à preuve de leur utilité.
