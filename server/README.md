@@ -125,8 +125,8 @@ but au-delà du total des tirs ; la bascule est à suivre (17,8 % contre 14,0 %,
 Planning et Scouting (`matin.ts`) : planning du jour après 1 h du matin (`data/server/planning.json`), analyse de chaque match par
 Claude dès 7 h puis avis d'avant-match à la composition officielle (`data/server/scouting.json`). Le téléphone ne fait qu'afficher.
 
-Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 55 à 67 % (cote 1,50 au moins), tous les
-marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
+Règles des paris (choix du 23/12, `calculerRegles`, état dans `pronos/regles.json`) : fictif de 62 à 67 % (cote 1,50 au moins ; 55 % avant le
+25/12), Claude d'accord à 60 % au moins, le plus sûr d'abord, sans quota : aucun pari plutôt qu'un pari moyen ; tous les marchés ; réel à 60 % au moins et cote 1,40 au moins, puis 1,50 quand les paris fictifs les plus sûrs (62 % et plus) dépassent 65 % sur 200.
 Un marché dont le fictif réussit nettement moins qu'annoncé est coupé en réel et revient seul. Tirs cadrés d'un joueur : fictif d'abord,
 réel après 200 résultats fiables. Buteur : fictif seulement, un par match, à partir de 25 % de chances.
 
@@ -158,6 +158,10 @@ sans notes ni avis, pour mesurer s'ils aident.
 
 Patterns propres à une équipe ou à un joueur (`signatures.mjs`, 24/12, grands championnats) : recherchés chaque jour. Un type d'habitude n'est
 gardé que s'il prédit mieux que la moyenne sur les 30 % de matchs les plus récents, jamais vus (14 sur 35 au premier passage). Claude les lit.
+
+Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fiche 365Scores (équipes, joueurs, tirs, faits), plus ESPN,
+LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
+rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
 Le tableau de chaque match (`tableau.mjs`, 24/12, réel et fictif) : une ligne toutes les 30 s dans `<adlane-server>/tableaux/<jour>/<match>.jsonl`,
 avec toutes les statistiques de toutes les sources, les vraies cotes et, pour un grand match, chaque joueur. Seul ce qui change est écrit, rien

@@ -9,8 +9,9 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { cotesDe, lireDernieres, memeNom } from './cotes-agent.mjs';
+import { cotesDe, lireDernieres, memeNom, relier } from './cotes-agent.mjs';
 import { EQUIPE, JOUEUR } from './dossier.mjs';
+import { VIVES } from './officiels.mjs';
 import { lireRadar, nomCote, trouverRadar } from './radar.mjs';
 
 const RACINE = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server'), TAB = path.join(RACINE, 'tableaux'), FICHES = path.join(TAB, 'fiches');
@@ -31,7 +32,7 @@ export function ligne({ s, rd = null, c = null, m = null }) {
   if (s.possessionHome) noter('s|possession', `${s.possessionHome}-${100 - s.possessionHome}`);
   if (s.reds) noter('s|rouges (total)', s.reds); if (s.adv?.xg != null) noter('s|xG total', s.adv.xg);
   for (const [k, v] of Object.entries({ ...s.more, ...m?.equipe })) noter(`s|${EQUIPE[k] ?? k}`, paire(v));
-  for (const [src, l] of [['e', m?.espn?.equipe], ['l', m?.livescore?.equipe]]) for (const [k, v] of Object.entries(l ?? {})) noter(`${src}|${k}`, paire(v));
+  for (const [src, l] of [['e', m?.espn?.equipe], ['l', m?.livescore?.equipe], ['o', m?.officiel?.equipe]]) for (const [k, v] of Object.entries(l ?? {})) noter(`${src}|${k}`, paire(v));
   for (const [k, v] of Object.entries(rd?.stats ?? {})) if (v?.[0] + v?.[1] > 0) noter(`r|${RADAR[k] ?? k}`, paire(v));
   for (const [k, v] of Object.entries(c?.st ?? {})) if (!d[`r|${k}`]) noter(`r|${k}`, paire(v));
   for (const [k, v] of Object.entries(rd?.cotes ?? {})) if (v > 1) noter(`c|${nomCote(k)}`, v);
@@ -43,8 +44,10 @@ export function ligne({ s, rd = null, c = null, m = null }) {
 export function changes(avant, d, lues) { const r = {}; for (const [k, v] of Object.entries(d)) if (avant[k] !== v) r[k] = v; for (const k in avant) if (avant[k] != null && !(k in d) && lues.some((p) => k.startsWith(p))) r[k] = null; return r; }
 
 // ---------- Ce que Claude lit
-const SOURCES = { s: '', r: 'Radar', e: 'ESPN', l: 'LiveScore', c: 'cotes', a: 'cotes (2e site)' };
+const SOURCES = { s: '', r: 'Radar', e: 'ESPN', l: 'LiveScore', o: 'site officiel', c: 'cotes', a: 'cotes (2e site)' };
 const VOLUME = /^j\|.*\|(touches|passes|passes dernier tiers|passes arrière|longs ballons|ballons perdus|récupérations|passes attendues|buts évités|xG cadrés subis|duels sol|duels aériens|note)$/;
+/** Hors grand match, Claude lit seulement ce qui compte chez les joueurs ; le fichier garde tout. */
+const JOUEUR_COURT = /\|(buts|tirs|cadrés|xG|passes clés|occasions créées)$/;
 function dire(d) {
   const G = new Map(); for (const [k, v] of Object.entries(d)) { const [src, a, b] = k.split('|'), g = src === 'j' ? a : SOURCES[src] ?? src; if (!G.has(g)) G.set(g, []); G.get(g).push(`${b ?? a} ${v ?? 'suspendu'}`); }
   return [...G].map(([g, l]) => `${g ? `[${g}] ` : ''}${l.join(', ')}`).join(' ');
@@ -58,6 +61,8 @@ function rendre(L, serre, net, tout) {
     Object.assign(attente, x.d); const volume = x.m - dernierVolume >= 5 || i === paquets.length - 1, d = {}; if (volume) dernierVolume = x.m;
     for (const [k, v] of Object.entries(attente)) {
       if (!tout && /\|moins de /.test(k)) continue; // le contraire du « plus de », gardé dans le fichier seulement
+      if (!tout && k.startsWith('j|') && !JOUEUR_COURT.test(k)) { delete attente[k]; continue; }
+      if (k.startsWith('o|') && !volume && !VIVES.has(k.slice(2))) continue; // les centaines de détails du site officiel : un point toutes les 5 min
       if (!tout && VOLUME.test(k) && !volume) continue; // passes et touches des joueurs : un point toutes les 5 min
       if (!tout && /^[ca]\|/.test(k) && v && vu[k] && Math.abs(v / vu[k] - 1) < 0.02) continue; // comparé à la dernière valeur écrite : une lente dérive finit par apparaître
       delete attente[k]; if (vu[k] !== v) d[k] = vu[k] = v;
@@ -103,24 +108,31 @@ async function tourner() {
   process.on('disconnect', () => process.exit(0)); // lancé par le serveur : s'arrête avec lui
   const parler = (x) => console.log(new Date().toISOString().slice(0, 19), x);
   await new Promise((ok) => net.createServer().once('error', () => { parler('tableau déjà lancé'); process.exit(0); }).listen(4175, '127.0.0.1', ok)); // verrou : un seul programme écrit
-  const { enCours, lireMatch } = await import('./joueurs.mjs'), etats = new Map(); let pause = 0, dit = '', heure = ''; fs.mkdirSync(FICHES, { recursive: true }); parler('Tableau des matchs démarré');
+  const { enCours, lireMatch } = await import('./joueurs.mjs'), etats = new Map(); let pause = 0, dit = '', heure = '', occupe = false; fs.mkdirSync(FICHES, { recursive: true }); parler('Tableau des matchs démarré');
   for (;;) {
-    const debut = Date.now(); let n = 0; try {
+    const debut = Date.now(); let n = 0, avecFiche = 0; try {
       const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')).filter(([, t]) => !t.done && t.lastSample && t.match.home.trim() && t.match.away.trim() && debut - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, ...t.match, s: t.lastSample }));
       const grands = suivis.filter(GRAND), fiches = new Map();
-      if (grands.length && debut >= pause) try {
-        const vifs = await enCours(); await Promise.all(grands.map(async (g) => { const v = vifs.find((k) => memeNom(k.dom, g.home) && memeNom(k.ext, g.away)) ?? vifs.find((k) => memeNom(k.dom, g.home) || memeNom(k.ext, g.away)); if (!v) return; const m = await lireMatch(v.id); fiches.set(g.id, m); fs.writeFileSync(fiche(g.id) + '.tmp', JSON.stringify({ at: Date.now(), id365: v.id, m })); fs.renameSync(fiche(g.id) + '.tmp', fiche(g.id)); })); dit = '';
+      if (suivis.length && debut >= pause) try {
+        const tous = await enCours(), vifs = tous.filter((k) => k.grand); await Promise.all(grands.map(async (g) => { const v = vifs.find((k) => memeNom(k.dom, g.home) && memeNom(k.ext, g.away)) ?? vifs.find((k) => memeNom(k.dom, g.home) || memeNom(k.ext, g.away)); if (!v) return; const m = await lireMatch(v.id); fiches.set(g.id, m); fs.writeFileSync(fiche(g.id) + '.tmp', JSON.stringify({ at: Date.now(), id365: v.id, m })); fs.renameSync(fiche(g.id) + '.tmp', fiche(g.id)); }));
+        if (!occupe) { // tous les autres matchs : 6 à la fois, 15 secondes au plus, sans jamais retarder le relevé
+          const file = relier(suivis.filter((g) => !GRAND(g)).map((g) => ({ ...g, minute: g.s.minute })), tous.map((k) => ({ ...k, home: k.dom, away: k.ext }))); occupe = true;
+          const lire = async () => { for (let x; (x = file.shift());) try { fiches.set(x.m.id, await lireMatch(x.v.id)); } catch (e) { if (/HTTP (403|429)/.test(e.message)) { file.length = 0; pause = Date.now() + 1_800_000; parler(`fiches : ${e.message}, pause de 30 minutes`); } } };
+          await Promise.race([Promise.all(Array.from({ length: 6 }, lire)).finally(() => { occupe = false; }), new Promise((ok) => setTimeout(ok, 15_000))]);
+        }
+        dit = '';
       } catch (e) { pause = Date.now() + (/HTTP (403|429)/.test(e.message) ? 1_800_000 : 60_000); if (dit !== e.message) parler(`joueurs : ${dit = e.message}`); }
       const radar = lireRadar(), D = lireDernieres(), t = new Date().toISOString();
       for (const g of suivis) {
         if (!etats.has(g.id)) { const e = {}; for (const x of lireTableau(g.id)) Object.assign(e, x.d); etats.set(g.id, e); fs.mkdirSync(path.dirname(fichier(g.id)), { recursive: true }); } // reprise après un redémarrage
         const f = fiches.get(g.id), m = f?.score.join('-') === `${g.s.home}-${g.s.away}` ? f : null, rd = trouverRadar(radar, g, g.s), a = cotesDe(D, g.id, g.s), c = a?.q ? a : null, e = etats.get(g.id);
+        if (m) avecFiche++;
         const d = changes(e, ligne({ s: g.s, rd, c, m }), [rd?.cotes && 'c|', c && 'a|'].filter(Boolean)); Object.assign(e, d);
         fs.appendFileSync(fichier(g.id), JSON.stringify({ t, m: g.s.minute, d }) + '\n'); n++;
       }
       for (const id of etats.keys()) if (!suivis.some((g) => g.id === id)) etats.delete(id);
     } catch (e) { parler(`erreur : ${e.message.slice(0, 200)}`); }
-    if (heure !== (heure = new Date().toISOString().slice(0, 13))) parler(`${n} match(s) relevé(s) en ${Date.now() - debut} ms`);
+    if (heure !== (heure = new Date().toISOString().slice(0, 13))) parler(`${n} match(s) relevé(s), ${avecFiche} avec fiche complète, en ${Date.now() - debut} ms`);
     await new Promise((ok) => setTimeout(ok, Math.max(1000, 30_000 - (Date.now() - debut))));
   }
 }
@@ -131,7 +143,10 @@ function test() {
   assert.deepEqual([d['s|score'], d['s|tirs'], d['s|possession'], d['s|attaques'], d['s|Nouvelle'], d['r|attaques dangereuses'], d['r|penaltys'], d['r|attaques'], d['c|plus de 2.5 but(s)'], d['a|plus de 2.5 but(s)'], d['a|plus de 8.5 corners'], d['e|wonCorners'], d['e|saves'], d['j|dom Saka|passes'], d['j|ext Banc|tirs']], ['1-0', '3-1', '55-45', '22-11', '1-0', '12-5', undefined, '21-11', 1.9, undefined, 1.7, '2-0', undefined, '5/7', undefined]);
   assert.deepEqual(changes({ a: 1, 'c|x': 2, 'a|y': 3 }, { a: 1, b: 2 }, ['c|']), { b: 2, 'c|x': null }); assert.deepEqual(changes({ 'c|x': null }, {}, ['c|']), {});
   const L = [{ t: '1', m: 10, d }, { t: '2', m: 10, d: {} }, { t: '3', m: 11, d: { 's|tirs': '4-1', 'c|plus de 2.5 but(s)': 1.88, 'j|dom Saka|passes': '6/8' } }, { t: '4', m: 12, d: { 'c|plus de 2.5 but(s)': 1.8, 'j|dom Saka|tirs': 3 } }, { t: '5', m: 40, d: { 'c|plus de 2.5 but(s)': null } }], r = raconterTableau(L).split('\n');
-  assert.equal(r[2], '11e | tirs 4-1'); assert.equal(r[3], '12e | [cotes] plus de 2.5 but(s) 1.8 [dom Saka] tirs 3'); assert.equal(r[4], '40e | [dom Saka] passes 6/8 [cotes] plus de 2.5 but(s) suspendu'); assert.equal(r.length, 5); assert.equal(raconterTableau(L, Infinity).split('\n')[2], '11e | tirs 4-1 [cotes] plus de 2.5 but(s) 1.88 [dom Saka] passes 6/8'); assert.equal(raconterTableau([]), '');
+  assert.equal(r[2], '11e | tirs 4-1'); assert.equal(r[3], '12e | [cotes] plus de 2.5 but(s) 1.8 [dom Saka] tirs 3'); assert.equal(r[4], '40e | [cotes] plus de 2.5 but(s) suspendu'); assert.equal(r.length, 5); assert.equal(raconterTableau(L, Infinity).split('\n')[2], '11e | tirs 4-1 [cotes] plus de 2.5 but(s) 1.88 [dom Saka] passes 6/8'); assert.equal(raconterTableau([]), '');
+  const F = [{ t: '1', m: 10, d: ligne({ s, m: { ...m, officiel: { equipe: { xG: [0.4, 0.1], attLfTotal: [2, 0] } } } }) }, { t: '2', m: 11, d: { 'o|xG': '0.5-0.1', 'o|attLfTotal': '3-0' } }, { t: '3', m: 12, d: {} }, { t: '4', m: 13, d: { 's|tirs': '5-1' } }], tf = raconterTableau(F, Infinity).split('\n');
+  assert(tf[1].includes('[site officiel] xG 0.4-0.1, attLfTotal 2-0')); assert(tf[2].includes('xG 0.5-0.1') && !tf[2].includes('attLfTotal')); assert(tf[3].includes('attLfTotal 3-0')); // le détail attend le point suivant, il n'est pas perdu
+  assert(!raconterTableau(F).includes('passes 5/7') && raconterTableau(F).includes('[dom Saka] tirs 2'));
   assert(raconterTableau(Array.from({ length: 180 }, (_, i) => ({ t: String(i).padStart(3, '0'), m: Math.floor(i / 2), d: { 's|attaques': `${i}-0`, 's|passes': `${i * 4}-0` } })), 3500).length < 3700);
   const k = (day, home, away, h, a, m70) => ({ day, home, away, f: { goalsHome: h, goalsAway: a }, s: [{ minute: 45, status: '1H', home: 0, away: 0 }, { minute: 70, status: '2H', home: m70[0], away: m70[1] }, { minute: 90, status: '2H', home: h, away: a, side: { h: [10, 4, 6, 1], a: [8, 2, 3, 2] } }] });
   const A = archives(indexer([k('2026-01-01', 'A', 'B', 2, 1, [1, 1]), k('2026-01-05', 'C', 'A', 3, 0, [3, 0]), k('2026-01-09', 'A', 'B', 9, 9, [9, 9])]), { home: 'A', away: 'B', day: '2026-01-09' });

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { completerFil, direRecent, lireFil, lireLiveScore, recent } from './fil.mjs';
+import { lireOfficiel } from './officiels.mjs';
 import { corriger, FICHIER as TOUT, Habitudes, reunir, signauxDirect } from './tout.mjs';
 import { ajuster } from './pronos.mjs';
 
@@ -159,11 +160,11 @@ export function tendanceCartons(ms) {
 export function modele(ms = lireMatchs()) { const { l, V } = exemples(ms), bons = l.filter((x) => x.eq.every((q) => q.n >= 3)); return bons.length < 2000 ? null : { V, w: apprendre(bons), n: ms.length, ms, base: baseDe(l), cartons: tendanceCartons(ms), ...toutesStats(ms) }; }
 /** Habitudes des équipes et joueurs, et correction par toutes les statistiques (tout.mjs) si elle s'est montrée plus juste. */
 function toutesStats(ms) { let T = null; try { const x = JSON.parse(fs.readFileSync(TOUT, 'utf8')); if (x.adopte) T = x.T; } catch { /* pas encore de recherche */ } if (!T) return { T }; const H = new Habitudes(); for (const m of [...ms].sort((a, b) => a.date.localeCompare(b.date))) H.apprendre(m); return { T, H }; }
-/** Grands matchs en cours chez 365Scores : [{ id, dom, ext }]. */
-export const enCours = async () => ((await lire365('games/current/?sports=1')).games ?? []).filter((g) => GRANDES[g.competitionId] && g.statusGroup === 3).map((g) => ({ id: g.id, dom: g.homeCompetitor.name, ext: g.awayCompetitor.name }));
+/** Matchs en cours chez 365Scores : [{ id, dom, ext, minute, grand }]. */
+export const enCours = async () => ((await lire365('games/current/?sports=1')).games ?? []).filter((g) => g.statusGroup === 3).map((g) => ({ id: g.id, dom: g.homeCompetitor.name, ext: g.awayCompetitor.name, minute: g.gameTime > 0 ? g.gameTime : null, grand: !!GRANDES[g.competitionId] }));
 /** Relevés du match en cours (un toutes les 30 s environ), pour mesurer les variations. */
 const suivis = new Map();
-const pauses = { espn: 0, livescore: 0 };
+const pauses = { espn: 0, livescore: 0, officiel: 0 };
 /** Ce qui a changé depuis le relevé précédent : tout est gardé sur le PC sans recopier 40 joueurs toutes les 30 s. */
 export function changements(a, b) {
   if (!a) return b; const pareil = (x, y) => JSON.stringify(x) === JSON.stringify(y), J = new Map(a.joueurs.map((j) => [j.id, j])), r = { id: b.id, minute: b.minute };
@@ -171,12 +172,13 @@ export function changements(a, b) {
   const j = b.joueurs.filter((x) => !pareil(J.get(x.id), x)); if (j.length) r.joueurs = j;
   return r;
 }
-/** Un grand match en direct : joueurs, équipes et tirs (365Scores), actions et statistiques (ESPN). */
+/** Un match en direct : joueurs, équipes et tirs (365Scores), actions et statistiques (ESPN, LiveScore, site officiel). Chaque source ne répond que si elle suit ce match. */
 export async function lireMatch(id) {
   const [g, st] = await Promise.all([lire365(`game/?gameId=${id}`), lire365(`game/stats/?games=${id}`).catch((e) => { if (/HTTP (403|429)/.test(e.message)) throw e; return null; })]);
   const m = compacter(g.game, st?.statistics ?? null), h = suivis.get(id) ?? [];
   // Une source qui refuse est laissée tranquille 30 min ; les autres continuent.
-  await Promise.all([['espn', lireFil], ['livescore', lireLiveScore]].map(async ([k, lire]) => { if (Date.now() >= pauses[k]) m[k] = await lire(m).catch((e) => { if (/HTTP (403|429)/.test(e.message)) pauses[k] = Date.now() + 1_800_000; return null; }); }));
+  await Promise.all([['espn', lireFil], ['livescore', lireLiveScore], ['officiel', lireOfficiel]].map(async ([k, lire]) => { if (Date.now() >= pauses[k]) m[k] = await lire(m).catch((e) => { if (/HTTP (403|429)/.test(e.message)) pauses[k] = Date.now() + 1_800_000; return null; }); }));
+  if (!GRANDES[m.comp]) return m; // le tableau garde déjà tout ; la mémoire des 10 dernières minutes ne sert qu'aux grands matchs
   const d = path.join(DIR, 'direct'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, `${m.date.slice(0, 10)}.jsonl`), JSON.stringify({ at: new Date().toISOString(), ...changements(h.at(-1), m) }) + '\n');
   m.avant = h.findLast((r) => m.minute - r.minute >= 9 && m.minute - r.minute <= 13) ?? null;
   suivis.set(id, [...h.filter((r) => m.minute - r.minute <= 15), { ...m, avant: null }]);
