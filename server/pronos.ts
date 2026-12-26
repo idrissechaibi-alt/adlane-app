@@ -1,4 +1,4 @@
-// PRONOS DU PC → TÉLÉPHONE. Lance server/pronos.mjs (Claude + calcul), puis publie ses paris dans data/server/pronos/<jour>.json
+// PRONOS DU PC → TÉLÉPHONE. Lance server/pronos.mjs (la formule de l’app), puis publie ses paris dans data/server/pronos/<jour>.json
 // au format de l'app : le téléphone les affiche (src/core/pcPicks.ts), il n'en fabrique plus. Alerte Telegram à chaque
 // nouveau pari réel, et bilan à 23h30. Aucun pari n'est jamais posé.
 import * as fs from 'node:fs';
@@ -63,7 +63,7 @@ function garder(nom: string, fichier: string, args: string[], journal: string): 
   log(`${nom} : lancé.`);
 }
 export function garderPronos(): void {
-  garder('Pronos de Claude', 'pronos.mjs', ['--direct'], 'pronos.log');
+  garder('Pronos', 'pronos.mjs', ['--direct'], 'pronos.log');
   garder('Tableau des matchs', 'tableau.mjs', [], 'tableau.log'); // une ligne toutes les 30 s par match
   garder('Agent des cotes', 'cotes-agent.mjs', [], 'cotes-agent.log'); // autonome, sans Claude
 }

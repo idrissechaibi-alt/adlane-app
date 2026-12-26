@@ -56,7 +56,7 @@ export function tendancesJoueur(ms) {
 function ajouter(f, tete, x, tendances) {
   const v = lire(f), l = v?.matchs ?? [], deja = l.find((m) => m.jour === x.jour); if (deja && (deja.releves > x.releves || JSON.stringify(deja) === JSON.stringify(x))) return false;
   const matchs = [...l.filter((m) => m.jour !== x.jour), x].sort((a, b) => a.jour.localeCompare(b.jour)).slice(-GARDES);
-  ecrire(f, { ...tete, tendances: tendances(matchs), matchs }); return true;
+  ecrire(f, { ...tete, tendances: tendances(matchs), matchs, ...(v?.lectures ? { lectures: v.lectures } : {}) }); return true;
 }
 const rayon = (D, reel) => path.join(D, reel ? 'reel' : 'autres');
 /** Clé de la fiche d'une équipe : en réel, ses différents noms mènent à la même. */
@@ -84,6 +84,12 @@ export function deLArchive(c, ligne, S = []) {
   }
   const f = ligne({ s: { minute: 90, home: c.score[0], away: c.score[1] }, m: { equipe: c.equipe, joueurs: c.joueurs } }), tc = c.tirs.filter((x) => x.r === 'Goal' || x.r === 'Saved'); for (const [id, l] of Map.groupBy(tc, (x) => x.j)) if (noms.has(id)) f[`j|${noms.get(id)}|cadrés`] ??= l.length;
   L.push({ t: '', m: 90, d: f }); return L;
+}
+
+/** Ce que les analyses lues après un match disent d'une équipe (FreeLLM), gardé dans sa fiche réelle : les 15 dernières. */
+export function noterLecture(nom, jour, contre, lecture, D = DOSSIER) {
+  const Ra = rayon(D, true), f = path.join(Ra, 'equipes', `${cleEquipe(Ra, nom)}.json`), v = lire(f) ?? { nom, matchs: [] };
+  ecrire(f, { ...v, lectures: [...(v.lectures ?? []).filter((l) => l.jour !== jour), { jour, contre, ...lecture }].slice(-15) });
 }
 
 // ---------- Ce que Claude lit : jamais le jour même, et deux matchs au moins (un seul match n'est pas une tendance)

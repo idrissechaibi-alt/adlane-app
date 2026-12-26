@@ -6,10 +6,12 @@ marqueurs avancés (xG, touches dans la surface, momentum…), et le résultat f
 tout toutes les 2 min dans `data/server/live/<jour UTC>/` ; le téléphone le rapatrie à chacun de ses réveils (même app
 fermée, `src/core/serverFeed.ts`).
 
-Il lance aussi les **pronos de Claude** (`pronos.mjs`, avec le `claude` installé et connecté sur le PC), les publie dans
+Il lance aussi les **pronos** (`pronos.mjs`), les publie dans
 `data/server/pronos/<jour>.json`, vérifie les résultats, envoie les alertes Telegram des paris réels et le bilan de 23h30.
 Le **téléphone affiche** ces paris (`src/core/pcPicks.ts`). Les mêmes données sont visibles sur le PC, dans l'app desktop
 (`bureau.mjs`, http://127.0.0.1:4173).
+
+**Depuis le 27/12 (choix de l’utilisateur) : Claude ne fait plus aucun prono ni aucune analyse.** La formule de l’app calcule seule, en réel comme en fictif, avec une correction par marché apprise sur tous les paris réglés (`apprendreCorrection`, mémoire commune, dès 200 résultats). `freellm.mjs` interroge à tour de rôle les modèles de FreeLLMAPI (ouvert sur le PC, clé dans `%USERPROFILE%\adlane-server\freellm.key`) pour le Scouting et pour les rapports d’après-match, rangés dans les fiches des équipes (`lectures`). FreeLLM ne calcule aucun pourcentage ; s’il ne répond pas, les pronos continuent. Les passages plus bas qui disent « Claude reçoit / lit » décrivent l’ancien fonctionnement.
 
 Le serveur garde aussi sur le PC une archive quotidienne de toutes les données de l'app (copie de la sauvegarde du
 téléphone + collecte).
@@ -145,7 +147,7 @@ propres résultats dès 200 paris réglés. Mesuré sur 8 344 paris passés : 67
 
 ## Qui décide (26/12)
 
-- Réel : Claude et le calcul à parts égales (corners et cartons : poids appris), puis 20 % de cotes. Claude reçoit tout le match.
+- Réel : la formule seule, puis la correction apprise et 20 % de cotes ; 60 % au moins et cote 1,40 (1,50 après bascule).
 - Fictif : agent autonome, sans Claude : calcul réappris chaque heure, laboratoire quotidien, 5 à 6 moments par match, 4 paris au plus.
 
 ## Agent des cotes (`cotes-agent.mjs`)
@@ -179,8 +181,6 @@ Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fic
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
-Claude d'abord pour le réel (26/12, choix de l'utilisateur) : `marge` (`pronos.mjs`) lit la part utilisée des limites de l'abonnement (`pronos/quota.json`).
-Au-delà de 40 % des 5 h, ou si la semaine est consommée plus vite que le temps, Claude ne sert plus qu'aux matchs réels ; le fictif continue avec le calcul.
 
 Moment des paris (26/12) : chaque pari réglé porte `bascule` (passage du match qui l'a fait gagner ou perdre, `basculeDe` dans `pronos.mjs`). Claude le lit dans le bilan de
 chaque match. 36 recalibrages automatiques (marché × moment) sont mesurés à chaque résultat ; un seul sert s'il est prouvé (`juger`, `bilans.mjs`).
