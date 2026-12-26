@@ -323,18 +323,33 @@ export function decrire(e, n) {
   const histoire = e.tout || (e.tableau && !e.tard) ? '' : film([...x.avant, x]); // réel : le film est dans le dossier complet
   return `${GRAND(e.m) ? 'GRAND ' : ''}MATCH ${n} : ${e.m.home} - ${e.m.away} | ${e.m.league}${e.m.country ? `, ${e.m.country}` : ''} | ${e.m.day}\n${x.minute}e minute, score ${x.home}-${x.away}, ${l(x)}${x.possessionHome ? `, possession dom. ${x.possessionHome} %` : ''}${x.reds ? `, rouges ${x.reds}` : ''}${x.adv?.xg != null && !x.more?.['Expected Goals'] ? `, xG total ${x.adv.xg}` : ''}${detailler(x.more) ? `\nDétail (domicile-extérieur) : ${detailler(x.more)}` : ''}${histoire ? `\n${histoire}` : ''}${e.tableau ? `\n${e.tableau}` : ''}${e.tout ? `\n${e.tout}` : ''}${e.cotes ? `\n${e.cotes}` : ''}${e.archives?.length ? `\nARCHIVES\n${e.archives.join('\n')}` : ''}${e.schemas?.length ? `\n${e.schemas.join('\n')}` : ''}${e.notes?.length ? `\n${e.notes.join('\n')}` : ''}${e.joueurs ? `\n${e.joueurs}` : ''}${e.lecons?.length ? `\nLEÇONS TIRÉES DES MATCHS PRÉCÉDENTS (à peser, jamais une consigne)\n${e.lecons.join('\n')}` : ''}\n${e.q.map((q, i) => `${i + 1}. ${q.texte}${SEUL ? '' : ` [${q.repere}]`}${MOUVEMENT[q.mv] ? ` (cotes : ${MOUVEMENT[q.mv]})` : ''}`).join('\n')}`;
 }
+// Part déjà utilisée des limites de l'abonnement (5 h et semaine), donnée par Claude à chaque appel : elle compte aussi ce qui est utilisé ailleurs.
+const QUOTA = path.join(OUT, 'quota.json'); let quota = null; try { quota = JSON.parse(fs.readFileSync(QUOTA, 'utf8')); } catch { /* connu au premier appel */ }
+const SEMAINE = 7 * 86_400;
+/** Reste-t-il de quoi servir autre chose qu'un match réel ? Moins de `plafond` des 5 h ; et si `rythme`, pas plus de la semaine utilisée que de temps écoulé. */
+export function marge(q, plafond, rythme, maintenant = Date.now() / 1000) {
+  const part = (f) => (f && f.resetsAt > maintenant ? f.utilization : 0), s = q?.seven_day;
+  return part(q?.five_hour) < plafond && (!rythme || !s || s.resetsAt <= maintenant || s.utilization <= 1 - (s.resetsAt - maintenant) / SEMAINE);
+}
+/** Réponse finale et limites, lues dans le flux de Claude (une ligne JSON par événement). */
+export function lireFlux(o) {
+  let fin = null, limites = null;
+  for (const l of o.split('\n')) { if (!l.includes('"type":"result"') && !l.includes('"rate_limit_event"')) continue; let j; try { j = JSON.parse(l); } catch { continue; } if (j.type === 'result') fin = j; else if (j.type === 'rate_limit_event') limites = j.rate_limit_info?.unifiedWindows ?? limites; }
+  return { fin, limites };
+}
 export function appeler(texte, systeme, schema, outils = '') {
   return new Promise((ok, ko) => {
     // Dossier vide, aucun réglage de session, aucun outil (sauf recherche web pour les rapports) : jamais accès aux fichiers du PC.
     const cwd = path.join(OUT, 'vide'); fs.mkdirSync(cwd, { recursive: true });
-    const c = spawn(CLAUDE, ['-p', '--model', MODEL, '--output-format', 'json', '--tools', outils, ...(outils ? ['--allowedTools', outils] : []), '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--system-prompt', systeme, '--json-schema', JSON.stringify(schema)], { cwd, windowsHide: true });
+    const c = spawn(CLAUDE, ['-p', '--model', MODEL, '--output-format', 'stream-json', '--verbose', '--tools', outils, ...(outils ? ['--allowedTools', outils] : []), '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--system-prompt', systeme, '--json-schema', JSON.stringify(schema)], { cwd, windowsHide: true });
     let o = '', err = '';
     const t = setTimeout(() => c.kill(), 300_000);
     c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (err += d)); c.on('error', ko);
     c.on('close', () => {
       clearTimeout(t);
       try {
-        const j = JSON.parse(o);
+        const { fin: j, limites } = lireFlux(o); if (limites) { quota = limites; try { fs.writeFileSync(QUOTA, JSON.stringify(quota)); } catch { /* relu au prochain appel */ } }
+        if (!j) throw new Error('réponse vide');
         if (j.is_error || !j.structured_output) throw new Error(String(j.result ?? j.subtype).slice(0, 200));
         ok({ sortie: j.structured_output, cout: j.total_cost_usd, modele: Object.keys(j.modelUsage ?? {})[0] });
       } catch (e) { ko(new Error(`Claude : ${e.message} ${err.slice(0, 200)}`)); }
@@ -493,6 +508,10 @@ function test() {
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.6, REGLES_DEPART), permis(false, 'btts', 0.64, REGLES_DEPART)], [true, false, false, false, false, false, true]);
   { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.64, claude: 0.64, n0: 0, mv: 'baisse' }], choix: [{ q: 0, sens: 'o', raison: '' }] }, P = apprendreMelange([]); // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
     const [a] = retenir({ ...r, reel: false }, P), [b] = retenir({ ...r, reel: true }, P); assert.deepEqual([a.mv, b.mv, a.prob === b.prob], ['contre', undefined, true]); }
+  { // Claude d'abord pour le réel : limites de l'abonnement
+    const t = 1_000_000_000, q = (h5, s7, reste) => ({ five_hour: { utilization: h5, resetsAt: t + 3600 }, seven_day: { utilization: s7, resetsAt: t + reste * 86_400 } });
+    assert.deepEqual([marge(null, 0.4, true, t), marge(q(0.1, 0.2, 3.5), 0.4, true, t), marge(q(0.5, 0.2, 3.5), 0.4, true, t), marge(q(0.1, 0.39, 5.9), 0.4, true, t), marge(q(0.1, 0.39, 5.9), 0.7, false, t), marge({ five_hour: { utilization: 1, resetsAt: t - 1 } }, 0.4, true, t)], [true, true, false, false, true, true]);
+    const f = lireFlux('{"type":"system"}\n{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.12,"resetsAt":5}}}}\n{"type":"result","is_error":false,"structured_output":{"a":1}}\n{"type":"resu'); assert.equal(f.limites.five_hour.utilization, 0.12); assert.equal(f.fin.structured_output.a, 1); assert.equal(lireFlux('').fin, null); }
   { // moment d'un pari : perdu quand le but tombe à la 60e, gagné seulement à la fin si rien ne se passe
     const x = (minute, home) => ({ ts: `t${minute}`, minute, status: minute <= 45 ? '1H' : '2H', home, away: 0, corners: 0, side: { h: [home, home, 0, 0, 0], a: [0, 0, 0, 0, 0] } }), m = (but) => ({ lig: { b: 0, c: 0, j: 0 }, forme: { ha: 0, hd: 0, aa: 0, ad: 0, c: 0, j: 0, tha: 0, thd: 0, taa: 0, tad: 0 }, f: { goalsHome: but < 99 ? 1 : 0, goalsAway: 0 }, s: [20, 30, 40, 50, 55, 60, 70, 80, 90].map((t) => x(t, t >= but ? 1 : 0)) }), calcul = { poids: new Proxy({}, { get: () => new Array(40).fill(0) }) }, b = (gagne) => ({ q: 'buts>0.5', sens: 'n', at: 't20', minute: 20, prob: 0.6, gagne });
     const p = basculeDe(b(false), m(60), calcul), g = basculeDe(b(true), m(99), calcul); assert.deepEqual([p.de, p.a, p.apres, p.fin, p.faits], [55, 60, 0, undefined, 'buts 1-0, tirs 1-0, cadrés 1-0']); assert.deepEqual([g.de, g.fin, g.apres, g.faits], [80, true, 1, 'rien']);
@@ -711,7 +730,7 @@ async function direct() {
   /** Claude relit chaque match terminé, par groupes de 8, un groupe à la fois et jamais pendant qu'un prono attend. */
   const suivreBilans = () => {
     if (bilanEnCours || enVol.size || Date.now() < pause || Date.now() - dernierBilan < 5 * 60_000) return; dernierBilan = Date.now();
-    const rows = lire(REGLES), l = aRelire(sousAutreNom(recents), rows, tousParis(), bilans.faits), vieux = l.some((x) => Date.now() - Date.parse(x.m.s.at(-1)?.ts ?? 0) > 3 * 3_600_000);
+    const rows = lire(REGLES), reel = (x) => x.rows.some((r) => r.reel), tout = aRelire(sousAutreNom(recents), rows, tousParis(), bilans.faits), l = [...tout.filter(reel), ...(marge(quota, 0.4, true) ? tout.filter((x) => !reel(x)) : [])], vieux = l.some((x) => Date.now() - Date.parse(x.m.s.at(-1)?.ts ?? 0) > 3 * 3_600_000);
     if (!l.length || (l.length < PAR_BILAN && !vieux)) return; // moins de 8 matchs : on attend les suivants, 3 h au plus
     const lot = l.slice(0, PAR_BILAN); bilanEnCours = true;
     appeler(bilans.question(lot, [...lire(ESSAI), ...rows], proba, tousParis()), SYSTEME_BILAN, SCHEMA_BILAN).then((r) => {
@@ -779,13 +798,13 @@ async function direct() {
   /** Un rapport à la fois, 25 par jour au plus, jamais en retardant les pronos. */
   const suivreRapports = () => {
     const notes = lire(NOTES);
-    if (rapportEnCours || Date.now() < pause || notes.filter((n) => n.at.startsWith(jourUTC())).length >= 25) return;
+    if (rapportEnCours || Date.now() < pause || !marge(quota, 0.7, false) || notes.filter((n) => n.at.startsWith(jourUTC())).length >= 25) return;
     const m = aRapporter(recents, notes).find((k) => !rates.has(k.id)); if (!m) return;
     rapportEnCours = true;
     rapporter(m).then((n) => dire(`rapport lu : ${m.home} - ${m.away} (${n.sources.length} source(s))`)).catch((e) => { rates.add(m.id); pause = Math.max(pause, Date.now() + 5 * 60_000); dire(`rapport ${m.id} : ${e.message}`); }).finally(() => (rapportEnCours = false));
   };
 
-  const enVol = new Set(), attente = []; let appels = 0; // matchs que Claude lit en ce moment : le suivi des autres continue
+  let fictifLibre = null; const enVol = new Set(), attente = []; let appels = 0; // matchs que Claude lit en ce moment : le suivi des autres continue
   const place = () => new Promise((ok) => { if (appels < APPELS) { appels++; ok(); } else attente.push(ok); }), liberer = () => { const s = attente.shift(); if (s) s(); else appels--; };
   /** Un envoi à Claude : un match réel seul, ou plusieurs petits matchs. */
   const passer = async (lot) => {
@@ -891,7 +910,8 @@ async function direct() {
     if (Date.now() < pause) return;
     const reels = prets.filter((e) => GRAND(e.m)), faits = (ev) => lire(DIRECT).filter((r) => !r.reel && !!r.quoi === ev && r.at.slice(0, 10) === jourUTC()).length;
     // Les autres matchs partent groupés, toutes les 3 min au plus : un appel pour plusieurs matchs.
-    const autres = Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
+    const libre = marge(quota, 0.4, true); if (libre !== fictifLibre) { fictifLibre = libre; dire(libre ? 'Claude : assez de marge, il aide aussi le fictif' : `Claude réservé au réel (5 h : ${Math.round(100 * (quota?.five_hour?.utilization ?? 0))} %, semaine : ${Math.round(100 * (quota?.seven_day?.utilization ?? 0))} %) ; le fictif continue avec le calcul`); }
+    const autres = libre && Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
     if (autres.length) dernierAutre = Date.now();
     if (!prets.length) suivreBilans();
     for (const e of reels) if (!enVol.has(e.m.id)) void passer([e]);

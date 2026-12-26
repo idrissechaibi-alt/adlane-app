@@ -172,6 +172,9 @@ Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fic
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
+Claude d'abord pour le réel (26/12, choix de l'utilisateur) : `marge` (`pronos.mjs`) lit la part utilisée des limites de l'abonnement (`pronos/quota.json`).
+Au-delà de 40 % des 5 h, ou si la semaine est consommée plus vite que le temps, Claude ne sert plus qu'aux matchs réels ; le fictif continue avec le calcul.
+
 Moment des paris (26/12) : chaque pari réglé porte `bascule` (passage du match qui l'a fait gagner ou perdre, `basculeDe` dans `pronos.mjs`). Claude le lit dans le bilan de
 chaque match. 36 recalibrages automatiques (marché × moment) sont mesurés à chaque résultat ; un seul sert s'il est prouvé (`juger`, `bilans.mjs`).
 
