@@ -3,7 +3,8 @@
 
 import AsyncStorage from '../core/kvStore';
 import React, { useState, useEffect } from 'react';
-import { InteractionManager,
+import { AppState,
+  InteractionManager,
   StyleSheet,
   Text,
   View,
@@ -21,6 +22,7 @@ import { userMarkLineAvailable, userMarkLineUnavailable, userMarkMarketOff, user
 import { liveLegContext, proposalDuplicateKey, withdrawProposal } from '../core/inPlayCombos';
 import { parseLine } from '../core/oddsLearning';
 import { getDailyPlan, checkAndUpdateT90Status, DailyPlan, todayLocalDateString } from '../core/scheduler';
+import { pullPcPicks } from '../core/pcPicks';
 import { pullPcPlan } from '../core/pcScouting';
 import { buildScheduledMatches, ProposedSlip } from '../core/dailyWorkflow';
 import { InPlayProposal, readInPlayProposals } from '../core/learnStore';
@@ -109,9 +111,19 @@ export default function DailyPlanScreen() {
       loadDailyPlan();
       loadInPlayProposals();
     }, 30000);
+    // Retour dans l'app : résultats relus tout de suite.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPicks();
+    });
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
   }, []);
+
+  /** Va chercher les paris et leurs résultats sur le PC, puis les affiche. */
+  const refreshPicks = () => pullPcPicks().catch(() => 0).then(loadInPlayProposals);
 
   const loadPlacedBets = async () => {
     try {
@@ -182,7 +194,7 @@ export default function DailyPlanScreen() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await pullPcPlan();
+      await Promise.all([pullPcPlan(), refreshPicks()]);
       await loadDailyPlan();
     } catch (error) {
       console.error('Erreur refresh:', error);
@@ -194,7 +206,7 @@ export default function DailyPlanScreen() {
   const handleRunMorningScan = async () => {
     setLoading(true);
     try {
-      await pullPcPlan();
+      await Promise.all([pullPcPlan(), refreshPicks()]);
       await loadDailyPlan();
     } catch (error) {
       console.error('Erreur scan matinal:', error);

@@ -6,7 +6,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from './kvStore';
 import { isRunningOnServer } from './serverMode';
 import { getAllBets, getAllCalibrations, getAllLessons, getDailyReports, restoreSnapshot } from '../database/storage';
-import { fetchWithTimeout } from './httpTimeout';
+import { fetchWithTimeout, withDeadline } from './httpTimeout';
 import { learningFileNames, readLearningFile } from './learnStore';
 
 const SYNC_CONFIG_KEY = '@github_data_sync_config';
@@ -190,7 +190,7 @@ export async function fetchRepoJson<T>(repositoryPath: string): Promise<T | null
     );
     if (!response.ok) return null;
 
-    return (await response.json()) as T;
+    return (await withDeadline(response.json())) as T;
   } catch {
     return null;
   }
@@ -208,7 +208,7 @@ export async function fetchRepoText(repositoryPath: string): Promise<string | nu
       { headers: { ...githubHeaders(token), Accept: 'application/vnd.github.v3.raw', 'Cache-Control': 'no-cache' } },
       60_000
     );
-    return response.ok ? await response.text() : null;
+    return response.ok ? await withDeadline(response.text()) : null;
   } catch {
     return null;
   }
@@ -228,7 +228,7 @@ export async function listRepoDir(repositoryPath: string): Promise<Array<{ name:
     );
     if (response.status === 404) return [];
     if (!response.ok) return null;
-    const list = await response.json();
+    const list = await withDeadline(response.json());
     return Array.isArray(list) ? list.map((x: any) => ({ name: x.name, path: x.path, sha: x.sha })) : null;
   } catch {
     return null;
@@ -335,7 +335,7 @@ async function getRemoteFileSha(
     return { sha: null };
   }
 
-  const result = await response.json() as GitHubContentResponse;
+  const result = await withDeadline(response.json()) as GitHubContentResponse;
   if (!response.ok) {
     return { sha: null, message: result.message ?? `Erreur GitHub (${response.status})` };
   }
@@ -353,7 +353,7 @@ async function verifyGitHubAccess(config: GitHubDataSyncConfig, token: string): 
     return null;
   }
 
-  const result = await response.json() as GitHubContentResponse;
+  const result = await withDeadline(response.json()) as GitHubContentResponse;
   return result.message ?? `Erreur GitHub (${response.status})`;
 }
 
@@ -444,7 +444,7 @@ export async function syncDataToGitHub(
         body: JSON.stringify(body),
       }
     );
-    const uploadResult = await uploadResponse.json() as GitHubContentResponse;
+    const uploadResult = await withDeadline(uploadResponse.json()) as GitHubContentResponse;
 
     if (!uploadResponse.ok) {
       return {
@@ -528,7 +528,7 @@ export async function syncDataFromGitHub(): Promise<{
       };
     }
 
-    const payload = await response.json() as SyncPayload;
+    const payload = await withDeadline(response.json()) as SyncPayload;
 
     if (payload.source !== 'APP adlane') {
       return {

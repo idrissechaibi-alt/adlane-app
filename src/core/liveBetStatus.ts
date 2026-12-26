@@ -116,14 +116,16 @@ export async function liveLegVerdict(leg: InPlayProposalLeg, dateKey: string): P
 }
 
 export async function checkLegStatus(leg: InPlayProposalLeg, dateKey: string): Promise<LegStatus> {
+  // Réglé par le PC : son verdict fait foi, sans attendre l'expiration d'un « En cours » gardé en mémoire.
+  if (leg.pc && leg.settled && leg.won != null) return leg.won ? 'won' : 'lost';
   const key = `${dateKey}|${leg.fixtureId}|${leg.market}|${leg.selection}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CHECK_INTERVAL_MS) return hit.status;
 
   let status: LegStatus = 'pending';
   if (leg.pc) {
-    // Pari du PC : son verdict fait foi ; en attendant, seul un résultat déjà certain en cours de match est annoncé.
-    status = leg.settled && leg.won != null ? (leg.won ? 'won' : 'lost') : await liveLegVerdict(leg, dateKey).catch(() => 'pending' as LegStatus);
+    // Pas encore réglé par le PC : seul un résultat déjà certain en cours de match est annoncé.
+    status = await liveLegVerdict(leg, dateKey).catch(() => 'pending' as LegStatus);
     cache.set(key, { at: Date.now(), status });
     return status;
   }

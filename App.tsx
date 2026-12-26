@@ -113,6 +113,7 @@ export default function App() {
       if (state === 'active') {
         releaseScreen();
         keepScreenOn();
+        void runRealFastTick().catch(() => undefined); // résultats du PC tout de suite, pas à la prochaine minute
       }
       if (state !== 'active' || Date.now() - lastUpdateCheck < 15 * 60_000) return;
       lastUpdateCheck = Date.now();

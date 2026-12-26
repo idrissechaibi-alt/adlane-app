@@ -4,6 +4,7 @@ import AsyncStorage from './kvStore';
 import { fetchRepoText, listRepoDir, type ServerHeartbeat } from './gitAutoSync';
 import { InPlayProposal, readInPlayProposals, writeInPlayProposals } from './learnStore';
 import { notifyOnPhone } from './notifications';
+import { withDeadline } from './httpTimeout';
 import { isRunningOnServer } from './serverMode';
 
 export const SERVER_PICKS_DIR = 'data/server/pronos';
@@ -47,7 +48,8 @@ export function pcIndicators({ alive, info }: { alive: boolean; info: ServerHear
 let pulling: Promise<number> | null = null;
 /** Rapatrie les paris du PC (seuls les fichiers modifiés sont relus). Renvoie le nombre de nouveaux paris. */
 export function pullPcPicks(): Promise<number> {
-  pulling ??= pull().finally(() => {
+  // Borné : un passage accroché bloquait tous les suivants jusqu'au redémarrage de l'app (paris « En cours » à vie).
+  pulling ??= withDeadline(pull(), 120_000).finally(() => {
     pulling = null;
   });
   return pulling;

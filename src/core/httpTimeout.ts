@@ -21,3 +21,15 @@ export async function fetchWithTimeout(
     clearTimeout(timeout);
   }
 }
+
+/**
+ * Délai maximal sur une promesse. fetchWithTimeout s'arrête dès les en-têtes reçus : la LECTURE du contenu n'avait aucune
+ * limite. App mise en arrière-plan en plein téléchargement → lecture jamais finie → plus aucun résultat affiché (26/12).
+ */
+export function withDeadline<T>(work: Promise<T>, ms = 60_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`délai de ${ms / 1000} s dépassé`)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}

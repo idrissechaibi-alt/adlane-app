@@ -25,7 +25,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { sendTelegramMessage } from '../core/telegram';
 import { ensureDeltaSamplesLoaded } from '../core/deltaLearning';
 import { getServerStatus } from '../core/gitAutoSync';
-import { pcIndicators } from '../core/pcPicks';
+import { pcIndicators, pullPcPicks } from '../core/pcPicks';
 import { getComboProgress } from '../core/comboTrainer';
 import { getAgentLearningDigest, getAccuracyTrend, AccuracyTrend, buildMarketDayPointsFromPaperBets, buildLearningReport } from '../core/autoLearn';
 import Hero from '../components/Hero';
@@ -152,7 +152,7 @@ export default function EvolutionScreen() {
     };
     const timer = setInterval(refresh, 60_000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+      if (state === 'active') void pullPcPicks().catch(() => 0).then(refresh);
     });
     return () => {
       clearInterval(timer);
