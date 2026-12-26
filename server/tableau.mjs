@@ -11,12 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { cotesDe, lireDernieres, memeNom, relier } from './cotes-agent.mjs';
 import { EQUIPE, JOUEUR } from './dossier.mjs';
+import { ranger } from './fiches.mjs';
 import { VIVES } from './officiels.mjs';
 import { lireRadar, nomCote, trouverRadar } from './radar.mjs';
 
 const RACINE = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server'), TAB = path.join(RACINE, 'tableaux'), FICHES = path.join(TAB, 'fiches');
 const SUIVIS = path.join(process.env.ADLANE_DATA_DIR || path.join(RACINE, 'data'), 'app-adlane', 'kv', '_40server_5Ftracked');
-const sur = (id) => id.slice(11).replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 120), fichier = (id) => path.join(TAB, id.slice(0, 10), `${sur(id)}.jsonl`), fiche = (id) => path.join(FICHES, `${id.slice(0, 10)}_${sur(id)}.json`);
+export const nomFichier = (id) => path.join(id.slice(0, 10), `${sur(id)}.jsonl`);
+const sur = (id) => id.slice(11).replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 120), fichier = (id) => path.join(TAB, nomFichier(id)), fiche = (id) => path.join(FICHES, `${id.slice(0, 10)}_${sur(id)}.json`);
 export const GRAND = (m) => m.real && !/rfef|group|segunda|\b2\b|northern|gulf/i.test(m.league);
 
 // ---------- Une ligne : { « source|colonne » : valeur }
@@ -108,10 +110,10 @@ async function tourner() {
   process.on('disconnect', () => process.exit(0)); // lancé par le serveur : s'arrête avec lui
   const parler = (x) => console.log(new Date().toISOString().slice(0, 19), x);
   await new Promise((ok) => net.createServer().once('error', () => { parler('tableau déjà lancé'); process.exit(0); }).listen(4175, '127.0.0.1', ok)); // verrou : un seul programme écrit
-  const { enCours, lireMatch } = await import('./joueurs.mjs'), etats = new Map(); let pause = 0, dit = '', heure = '', occupe = false; fs.mkdirSync(FICHES, { recursive: true }); parler('Tableau des matchs démarré');
+  const { enCours, lireMatch } = await import('./joueurs.mjs'), etats = new Map(), ranges = new Set(); let pause = 0, dit = '', heure = '', occupe = false; fs.mkdirSync(FICHES, { recursive: true }); parler('Tableau des matchs démarré');
   for (;;) {
     const debut = Date.now(); let n = 0, avecFiche = 0; try {
-      const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')).filter(([, t]) => !t.done && t.lastSample && t.match.home.trim() && t.match.away.trim() && debut - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, ...t.match, s: t.lastSample }));
+      const tousSuivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), suivis = tousSuivis.filter(([, t]) => !t.done && t.lastSample && t.match.home.trim() && t.match.away.trim() && debut - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, ...t.match, s: t.lastSample }));
       const grands = suivis.filter(GRAND), fiches = new Map();
       if (suivis.length && debut >= pause) try {
         const tous = await enCours(), vifs = tous.filter((k) => k.grand); await Promise.all(grands.map(async (g) => { const v = vifs.find((k) => memeNom(k.dom, g.home) && memeNom(k.ext, g.away)) ?? vifs.find((k) => memeNom(k.dom, g.home) || memeNom(k.ext, g.away)); if (!v) return; const m = await lireMatch(v.id); fiches.set(g.id, m); fs.writeFileSync(fiche(g.id) + '.tmp', JSON.stringify({ at: Date.now(), id365: v.id, m })); fs.renameSync(fiche(g.id) + '.tmp', fiche(g.id)); }));
@@ -131,6 +133,8 @@ async function tourner() {
         fs.appendFileSync(fichier(g.id), JSON.stringify({ t, m: g.s.minute, d }) + '\n'); n++;
       }
       for (const id of etats.keys()) if (!suivis.some((g) => g.id === id)) etats.delete(id);
+      // Match fini : ses tendances vont dans les fiches des deux équipes et de leurs joueurs ; trois par tour, pour ne jamais retarder un relevé.
+      for (const [k, x] of tousSuivis.filter(([k, x]) => x.done && x.match.home.trim() && x.match.away.trim() && !ranges.has(`${x.day}|${k}`)).slice(0, 3)) { const id = `${x.day}|${k}`; ranges.add(id); try { const w = ranger({ jour: x.day, ...x.match }, lireTableau(id)); if (w) parler(`${k} : ${w} fiche(s) équipe et joueurs mises à jour`); } catch (e) { parler(`fiches de ${k} : ${e.message.slice(0, 150)}`); } }
     } catch (e) { parler(`erreur : ${e.message.slice(0, 200)}`); }
     if (heure !== (heure = new Date().toISOString().slice(0, 13))) parler(`${n} match(s) relevé(s), ${avecFiche} avec fiche complète, en ${Date.now() - debut} ms`);
     await new Promise((ok) => setTimeout(ok, Math.max(1000, 30_000 - (Date.now() - debut))));

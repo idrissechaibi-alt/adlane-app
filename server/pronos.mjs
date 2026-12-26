@@ -16,6 +16,7 @@ import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_
 import { avecCotes, cotesDe, fondre, lireDernieres, memeNom } from './cotes-agent.mjs';
 import { direCotes, dossier, film } from './dossier.mjs';
 import { archives, GRAND, habitudes, indexer, lireFiche, lireTableau, raconterTableau } from './tableau.mjs';
+import { direFiches } from './fiches.mjs';
 import { direSignatures, FICHIER_SIGNATURES, lireSignatures } from './signatures.mjs';
 import { avantMatch, completerCotes, lireRadar, lireScouting, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
@@ -765,7 +766,7 @@ async function direct() {
     for (const e of lot) if (recoitLecons(e.m.id, GRAND(e.m), bilans.e.essai)) e.lecons = bilans.e.lecons;
     for (const e of lot) { // le tableau de tout le match, les cotes et les archives des équipes ; grand match : en plus chaque tir, chaque fait et les habitudes des joueurs
       const L = lireTableau(e.m.id, new Date(Date.parse(e.x.ts) + 60_000).toISOString()), g = GRAND(e.m); e.lignes = L; e.tableau = raconterTableau(L, g ? Infinity : 12_000); e.tard = L[0]?.m > 8; e.cotes = direCotes(e.c);
-      e.archives = [...archives(index, e.m), g && habitudes(fiches.get(e.m.id)?.m, M365?.V), g && direSignatures(signatures, fiches.get(e.m.id)?.m)].filter(Boolean); if (g) { e.tout = toutDe(e.m.id, e.x); const f = direFormules(formulesDe(e.m.id, e.x), [e.m.home, e.m.away]); if (f) e.archives.push(f); }
+      e.archives = [...archives(index, e.m), ...direFiches(e.m), g && habitudes(fiches.get(e.m.id)?.m, M365?.V), g && direSignatures(signatures, fiches.get(e.m.id)?.m)].filter(Boolean); if (g) { e.tout = toutDe(e.m.id, e.x); const f = direFormules(formulesDe(e.m.id, e.x), [e.m.home, e.m.away]); if (f) e.archives.push(f); }
     }
     for (const e of lot) { const k = `${e.m.id}|${e.quand}`; essais.set(k, (essais.get(k) ?? 0) + 1); }
     let r;
