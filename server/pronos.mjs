@@ -735,10 +735,10 @@ async function direct() {
     dire(`${neufs.length} match(s) réglé(s) ; poids ${montrer(w)}`);
     bilans.remesurer(lire(REGLES), lire(ESSAI), proba); R.ajustements = bilans.e.ajustements;
   };
-  /** Claude relit chaque match terminé, par groupes de 8, un groupe à la fois et jamais pendant qu'un prono attend. */
+  /** Claude relit chaque match réel terminé (réel seulement : crédits), par groupes de 8, un groupe à la fois et jamais pendant qu'un prono attend. */
   const suivreBilans = () => {
     if (bilanEnCours || enVol.size || Date.now() < pause || Date.now() - dernierBilan < 5 * 60_000) return; dernierBilan = Date.now();
-    const rows = lire(REGLES), reel = (x) => x.rows.some((r) => r.reel), tout = aRelire(sousAutreNom(recents), rows, tousParis(), bilans.faits), l = [...tout.filter(reel), ...(marge(quota, 0.4, true) ? tout.filter((x) => !reel(x)) : [])], vieux = l.some((x) => Date.now() - Date.parse(x.m.s.at(-1)?.ts ?? 0) > 3 * 3_600_000);
+    const rows = lire(REGLES), l = aRelire(sousAutreNom(recents), rows, tousParis(), bilans.faits).filter((x) => x.rows.some((r) => r.reel)), vieux = l.some((x) => Date.now() - Date.parse(x.m.s.at(-1)?.ts ?? 0) > 3 * 3_600_000);
     if (!l.length || (l.length < PAR_BILAN && !vieux)) return; // moins de 8 matchs : on attend les suivants, 3 h au plus
     const lot = l.slice(0, PAR_BILAN); bilanEnCours = true;
     appeler(bilans.question(lot, [...lire(ESSAI), ...rows], proba, tousParis()), SYSTEME_BILAN, SCHEMA_BILAN).then((r) => {
@@ -836,9 +836,6 @@ async function direct() {
     }
     catch (e) { etatClaude(false); pause = Date.now() + 10 * 60_000; for (const e of lot) essais.delete(`${e.m.id}|${e.quand}`); return dire(`Claude indisponible, nouvel essai dans 10 min : ${e.message}`); }
     const at = new Date().toISOString(), rows = rattacher(lot, r).map((x) => ({ ...x, at, ...(lot.find((e) => e.m.id === x.id)?.lecons?.length ? { lecons: true } : {}), ...(({ quoi, radar: z } = {}) => ({ ...(quoi ? { quoi } : {}), ...(z ? { radar: { pr: z.pr, pics: z.signaux.length, schema: z.schema?.nom ?? null, ...(z.combines?.length ? { combines: z.combines.map((c) => c.nom) } : {}) } } : {}) }))(lot.find((e) => e.m.id === x.id && e.quand === x.quand)) }));
-    // Matchs avec notes : même question posée sans les notes, pour mesurer si les rapports aident vraiment.
-    const avec = lot.filter((e) => e.notes?.length);
-    if (avec.length) demander(avec.map((e, i) => decrire({ ...e, notes: null }, i + 1)).join('\n\n')).then((s) => fs.appendFileSync(path.join(OUT, 'sans-notes.jsonl'), rattacher(avec, s).map((x) => JSON.stringify({ ...x, at }) + '\n').join(''))).catch((e) => dire(`comparaison sans notes : ${e.message}`));
     fs.appendFileSync(DIRECT, rows.map((x) => JSON.stringify(x) + '\n').join('')); for (const x of rows) vus.add(`${x.id}|${x.quand}`);
     for (const e of lot) regards.set(e.m.id, { at: Date.now(), x: e.x, n: (regards.get(e.m.id)?.n ?? 0) + 1 });
     const paris = limiter(rows.flatMap((x) => retenir(x, w, R)), [...new Set(rows.map((x) => x.id.slice(0, 10)))].flatMap(lireParis));

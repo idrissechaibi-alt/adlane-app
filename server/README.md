@@ -165,8 +165,7 @@ Radar Cotes (`radar.mjs`, 24/12, réel et fictif à la demande de l'utilisateur)
 10 s. Claude reçoit les pics de cotes, la pression des 5 dernières minutes et le schéma de but s'il est confirmé ; les totaux que l'agent
 n'a pas, 1re mi-temps comprise, corrigent nos probabilités. Radar fermé ou relevé de plus d'une minute : les pronos font sans.
 Depuis le 24/12 au soir (« utilise tout ») : aussi victoire, les deux marquent et buts par équipe du Radar, ses stats depuis le début, le
-sens des cotes de l'agent, et l'avis d'avant-match / l'analyse du matin (grands matchs). `sans-notes.jsonl` garde la même question posée
-sans notes ni avis, pour mesurer s'ils aident.
+sens des cotes de l'agent, et l'avis d'avant-match / l'analyse du matin (grands matchs). Claude ne sert qu'aux matchs réels, bilans compris, et jamais deux fois pour la même question (26/12).
 
 Patterns propres à une équipe ou à un joueur (`signatures.mjs`, 24/12, grands championnats) : recherchés chaque jour. Un type d'habitude n'est
 gardé que s'il prédit mieux que la moyenne sur les 30 % de matchs les plus récents, jamais vus (14 sur 35 au premier passage). Claude les lit.
@@ -228,4 +227,4 @@ Installation : `cd server/desktop && npm install --legacy-peer-deps && node node
 
 ## Bilan de chaque match
 
-`bilans.mjs` : Claude relit chaque match terminé (par 8), note la cause des réussites et des erreurs (`pronos/bilans.jsonl`), tient 8 leçons au plus et propose des ajustements (`pronos/ajustements.json`). Un ajustement sert en fictif s'il aurait amélioré les matchs passés, en réel seulement après confirmation sur 40 matchs nouveaux. Les leçons vont à un match fictif sur deux jusqu'à preuve de leur utilité.
+`bilans.mjs` : Claude relit chaque match réel terminé (par 8), note la cause des réussites et des erreurs (`pronos/bilans.jsonl`), tient 8 leçons au plus et propose des ajustements (`pronos/ajustements.json`). Un ajustement sert en fictif s'il aurait amélioré les matchs passés, en réel seulement après confirmation sur 40 matchs nouveaux. Les leçons vont à un match fictif sur deux jusqu'à preuve de leur utilité.
