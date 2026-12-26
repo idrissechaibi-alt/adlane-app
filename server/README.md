@@ -143,13 +143,18 @@ Le calcul parie seul (sans Claude) sur chaque match suivi qui n'est pas « réel
 chaque fois, dans la limite des 4 par match. Règlement toutes les 15 min, calcul réappris chaque heure, probabilités corrigées sur ses
 propres résultats dès 200 paris réglés. Mesuré sur 8 344 paris passés : 67,9 % annoncés, 67,7 % obtenus.
 
+## Qui décide (26/12)
+
+- Réel : Claude et le calcul à parts égales (corners et cartons : poids appris), puis 20 % de cotes. Claude reçoit tout le match.
+- Fictif : agent autonome, sans Claude : calcul réappris chaque heure, laboratoire quotidien, 5 à 6 moments par match, 4 paris au plus.
+
 ## Agent des cotes (`cotes-agent.mjs`)
 
 Programme autonome, sans Claude, lancé par le serveur : toutes les 30 s il lit les cotes publiques des matchs suivis et les écrit
 dans `<adlane-server>/cotes/agent/` (`dernieres.json` pour les pronos, un journal par jour). Lecture seule : aucun compte, aucun
 pari. Les sites sont dans `<adlane-server>/cotes-agent.json` (hors dépôt) ; un site qui refuse les robots est laissé tranquille.
-La marge est retirée, les sites sont comparés, et la probabilité finale suit à 90 % les cotes, à 10 % la nôtre : sur 408 matchs de
-novembre jamais vus, les cotes étaient nettement plus justes que notre calcul (z 4,8). Chaque règlement refait la comparaison ;
+La marge est retirée, les sites sont comparés, et la probabilité finale suit à 20 % les cotes, à 80 % la nôtre
+(choix de l'utilisateur, 26/12 ; 90 % avant). Rejoué sur 151 matchs réglés : réussite des paris inchangée, erreur 0,2096 → 0,2129. Chaque règlement refait la comparaison ;
 une famille de marchés où les cotes se trompent nettement plus que nous n'est plus corrigée par elles.
 
 Mouvements de cotes (`signaux-cotes.mjs`, test en fictif seulement) : règles fixes, sans apprentissage. Chaque pari fictif note si sa

@@ -386,7 +386,9 @@ const famille = (q) => (q.marche === 'corners' || q.marche === 'cartons' ? q.mar
 /** Poids [biais, Claude, repère] de chaque famille, appris sur des résultats passés ; au départ, moitié-moitié. */
 export const apprendreMelange = (rows) => Object.fromEntries(['buts', 'corners', 'cartons'].map((f) => [f, apprendrePoids(rows.filter((q) => famille(q) === f))]));
 const apprendrePoids = (rows) => (rows.length < 100 ? [0, 0.5, 0.5] : ajuster(rows.map((r) => [1, lgt(r.claude), lgt(r.repere)]), rows.map((r) => (r.vrai ? 1 : 0)), { logistique: true, l2: 25, prior: [0, 0.5, 0.5] }));
-export const melanger = (P, q) => { const w = P[famille(q)]; return sig(w[0] + w[1] * lgt(q.claude) + w[2] * lgt(q.repere)); };
+/** Réel (choix de l'utilisateur, 26/12) : Claude, qui y voit tout le match, compte autant que le calcul ; corners et cartons gardent les poids appris (Claude s'y trompe plus). */
+const POIDS_REEL = [0, 0.5, 0.5];
+export const melanger = (P, q, reel = false) => { const w = reel && famille(q) === 'buts' ? POIDS_REEL : P[famille(q)]; return sig(w[0] + w[1] * lgt(q.claude) + w[2] * lgt(q.repere)); };
 /** Cotes contre nous, sur les résultats réglés : une famille où elles se trompent nettement plus (z ≤ -2, 200 questions au moins) n'est plus corrigée par elles. */
 export function jugerCotes(rows, w) {
   const r = {}; for (const f of ['buts', 'corners', 'cartons']) { const l = rows.filter((q) => q.pc && q.vrai != null && famille(q) === f); if (!l.length) continue; let s = 0, v = 0, nous = 0, cotes = 0; for (const q of l) { const a = (melanger(w, q) - q.vrai) ** 2, b = (q.pc - q.vrai) ** 2; nous += a; cotes += b; s += a - b; v += (a - b) ** 2; } r[f] = { n: l.length, nous: +(nous / l.length).toFixed(4), cotes: +(cotes / l.length).toFixed(4), coupe: l.length >= 200 && s / Math.sqrt(v || 1) <= -2 }; } return r;
@@ -405,7 +407,7 @@ export function bilan(rows) {
   for (const r of rows) {
     const d = r.id.slice(0, 10);
     if (d !== jour) { passe.push(...attente); attente = []; w = apprendreMelange(passe); jour = d; } // jamais le jour même
-    const L = r.q.map((q) => ({ ...q, mix: melanger(w, q) })); attente.push(...r.q.filter((q) => !q.vide)); g.push({ L, r });
+    const L = r.q.map((q) => ({ ...q, mix: melanger(w, q, r.reel) })); attente.push(...r.q.filter((q) => !q.vide)); g.push({ L, r });
   }
   const moy = (a, f) => a.reduce((s, x) => s + f(x), 0) / (a.length || 1), y = (q) => (q.vrai ? 1 : 0);
   const Q = g.map((x) => x.L.filter((q) => !q.vide)), brier = (k) => (a) => moy(a, (q) => (q[k] - y(q)) ** 2), t = Q.flat();
@@ -481,10 +483,10 @@ function test() {
     const aj = [{ marche: 'btts', de: 46, a: 90, etat: 'nul', sens: 'trop haut', etape: 'fictif' }]; assert.ok(!l({ reel: false }, { ...REGLES_DEPART, ajustements: [{ ...aj[0] }, { ...aj[0] }] }).includes('bttso')); }
   assert.deepEqual([possRecente({ minute: 60, possessionHome: 55, avant: [{ minute: 30, possessionHome: 40 }, { minute: 45, possessionHome: 50 }] }), possRecente({ minute: 12, possessionHome: 61, avant: [] }), possRecente({ minute: 40 })], [70, 61, 50]);
   assert.equal(trancheDe({ minute: 37, status: '1H' }), 40); assert.equal(trancheDe({ minute: 47, status: '2H' }), 50); assert.equal(trancheDe({ minute: 88, status: '2H' }), null);
-  assert.deepEqual([10, 30, 40, 50, 70, 80].filter((t) => momentCalcul('M', t)).length, 4); assert.equal(momentCalcul('M', 20), false);
+  assert([5, 6].includes([10, 20, 30, 40, 50, 60, 70, 80].filter((t) => momentCalcul('M', t)).length)); assert.equal(momentCalcul('M', 25), false);
   const xc = { minute: 33, home: 1, away: 0, side: { h: [5, 2, 3, 0, 0], a: [1, 0, 0, 0, 0] } }, qc = [{ id: 'btts', marche: 'btts', texte: '', repere: 0.4, n0: 0 }, { id: 'buts>2.5', marche: 'total_buts', texte: '', repere: 0.66, n0: 1 }, { id: 'dom', marche: '1X2', texte: '', repere: 0.9, n0: 0 }];
   assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1]).q, 'buts>2.5'); assert.equal(pariCalcul({ id: 'M' }, xc, qc, [0, 1], [{ q: 'buts>1.5' }]), null); // le suivant est à 0,60 : pas assez sûr
-  const qk = [{ ...qc[1], pc: 0.63, cote: [1.58, 2.3] }], pk = pariCalcul({ id: 'M' }, xc, qk, [0, 1]); assert.deepEqual([pk.sens, pk.cote, pk.prob < 0.65], ['o', 1.58, true]); // les cotes corrigent le calcul
+  const qk = [{ ...qc[1], pc: 0.63, cote: [1.58, 2.3] }], pk = pariCalcul({ id: 'M' }, xc, qk, [0, 1]); assert.deepEqual([pk.sens, pk.cote, pk.prob < 0.66], ['o', 1.58, true]); // les cotes corrigent le calcul
   assert.equal(pariCalcul({ id: 'M' }, xc, [{ ...qk[0], cote: [1.45, 2.6] }], [0, 1]), null); // cote réelle sous 1,50 : refusé
   assert.equal(pariCalcul({ id: 'M' }, xc, [{ ...qk[0], repere: 0.36, pc: 0.36, cote: [2.4, 1.55] }], [0, 1]).cote, 1.55);
   assert.deepEqual(jugerCotes(Array.from({ length: 300 }, (_, i) => ({ marche: 'btts', claude: 0.7, repere: 0.7, pc: 0.3, vrai: i % 10 < 7 })), apprendreMelange([])).buts.coupe, true);
@@ -528,7 +530,7 @@ function test() {
     const v = (q, reste = {}) => retenir({ id: 'J|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', reel: true, choix: [], q, ...reste }, P).map((b) => `${b.q} ${b.sens} ${b.cote}`);
     assert.deepEqual(v([Q('corners>8.5', 0.66, 0.6, 0.65, [1.45, 2.6])]), ['corners>8.5 o 1.45']); // avis de Claude, sans qu'il l'ait choisi
     assert.deepEqual(v([Q('corners>8.5', 0.3, 0.35, 0.45, [2.1, 1.7])]), ['corners>8.5 n 1.7']); // cote élevée, Claude et le calcul d'accord
-    assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], []]); // cote sous 1,40 ; calcul pas d'accord ; cotes nettement contre
+    assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], ['corners>8.5 o 2.3']]); // cote sous 1,40 ; calcul pas d'accord ; cotes contre : elles ne décident plus seules
     const btts = [Q('btts', 0.66, 0.66, 0.65, [1.45, 2.6]), Q('ext>0.5', 0.66, 0.66, 0.65, [1.45, 2.6])]; assert.deepEqual([v(btts).length, v(btts, { score: '1-0' })], [2, ['ext>0.5 o 1.45']]);
     const sans = { choix: [{ q: 0, sens: 'o', raison: '' }] }, f = { ...Q('fautes>20.5', 0.66, 0.66), marche: 'fautes' }; assert.deepEqual([v([f], sans).length, v([f, Q('corners>8.5', 0.5, 0.5, 0.5, [1.9, 1.9])], sans).length], [1, 0]); } // pas de cote sur ce pari alors que le site en donne : refusé
   console.log('tests bons');
@@ -554,8 +556,6 @@ async function rapporter(m) {
 // ---------- Direct
 const DIRECT = path.join(OUT, 'direct.jsonl'), REGLES = path.join(OUT, 'direct-regles.jsonl'), PARIS = path.join(OUT, 'paris');
 const SUIVIS = path.join(process.env.ADLANE_DATA_DIR || path.join(ROOT, 'data'), 'app-adlane', 'kv', '_40server_5Ftracked');
-const AUTRES_PAR_JOUR = Number(process.env.PRONOS_AUTRES || 200); // matchs non « réels », pour l'apprentissage (limite l'usage de l'abonnement)
-const EVENEMENTS_PAR_JOUR = Number(process.env.PRONOS_EVENEMENTS || 100); // en plus : passages déclenchés par un but, un rouge ou une domination
 /** Heure du dernier résultat final écrit par le collecteur (hier ou aujourd'hui). */
 const finalsLe = () => Math.max(0, ...[-1, 0].map((d) => { try { return fs.statSync(path.join(FINALS, `${jourUTC(d)}.jsonl`)).mtimeMs; } catch { return 0; } }));
 const jourUTC = (d = 0) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
@@ -606,7 +606,7 @@ const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fond
 export const permisReel = (q, sens, p, R = REGLES_DEPART) => { const v = (z) => (sens === 'o' ? z : 1 - z), c = q.cote?.[sens === 'o' ? 0 : 1]; return c >= (R.bascule ? 1.5 : 1.4) && !R.coupes.includes(q.marche) && v(q.claude) >= 0.6 && (p >= 0.6 || (c >= 1.6 && p >= 0.5 && v(q.repere) >= 0.6)); };
 /** Un pari retenu : choix de Claude dont la probabilité corrigée respecte les règles. */
 export function retenir(r, w, R = REGLES_DEPART) {
-  const notre = (q) => { const d = decalage(R.ajustements ?? [], r, q), p = melanger(w, q); return corriger(d ? sig(lgt(p) + d) : p, q, R); };
+  const notre = (q) => { const d = decalage(R.ajustements ?? [], r, q), p = melanger(w, q, r.reel); return corriger(d ? sig(lgt(p) + d) : p, q, R); };
   // Fictif : ses choix et ses autres avis passent le même seuil, le plus sûr d'abord, trois au plus. Rien n'est ajouté pour faire du nombre.
   const autres = r.q.flatMap((q, i) => ['o', 'n'].map((sens) => { const s = (v) => (sens === 'o' ? v : 1 - v); return { q: i, sens, claude: s(q.claude), p: s(notre(q)) }; })).filter((c) => c.claude >= ACCORD && !r.choix.some((d) => d.q === c.q)).map((c) => ({ ...c, raison: `Claude estime cette issue à ${Math.round(100 * c.claude)} %.`, avis: true }));
   const types = new Set(), sur = (c) => { const m = notre(r.q[c.q]); return c.sens === 'o' ? m : 1 - m; }, accord = (c) => (c.sens === 'o' ? r.q[c.q].claude : 1 - r.q[c.q].claude) >= ACCORD; let n = 0;
@@ -632,7 +632,7 @@ export function evenement(h, vu) {
 }
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // ---------- Entraînement fictif non-stop : le calcul parie seul (sans Claude, donc sans limite d'abonnement) sur chaque match suivi.
-const MOMENTS_CALCUL = [10, 30, 40, 50, 70, 80]; // la 20e et la 60e restent à Claude
+const MOMENTS_CALCUL = [10, 20, 30, 40, 50, 60, 70, 80];
 /** Quatre moments par match, répartis entre les matchs : Claude garde toujours au moins quatre des huit paris. */
 export const momentCalcul = (id, tranche) => { const i = MOMENTS_CALCUL.indexOf(tranche); return i >= 0 && i % 3 !== hash(id) % 3; };
 /** Correction [biais, pente] apprise sur les paris du calcul déjà réglés ; aucune avant 200 résultats. */
@@ -669,7 +669,7 @@ async function direct() {
   process.on('disconnect', () => process.exit(0)); // lancé par le serveur : s'arrête avec lui
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
-  let recents = [], rates = new Set(), rep, w, connus, index = new Map(), apprisLe = '', dernierRegle = 0, dernierRapide = 0, finalsVus = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
+  let recents = [], rates = new Set(), rep, w, connus, index = new Map(), apprisLe = '', dernierRegle = 0, dernierRapide = 0, finalsVus = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
   let mesuresRythme = lireRythme(); const situationsVues = new Map(), rythmesVus = new Map(); // match → changements de rythme signalés
   let schemas = lireSchemas(); const schemasVus = new Map(); // `match|schéma|équipe` → dernière minute signalée
   let situations = lireSituations(); // situations confirmées (situations.mjs)
@@ -812,7 +812,7 @@ async function direct() {
     rapporter(m).then((n) => dire(`rapport lu : ${m.home} - ${m.away} (${n.sources.length} source(s))`)).catch((e) => { rates.add(m.id); pause = Math.max(pause, Date.now() + 5 * 60_000); dire(`rapport ${m.id} : ${e.message}`); }).finally(() => (rapportEnCours = false));
   };
 
-  let fictifLibre = null; const enVol = new Set(), attente = []; let appels = 0; // matchs que Claude lit en ce moment : le suivi des autres continue
+  const enVol = new Set(), attente = []; let appels = 0; // matchs que Claude lit en ce moment : le suivi des autres continue
   const place = () => new Promise((ok) => { if (appels < APPELS) { appels++; ok(); } else attente.push(ok); }), liberer = () => { const s = attente.shift(); if (s) s(); else appels--; };
   /** Un envoi à Claude : un match réel seul, ou plusieurs petits matchs. */
   const passer = async (lot) => {
@@ -861,7 +861,7 @@ async function direct() {
       const id = `${t.day}|${k}`, h = histo.get(id) ?? relire(id).filter((y) => y.ts < s.ts), rd = trouverRadar(radar, t.match, s), c = completerCotes(cotesDe(cotes, id, s), rd); if (c?.st) s.att = c.st; if (h.at(-1)?.ts !== s.ts) { h.push(s); if (h.length > 400) h.shift(); } histo.set(id, h);
       if (Date.now() - Date.parse(s.ts) > 6 * 60_000) continue; // relevé trop vieux : le match a pu changer
       if (c?.decale) continue; // but déjà vu ailleurs : on attend notre propre relevé
-      for (const quand of [20, 60]) {
+      for (const quand of GRAND(t.match) ? [20, 60] : []) { // Claude : matchs réels seulement ; le fictif est tenu par l'agent autonome (`calculs`)
         if (vus.has(`${id}|${quand}`) || (essais.get(`${id}|${quand}`) ?? 0) >= 2) continue; // 2 essais au plus par moment
         const m = { id, day: t.day, ...t.match, s: [s] }, x = photo(m, quand); if (!x) continue;
         poserForme(connus.filter((k) => k.day < t.day), [m]);
@@ -891,10 +891,10 @@ async function direct() {
       if (lj && tr && GRAND(t.match)) { const g = { id, league: t.match.league, home: t.match.home, away: t.match.away, score: lj.score }; for (const b of [pariJoueur(g, lj.l, lj.id365, R), pariButeur(g, lj.l, lj.id365)]) if (b) parisJoueurs.push({ ...b, at: new Date().toISOString() }); }
       const vides = !s.side || s.side.h[0] + s.side.a[0] === 0; // aucun tir : statistiques absentes de la source
       if (!vides && !GRAND(t.match) && tr && momentCalcul(id, tr) && !calculVus.has(`${id}|${tr}`) && Date.now() - Date.parse(s.ts) <= 2 * 60_000) calculs.push({ m: { id, day: t.day, ...t.match, s: [s] }, x: { ...s, avant: h.slice(0, -1) }, tr, c });
-      // Entre ces deux moments : Claude revient sur le match dès qu'il se passe quelque chose (5 min d'écart, 6 passages au plus ; matchs réels : aucune limite).
+      // Entre ces deux moments : Claude revient sur le match réel dès qu'il se passe quelque chose, sans limite.
       const vu = regards.get(id), tranche = trancheDe(s);
-      if (!vu || !tranche || enVol.has(id) || (!GRAND(t.match) && (vu.n >= 6 || Date.now() - vu.at < 5 * 60_000)) || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
-      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.some((d) => GRAND(t.match) || d.type === 'bascule') ? 'rythme' : null) ?? (forts.length ? 'formule' : null) ?? (GRAND(t.match) && sits.length ? 'situation' : null) ?? (rd?.schema || (!GRAND(t.match) && rd?.combines?.length) ? 'radar' : null); if (!quoi) continue;
+      if (!GRAND(t.match) || !vu || !tranche || enVol.has(id) || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
+      const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.length ? 'rythme' : null) ?? (forts.length ? 'formule' : null) ?? (sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
       const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
     }
@@ -916,14 +916,8 @@ async function direct() {
       if (neufs.length) dire(`entraînement : ${neufs.length} pari(s) fictif(s) sur ${calculs.length} match(s)${f.length ? ` ; bilan ${f.filter((b) => b.gagne).length}/${f.length}, annoncé ${Math.round((100 * f.reduce((a, b) => a + b.prob, 0)) / f.length)} %` : ''}`);
     }
     if (Date.now() < pause) return;
-    const reels = prets.filter((e) => GRAND(e.m)), faits = (ev) => lire(DIRECT).filter((r) => !r.reel && !!r.quoi === ev && r.at.slice(0, 10) === jourUTC()).length;
-    // Les autres matchs partent groupés, toutes les 3 min au plus : un appel pour plusieurs matchs.
-    const libre = marge(quota, 0.4, true); if (libre !== fictifLibre) { fictifLibre = libre; dire(libre ? 'Claude : assez de marge, il aide aussi le fictif' : `Claude réservé au réel (5 h : ${Math.round(100 * (quota?.five_hour?.utilization ?? 0))} %, semaine : ${Math.round(100 * (quota?.seven_day?.utilization ?? 0))} %) ; le fictif continue avec le calcul`); }
-    const autres = libre && Date.now() - dernierAutre > 180_000 ? [false, true].flatMap((ev) => prets.filter((e) => !GRAND(e.m) && !!e.quoi === ev).slice(0, Math.max(0, (ev ? EVENEMENTS_PAR_JOUR : AUTRES_PAR_JOUR) - faits(ev)))) : [];
-    if (autres.length) dernierAutre = Date.now();
     if (!prets.length) suivreBilans();
-    for (const e of reels) if (!enVol.has(e.m.id)) void passer([e]);
-    const petits = autres.filter((e) => !enVol.has(e.m.id)).slice(0, PAR_APPEL); for (const g of [true, false]) { const l = petits.filter((e) => recoitLecons(e.m.id, false, bilans.e.essai) === g); if (l.length) void passer(l); } // avec et sans leçons : jamais dans le même envoi
+    for (const e of prets) if (!enVol.has(e.m.id)) void passer([e]);
   };
   dire(`Pronos de Claude démarrés (${SEUL ? 'Claude seul' : 'Claude + calcul'})`);
   for (;;) { try { await tour(); } catch (e) { dire(`erreur : ${e.message.slice(0, 200)}`); } await new Promise((ok) => setTimeout(ok, 30_000)); }

@@ -61,8 +61,10 @@ export function cotesDe(D, id, s, maintenant = Date.now()) {
   const c = D[id]; if (!c || maintenant - Date.parse(c.at) > 120_000) return null; const [h, a] = c.score.split('-').map(Number);
   if (h === s.home && a === s.away) return c; return h + a > s.home + s.away ? { decale: true } : null;
 }
-// Poids [nous, cotes] mesurés sur 408 matchs de novembre jamais vus : 0,05 et 1,04 (z 4,8 en faveur des cotes). Nous gardons un dixième.
-export const fondre = (nous, cotes) => sig(0.1 * lgt(Math.min(0.98, Math.max(0.02, nous))) + 0.9 * lgt(cotes));
+// Choix de l'utilisateur (26/12) : les cotes ne pèsent plus que 20 % (90 % avant). Rejoué sur 151 matchs réglés : erreur 0,2129 au lieu de 0,2096, réussite des
+// paris inchangée (62 %). Sur 408 matchs de novembre les cotes seules étaient plus justes que l'ancien calcul (z 4,8) : à revoir si la réussite baisse.
+const POIDS_COTES = 0.2;
+export const fondre = (nous, cotes) => sig((1 - POIDS_COTES) * lgt(Math.min(0.98, Math.max(0.02, nous))) + POIDS_COTES * lgt(cotes));
 /** Ajoute à chaque question la probabilité des cotes (`pc`), la cote réellement proposée [oui, non] et son mouvement (`mv`, noté pour le test fictif). */
 export const avecCotes = (q, c, x = null) => (c?.q ? q.map((k) => { const mv = x && etatCote(c.h, k, x); return { ...k, ...(c.q[k.id] ? { pc: c.q[k.id].p, ...(c.q[k.id].c ? { cote: c.q[k.id].c } : {}) } : {}), ...(mv ? { mv } : {}) }; }) : q);
 
@@ -154,7 +156,7 @@ function test() {
   const at = '2026-01-01T00:00:00Z', t = Date.parse(at) + 60_000, D = { M: { at, score: '1-0', q: {} } }; assert.equal(cotesDe(D, 'M', { home: 1, away: 0 }, t), D.M); assert.deepEqual(cotesDe(D, 'M', { home: 0, away: 0 }, t), { decale: true }); assert.equal(cotesDe(D, 'M', { home: 1, away: 1 }, t), null); assert.equal(cotesDe(D, 'M', { home: 1, away: 0 }, t + 90_000), null);
   assert(!permis('User-agent: *\nDisallow: /', '/a')); assert(permis('User-agent: X\nDisallow: /\n\nUser-agent: *\nDisallow: /*game=*', '/service-api/a?id=3')); assert(!permis('User-agent: *\nDisallow: /*game=*', '/a?game=3')); assert(permis('User-agent: *\nDisallow: /\nAllow: /a', '/a'));
   assert.equal(relier([{ id: 1, home: 'Ayr', away: 'Morton', minute: 70 }], [{ home: 'Ayr United', away: 'Greenock Morton', minute: 72 }, { home: 'Ayr', away: 'Morton', minute: 5 }]).length, 1);
-  assert(Math.abs(fondre(0.5, 0.7) - 0.682) < 0.005); assert.equal(avecCotes([{ id: 'x' }, { id: 'a' }], { q: { a: { p: 0.6, c: [1.6, 2.3] } } })[1].cote[0], 1.6);
+  assert(Math.abs(fondre(0.5, 0.7) - 0.542) < 0.005); assert.equal(avecCotes([{ id: 'x' }, { id: 'a' }], { q: { a: { p: 0.6, c: [1.6, 2.3] } } })[1].cote[0], 1.6);
   console.log('agent des cotes : tests bons');
 }
 if (path.basename(process.argv[1] ?? '') === 'cotes-agent.mjs') {
