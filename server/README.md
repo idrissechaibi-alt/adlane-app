@@ -93,6 +93,9 @@ qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris 
 Domination récente (25/12) : la possession des 10 à 20 dernières minutes entre dans le calcul des buts et des corners par équipe
 (`possRecente`, coefficients appris sur nos propres matchs). L'idée vient d'une étude des données ouvertes StatsBomb, réservées à un
 usage non commercial : à revoir avec eux avant toute vente de l'app. Leurs données ne sont jamais dans ce dépôt.
+Corners (26/12) : la dispersion mesurée (matchs à très peu ou beaucoup de corners) et les habitudes de corners des deux équipes sont de
+nouveau dans le calcul. Matchs jamais vus depuis le 8/12, paris annoncés entre 62 et 67 % : corners par équipe 62,4 → 64,3 % de réussite,
+total 63,8 → 64,1 %. Compteur encore à 0 après la pause : aucun pari corners, la source ne les compte pas.
 
 Statistiques : tirs, corners, cartons, fautes, possession, complétés par tout ce que publie 365Scores pour le match (jusqu'à 45 :
 xG, attaques, tirs dans la surface, grosses occasions…, champ `more`). FotMob refuse les robots (403) : ce blocage n'est pas contourné.

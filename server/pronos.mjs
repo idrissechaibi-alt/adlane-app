@@ -147,9 +147,9 @@ function traitsBase(x, cible, m) {
   if (cible === 'fautes') return [1, L, ((h[4] + a[4]) / t) * 5, ((h[3] + a[3]) / t) * 10, Math.min(2, Math.abs(x.home - x.away)), F.j, m.lig.j];
   if (cible === 'mt') return [1, Math.log(Math.max(1, 48 - x.minute)), ((h[1] + a[1]) / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(3, x.home + x.away), m.lig.b, F.ha + F.aa + F.hd + F.ad];
   const n = cible === 'corners' ? h[2] + a[2] : h[3] + a[3];
-  return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c] : [m.lig.j, F.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
+  return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c, F.c] : [m.lig.j, F.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
 }
-const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT ?? NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersHomeFT ?? NaN) - x.side.h[2], ce: (m.f.cornersAwayFT ?? NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN })[cible];
+const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT || NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersFT ? m.f.cornersHomeFT ?? NaN : NaN) - x.side.h[2], ce: (m.f.cornersFT ? m.f.cornersAwayFT ?? NaN : NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN })[cible];
 
 function resoudre(A, b) {
   const n = b.length, M = A.map((r, i) => [...r, b[i]]);
@@ -180,16 +180,21 @@ export function ajuster(X, y, { logistique = false, l2 = 1, prior = null } = {})
 }
 export function apprendreRepere(matchs) {
   const finis = matchs.filter((m) => m.f && (m.s.at(-1)?.minute ?? 0) >= 80);
-  const poids = {};
+  const poids = {}, disp = {};
   for (const quand of Object.keys(TRANCHES).map(Number)) for (const c of [...BUTS, ...TOTAUX, ...AUTRES]) {
     const X = [], y = [];
     for (const m of finis) { const x = photo(m, quand); if (!x) continue; const r = reste(m, x, c); if (!(r >= 0)) continue; X.push(traits(x, c, m)); y.push(r); }
-    poids[`${quand}:${c}`] = X.length > 200 ? ajuster(X, y) : null;
+    const w = poids[`${quand}:${c}`] = X.length > 200 ? ajuster(X, y) : null;
+    if (w && DISPERSES.includes(c)) disp[`${quand}:${c}`] = Math.max(1, X.reduce((t, v, n) => { const l = Math.exp(v.reduce((u, z, i) => u + z * w[i], 0)); return t + Math.min(20, (y[n] - l) ** 2 / l); }, 0) / X.length);
   }
-  return { poids, n: finis.length };
+  return { poids, disp, n: finis.length };
 }
 const pois = (l, k) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
-const plusDe = (l, n) => { let s = 0; for (let k = 0; k <= n; k++) s += pois(l, k); return 1 - s; }; // P(X > n)
+/** P(X > n). `f` : variance / moyenne ; au-dessus de 1, loi binomiale négative (même moyenne, matchs extrêmes plus fréquents). */
+const plusDe = (l, n, f = 1) => { let s = 0, p = f > 1 ? f ** (-l / (f - 1)) : Math.exp(-l); for (let k = 0; k <= n; k++) { s += p; p *= f > 1 ? ((l / (f - 1) + k) / (k + 1)) * ((f - 1) / f) : l / (k + 1); } return 1 - s; };
+/** Corners : la dispersion est mesurée à l'apprentissage (perdue lors du passage au PC, remise le 26/12). Sans elle, « plus de » était annoncé 68,3 % pour 66,1 % réels ;
+ *  avec elle 67,2 % pour 67,9 % (matchs jamais vus depuis le 8/12, z 3,0 ; par équipe z 6 à 7). */
+const DISPERSES = ['corners', 'cd', 'ce'];
 
 /** L'affirmation `id` est-elle vraie au score final `f` ? null si la stat manque ou est incohérente (compte final < compte relevé `n0`). */
 export function verite(id, f, n0 = 0, suite = []) {
@@ -225,7 +230,7 @@ export function probasDe(m, x, quand, rep) {
     const [quoi, ligne] = id.split('>');
     if (ligne) {
       const [l, deja] = { buts: [lam.bd + lam.be, x.home + x.away], dom: [lam.bd, x.home], ext: [lam.be, x.away], corners: [lam.corners, x.side.h[2] + x.side.a[2]], cartons: [lam.cartons, x.side.h[3] + x.side.a[3]], cd: [lam.cd, x.side.h[2]], ce: [lam.ce, x.side.a[2]], fautes: [lam.fautes, x.side.h[4] + x.side.a[4]], mt: [lam.mt, x.home + x.away] }[quoi] ?? [];
-      return l == null ? null : plusDe(l, Math.floor(ligne - deja));
+      return l == null ? null : plusDe(l, Math.floor(ligne - deja), rep.disp?.[`${quand}:${quoi}`]);
     }
     let v1 = 0, v2 = 0, b = 0;
     for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const p = pois(lam.bd, i) * pois(lam.be, j), d = x.home + i - x.away - j; if (d > 0) v1 += p; if (d < 0) v2 += p; if (x.home + i && x.away + j) b += p; }
@@ -250,6 +255,8 @@ export function basculeDe(b, m, rep) {
   return { de: u.m, a: v.m, avant: +u.p.toFixed(2), apres: +v.p.toFixed(2), ...(v.fin ? { fin: true } : {}), faits: Object.entries(Z).map(([n, z]) => [n, z.map((w, i) => Math.max(0, w - A[n][i]))]).filter(([, z]) => z[0] + z[1] > 0).map(([n, z]) => `${n} ${z.join('-')}`).join(', ') || 'rien' };
 }
 
+/** Corners non relevés : compteur absent, ou encore à 0 après la pause (sur 567 matchs dans ce cas, 394 finissent à « 0 corner » : la source ne les compte pas). */
+const sansCorners = (x) => x.corners == null || (x.minute >= 46 && !(x.side.h[2] + x.side.a[2]));
 // ---------- Questions posées sur un match (toujours les mêmes règles ; réponse = vérité une fois le match fini)
 export function questions(m, x, quand, rep, complet = false) {
   const lam = attendus(m, x, quand, rep);
@@ -266,8 +273,8 @@ export function questions(m, x, quand, rep, complet = false) {
   add(`ext>${x.away + 0.5}`, 'buts_equipe', `${m.away} : plus de ${x.away + 0.5} but(s)`, plusDe(lam.be, 0));
   for (const [c, nom, i, fin] of [['corners', 'corners', 2, 'cornersFT'], ['cartons', 'cartons jaunes', 3, 'cardsFT']]) {
     const n0 = x.side.h[i] + x.side.a[i];
-    if (lam[c] == null || (f && !(f[fin] >= n0)) || (c === 'cartons' && x.cards == null) || (c === 'corners' && x.corners == null)) continue;
-    for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, c, `Plus de ${n0 + n + 0.5} ${nom} au total`, plusDe(lam[c], n), n0);
+    if (lam[c] == null || (f && !(f[fin] >= n0)) || (c === 'cartons' && x.cards == null) || (c === 'corners' && sansCorners(x))) continue;
+    for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, c, `Plus de ${n0 + n + 0.5} ${nom} au total`, plusDe(lam[c], n, rep.disp?.[`${quand}:${c}`]), n0);
   }
   if (complet) { // tous les marchés suivis par l'app
     const but = 1 - Math.exp(-lt);
@@ -276,8 +283,8 @@ export function questions(m, x, quand, rep, complet = false) {
     if (lam.mt != null && x.status === '1H' && x.minute <= 40) add(`mt>${tot + 0.5}`, 'buts_1ere_mt', `Plus de ${tot + 0.5} but(s) en 1re mi-temps`, plusDe(lam.mt, 0), tot);
     const h = x.side.h, a = x.side.a;
     for (const [c, marche, nom, n0, fin] of [['cd', 'corners_equipe', `corners pour ${m.home}`, h[2], 'cornersHomeFT'], ['ce', 'corners_equipe', `corners pour ${m.away}`, a[2], 'cornersAwayFT'], ['fautes', 'fautes', 'fautes au total', h[4] + a[4], 'foulsFT']]) {
-      if (lam[c] == null || (f && !(f[fin] >= n0)) || x.corners == null || (c === 'fautes' && !n0)) continue;
-      for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, marche, `Plus de ${n0 + n + 0.5} ${nom}`, plusDe(lam[c], n), n0);
+      if (lam[c] == null || (f && !(f[fin] >= n0)) || (c === 'fautes' ? x.corners == null || !n0 : sansCorners(x))) continue;
+      for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, marche, `Plus de ${n0 + n + 0.5} ${nom}`, plusDe(lam[c], n, rep.disp?.[`${quand}:${c}`]), n0);
     }
   }
   return q;
@@ -444,10 +451,11 @@ function test() {
   let s = 3; const r = () => ((s = (s * 48271) % 2147483647) / 2147483647), X = [], y = [];
   for (let i = 0; i < 6000; i++) { const x = [1, r() * 2 - 1], l = Math.exp(0.3 + 0.7 * x[1]); let k = 0, p = Math.exp(-l), u = r(), c = p; while (u > c && k < 50) { k++; p *= l / k; c += p; } X.push(x); y.push(k); }
   const w = ajuster(X, y); assert(Math.abs(w[0] - 0.3) < 0.05 && Math.abs(w[1] - 0.7) < 0.06, w.join());
-  assert(Math.abs(plusDe(2.5, 2) - 0.4562) < 1e-3);
+  assert(Math.abs(plusDe(2.5, 2) - 0.4562) < 1e-3); assert(Math.abs(plusDe(4, 3, 1.0001) - plusDe(4, 3)) < 1e-3); { let e = 0; for (let n = 0; n < 60; n++) e += plusDe(5, n, 1.4); assert(Math.abs(e - 5) < 1e-6 && plusDe(5, 1, 1.4) < plusDe(5, 1)); } // même moyenne, lignes basses moins sûres
+  assert(!sansCorners({ minute: 40, corners: 0, side: { h: [0, 0, 0], a: [0, 0, 0] } }) && sansCorners({ minute: 50, corners: 0, side: { h: [0, 0, 0], a: [0, 0, 0] } }));
   const sm = (minute, home, corners = 2) => ({ ts: String(minute), minute, status: minute > 45 ? '2H' : '1H', home, away: 0, corners, cards: 1, side: { h: [5, 2, corners, 1, 0], a: [1, 0, 0, 0, 0] } });
   const m = { id: '2026-01-01|A - B', day: '2026-01-01', home: 'A', away: 'B', league: 'L', s: [sm(10, 0), sm(20, 0), sm(70, 3)], f: { goalsHome: 3, goalsAway: 0, cornersFT: 9, cardsFT: 4 } };
-  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 15 : c === 'corners' ? 5 : c === 'cartons' ? 10 : 11).fill(0)]])) };
+  const x = photo(m, 20), rep = { poids: Object.fromEntries([...BUTS, ...TOTAUX].map((c) => [`20:${c}`, [0.2, ...new Array(c.startsWith('b') ? 15 : c === 'corners' ? 6 : c === 'cartons' ? 10 : 11).fill(0)]])) };
   const avant = Array.from({ length: 4 }, (_, i) => ({ ...m, day: `2025-12-0${i + 1}`, s: [sm(85, 3)] })); poserForme(avant, [m], new Map()); lirePistes(); pistesLues = [];
   assert(m.forme.ha > 0 && m.forme.aa < 0 && m.forme.n === 4 && Math.abs(avant[0].forme.ha) < 1e-9, 'forme : seulement les jours précédents');
   const q = questions(m, x, 20, rep), txt = decrire({ m, x, q, quand: 20 }, 1); assert(decrire({ m, x, q: [{ ...q[0], mv: 'baisse' }], quand: 20 }, 1).endsWith('(cotes : de moins en moins probable)')); assert(!txt.includes('(cotes :'));
