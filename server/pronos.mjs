@@ -797,8 +797,8 @@ async function direct() {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
     if (apprisLe !== heure) { connus = chargerMatchs(); index = indexer(connus); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); lancerSignatures(); lancerFormules(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
     // Règlement complet toutes les 15 min ; dès qu'un match se termine (une fois par minute au plus), avec le résultat déjà sur ce PC.
-    const complet = Date.now() - dernierRegle > 15 * 60_000, vus = finalsLe();
-    if (complet || (vus > finalsVus && Date.now() - dernierRapide > 60_000)) { finalsVus = vus; dernierRapide = Date.now(); if (complet) dernierRegle = Date.now(); try { regler(complet); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
+    const complet = Date.now() - dernierRegle > 15 * 60_000, finalLe = finalsLe();
+    if (complet || (finalLe > finalsVus && Date.now() - dernierRapide > 60_000)) { finalsVus = finalLe; dernierRapide = Date.now(); if (complet) dernierRegle = Date.now(); try { regler(complet); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
     const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), cotes = lireDernieres(), radar = lireRadar();
     suivreJoueurs(suivis.filter(([, t]) => !t.done && GRAND(t.match) && t.lastSample && Date.now() - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, home: t.match.home, away: t.match.away })));
