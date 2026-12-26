@@ -172,6 +172,9 @@ Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fic
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
+Moment des paris (26/12) : chaque pari réglé porte `bascule` (passage du match qui l'a fait gagner ou perdre, `basculeDe` dans `pronos.mjs`). Claude le lit dans le bilan de
+chaque match. 36 recalibrages automatiques (marché × moment) sont mesurés à chaque résultat ; un seul sert s'il est prouvé (`juger`, `bilans.mjs`).
+
 Résultats (26/12) : score final cherché dès 2 min après la fin (`finMatch.ts`), écrit dans `<adlane-server>/finals/<jour>.jsonl` et paris réglés dans la minute,
 sans attendre GitHub. Un match perdu par nos sources avant la 80e est cherché après sa fin, sans inventer ses corners ni ses cartons.
 

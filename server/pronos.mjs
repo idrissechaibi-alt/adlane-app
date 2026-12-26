@@ -224,13 +224,30 @@ export function probasDe(m, x, quand, rep) {
   return (id) => {
     const [quoi, ligne] = id.split('>');
     if (ligne) {
-      const [l, deja] = { buts: [lam.bd + lam.be, x.home + x.away], dom: [lam.bd, x.home], ext: [lam.be, x.away], corners: [lam.corners, x.side.h[2] + x.side.a[2]], cartons: [lam.cartons, x.side.h[3] + x.side.a[3]] }[quoi];
+      const [l, deja] = { buts: [lam.bd + lam.be, x.home + x.away], dom: [lam.bd, x.home], ext: [lam.be, x.away], corners: [lam.corners, x.side.h[2] + x.side.a[2]], cartons: [lam.cartons, x.side.h[3] + x.side.a[3]], cd: [lam.cd, x.side.h[2]], ce: [lam.ce, x.side.a[2]], fautes: [lam.fautes, x.side.h[4] + x.side.a[4]], mt: [lam.mt, x.home + x.away] }[quoi] ?? [];
       return l == null ? null : plusDe(l, Math.floor(ligne - deja));
     }
     let v1 = 0, v2 = 0, b = 0;
     for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const p = pois(lam.bd, i) * pois(lam.be, j), d = x.home + i - x.away - j; if (d > 0) v1 += p; if (d < 0) v2 += p; if (x.home + i && x.away + j) b += p; }
     return { dom: v1, ext: v2, btts: b }[id];
   };
+}
+
+/** Le moment où un pari réglé s'est joué : sa chance recalculée toutes les 5 minutes avec les relevés du match, et le passage qui l'a le plus rapprochée du
+ *  résultat. { de, a, avant, apres, faits } en minutes et en probabilités du pari ; null si le marché ou les relevés ne le permettent pas. */
+export function basculeDe(b, m, rep) {
+  if (b.gagne == null || b.j365 || !m?.f || !m.forme || b.q.startsWith('prochain')) return null;
+  const mt = b.q.startsWith('mt'), P = [], f = m.f, compte = (x) => ({ buts: [x.home, x.away], ...Object.fromEntries(['tirs', 'cadrés', 'corners', 'jaunes', 'fautes'].map((n, i) => [n, [x.side.h[i], x.side.a[i]]])) });
+  const ici = m.s.findLastIndex((x) => x.side && x.ts <= b.at);
+  for (let i = Math.max(0, ici); i < m.s.length; i++) {
+    const x = m.s[i], t = x.side && trancheDe(x); if (!t || (mt && x.status !== '1H') || (P.length && x.minute - P.at(-1).m < 5)) continue;
+    const p = probasDe(m, { ...x, avant: m.s.slice(0, i) }, t, rep)(b.q); if (p != null) P.push({ m: x.minute, p: b.sens === 'o' ? p : 1 - p, x });
+  }
+  if (!P.length || P[0].m > b.minute + 5) return null;
+  const fin = m.s.findLast((x) => x.side && (!mt || x.minute <= 45 || x.status === '1H')) ?? P.at(-1).x; P.push({ m: mt ? 45 : 90, p: b.gagne ? 1 : 0, x: mt ? fin : { ...fin, home: f.goalsHome, away: f.goalsAway }, fin: true });
+  let k = 1; for (let i = 2; i < P.length; i++) if ((P[i].p - P[i - 1].p) * (b.gagne ? 1 : -1) > (P[k].p - P[k - 1].p) * (b.gagne ? 1 : -1)) k = i;
+  const [u, v] = [P[k - 1], P[k]], A = compte(u.x), Z = compte(v.x);
+  return { de: u.m, a: v.m, avant: +u.p.toFixed(2), apres: +v.p.toFixed(2), ...(v.fin ? { fin: true } : {}), faits: Object.entries(Z).map(([n, z]) => [n, z.map((w, i) => Math.max(0, w - A[n][i]))]).filter(([, z]) => z[0] + z[1] > 0).map(([n, z]) => `${n} ${z.join('-')}`).join(', ') || 'rien' };
 }
 
 // ---------- Questions posées sur un match (toujours les mêmes règles ; réponse = vérité une fois le match fini)
@@ -476,6 +493,10 @@ function test() {
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.6, REGLES_DEPART), permis(false, 'btts', 0.64, REGLES_DEPART)], [true, false, false, false, false, false, true]);
   { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.64, claude: 0.64, n0: 0, mv: 'baisse' }], choix: [{ q: 0, sens: 'o', raison: '' }] }, P = apprendreMelange([]); // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
     const [a] = retenir({ ...r, reel: false }, P), [b] = retenir({ ...r, reel: true }, P); assert.deepEqual([a.mv, b.mv, a.prob === b.prob], ['contre', undefined, true]); }
+  { // moment d'un pari : perdu quand le but tombe à la 60e, gagné seulement à la fin si rien ne se passe
+    const x = (minute, home) => ({ ts: `t${minute}`, minute, status: minute <= 45 ? '1H' : '2H', home, away: 0, corners: 0, side: { h: [home, home, 0, 0, 0], a: [0, 0, 0, 0, 0] } }), m = (but) => ({ lig: { b: 0, c: 0, j: 0 }, forme: { ha: 0, hd: 0, aa: 0, ad: 0, c: 0, j: 0, tha: 0, thd: 0, taa: 0, tad: 0 }, f: { goalsHome: but < 99 ? 1 : 0, goalsAway: 0 }, s: [20, 30, 40, 50, 55, 60, 70, 80, 90].map((t) => x(t, t >= but ? 1 : 0)) }), calcul = { poids: new Proxy({}, { get: () => new Array(40).fill(0) }) }, b = (gagne) => ({ q: 'buts>0.5', sens: 'n', at: 't20', minute: 20, prob: 0.6, gagne });
+    const p = basculeDe(b(false), m(60), calcul), g = basculeDe(b(true), m(99), calcul); assert.deepEqual([p.de, p.a, p.apres, p.fin, p.faits], [55, 60, 0, undefined, 'buts 1-0, tirs 1-0, cadrés 1-0']); assert.deepEqual([g.de, g.fin, g.apres, g.faits], [80, true, 1, 'rien']);
+    assert.equal(basculeDe({ ...b(true), q: 'prochain:dom>0-0' }, m(60), calcul), null); }
   { const Q = (id, claude, repere, pc, cote) => ({ id, marche: id === 'btts' ? 'btts' : 'corners', texte: 't', n0: 0, claude, repere, pc, cote }), P = apprendreMelange([]);
     const v = (q, reste = {}) => retenir({ id: 'J|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', reel: true, choix: [], q, ...reste }, P).map((b) => `${b.q} ${b.sens} ${b.cote}`);
     assert.deepEqual(v([Q('corners>8.5', 0.66, 0.6, 0.65, [1.45, 2.6])]), ['corners>8.5 o 1.45']); // avis de Claude, sans qu'il l'ait choisi
@@ -669,6 +690,11 @@ async function direct() {
       const apres = l.map((b) => { const tc = b.gagne == null && b.j365 ? (b.marche === 'buteur' ? butsFinal : cadresFinal)(F365.get(b.j365), Number(b.q.slice(3).split('>')[0])) : null; if (tc != null) { n++; return { ...b, gagne: tc > Number(b.q.split('>')[1]) }; } const v = b.gagne == null && !b.j365 && F.has(b.match) ? verite(b.q, F.get(b.match), b.n0, S.get(b.match)?.filter((x) => x.ts > b.at)) : null; if (v == null) return b; n++; return { ...b, gagne: (b.sens === 'o') === v }; });
       if (n) { ecrireParis(jourUTC(d), apres); dire(`${n} pari(s) réglé(s) du ${jourUTC(d)}`); }
     }
+    // Moment où chaque pari réglé s'est joué, noté une fois pour toutes (jamais bloquant : le règlement passe d'abord).
+    try {
+      const T = new Map(finis.map((m) => [m.id, m])), jours = [-5, -4, -3, -2, -1, 0].map((d) => [jourUTC(d), lireParis(jourUTC(d))]), adater = (b) => b.gagne != null && b.bascule === undefined && T.get(b.match)?.f, ms = new Set(jours.flatMap(([, l]) => l.filter(adater).map((b) => T.get(b.match))));
+      if (ms.size) { for (const [jour, l] of Map.groupBy(ms, (m) => m.day)) poserForme(connus.filter((k) => k.day < jour), l); for (const [jour, l] of jours) if (l.some(adater)) ecrireParis(jour, l.map((b) => (adater(b) ? { ...b, bascule: basculeDe(b, T.get(b.match), rep) } : b))); }
+    } catch (e) { dire(`moment des paris : ${e.message.slice(0, 200)}`); }
     K = apprendreCorrection(tousParis());
     const avantR = JSON.stringify({ ...R, ajustements: undefined }), etat = path.join(OUT, 'regles.json'); let dejaPasse = false; try { dejaPasse = JSON.parse(fs.readFileSync(etat, 'utf8')).bascule; } catch {}
     R = { ...calculerRegles(tousParis(), dejaPasse), sansCotes }; fs.writeFileSync(etat, JSON.stringify({ le: new Date().toISOString(), ...R })); const texteR = JSON.stringify(R); R.ajustements = bilans.e.ajustements;
@@ -688,7 +714,7 @@ async function direct() {
     const rows = lire(REGLES), l = aRelire(sousAutreNom(recents), rows, tousParis(), bilans.faits), vieux = l.some((x) => Date.now() - Date.parse(x.m.s.at(-1)?.ts ?? 0) > 3 * 3_600_000);
     if (!l.length || (l.length < PAR_BILAN && !vieux)) return; // moins de 8 matchs : on attend les suivants, 3 h au plus
     const lot = l.slice(0, PAR_BILAN); bilanEnCours = true;
-    appeler(bilans.question(lot, [...lire(ESSAI), ...rows], proba), SYSTEME_BILAN, SCHEMA_BILAN).then((r) => {
+    appeler(bilans.question(lot, [...lire(ESSAI), ...rows], proba, tousParis()), SYSTEME_BILAN, SCHEMA_BILAN).then((r) => {
       const n = bilans.noter(lot, r.sortie); bilans.remesurer(lire(REGLES), lire(ESSAI), proba); R.ajustements = bilans.e.ajustements;
       const et = (k) => bilans.e.ajustements.filter((j) => j.etape === k).length; dire(`bilan de ${n} match(s) terminé(s) (reste ${l.length - n}) ; ajustements : ${et('confirmé')} confirmé(s), ${et('fictif')} en fictif, ${et('à l’étude')} à l'étude, ${et('retiré')} retiré(s) ; leçons ${bilans.e.essai.etape}`);
     }).catch((e) => { dernierBilan = Date.now() + 25 * 60_000; dire(`bilan des matchs, nouvel essai dans 30 min : ${e.message}`); }).finally(() => (bilanEnCours = false));
