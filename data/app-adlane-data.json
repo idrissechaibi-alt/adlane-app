@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-12-26T14:29:13.218Z",
+  "exportedAt": "2026-12-26T14:51:12.620Z",
   "formatVersion": 1,
   "source": "APP adlane",
   "data": {
@@ -6616,30 +6616,28 @@
   },
   "health": {
     "nativeBackgroundTicks": {
-      "lastTickAt": "2026-12-26T14:21:12.438Z",
-      "ticksLast24h": 51
+      "lastTickAt": "2026-12-26T14:36:34.584Z",
+      "ticksLast24h": 52
     },
     "tickProgress": {
-      "startedAt": "2026-12-26T14:29:06.278Z",
-      "step": "relevés du PC",
-      "at": "2026-12-26T14:29:06.858Z",
-      "stepDurationsSec": {
-        "pronos du PC": 1
-      }
+      "startedAt": "2026-12-26T14:51:09.115Z",
+      "step": "pronos du PC",
+      "at": "2026-12-26T14:51:09.115Z",
+      "stepDurationsSec": {}
     },
     "lastTick": {
-      "startedAt": "2026-12-26T14:21:20.636Z",
-      "finishedAt": "2026-12-26T14:21:22.026Z",
-      "durationSec": 1,
+      "startedAt": "2026-12-26T14:39:11.612Z",
+      "finishedAt": "2026-12-26T14:39:15.431Z",
+      "durationSec": 4,
       "stepDurationsSec": {
-        "pronos du PC": 0,
-        "relevés du PC": 0,
+        "pronos du PC": 1,
+        "relevés du PC": 2,
         "paris en attente": 0,
         "planning du PC": 0,
-        "scouting du PC": 0,
+        "scouting du PC": 1,
         "courbes": 0,
         "sauvegarde": 0,
-        "terminé": 0
+        "terminé": 133
       },
       "universeSize": 0,
       "omnirouteConfigured": false,
@@ -6660,18 +6658,18 @@
       "nightlyReviewPointsCreated": 0
     },
     "lastFastTick": {
-      "startedAt": "2026-12-26T14:21:12.451Z",
-      "finishedAt": "2026-12-26T14:21:20.167Z",
-      "durationSec": 8,
+      "startedAt": "2026-12-26T14:36:34.601Z",
+      "finishedAt": "2026-12-26T14:36:50.855Z",
+      "durationSec": 16,
       "stepDurationsSec": {
-        "pronos du PC": 3,
-        "relevés du PC": 3,
+        "pronos du PC": 2,
+        "relevés du PC": 4,
         "paris en attente": 0,
-        "planning du PC": 0,
+        "planning du PC": 1,
         "scouting du PC": 0,
-        "courbes": 1,
+        "courbes": 9,
         "sauvegarde": 0,
-        "terminé": 139
+        "terminé": 94
       },
       "universeSize": 0,
       "omnirouteConfigured": false,
@@ -6688,7 +6686,7 @@
       "liveFixturesSource": "sources_live_gratuites",
       "liveMarkerObserved": 0,
       "liveMarkerClosed": 0,
-      "freshInPlayProposals": 3,
+      "freshInPlayProposals": 0,
       "nightlyReviewPointsCreated": 0
     },
     "lastRealFastTick": {
@@ -7145,11 +7143,11 @@
     },
     "inPlayProposals": {
       "real": 220,
-      "fictional": 15716,
+      "fictional": 15724,
       "fictionalReviewed": 15071,
-      "fictionalSettledLegs": 13903,
-      "lastCreatedAt": "2026-12-26T14:26:12.948Z",
-      "createdLast24h": 229
+      "fictionalSettledLegs": 13948,
+      "lastCreatedAt": "2026-12-26T14:41:34.739Z",
+      "createdLast24h": 224
     },
     "predictionOutcomes30d": 16754,
     "marketSeries": {
@@ -7209,7 +7207,7 @@
         {
           "name": "Principal",
           "ok": true,
-          "latencyMs": 211,
+          "latencyMs": 146,
           "readyModels": 24,
           "configuredReady": 9,
           "configuredTotal": 9
@@ -7217,7 +7215,7 @@
         {
           "name": "Omniroute",
           "ok": true,
-          "latencyMs": 1569,
+          "latencyMs": 100,
           "readyModels": 658,
           "configuredReady": 6,
           "configuredTotal": 6
@@ -7374,33 +7372,39 @@
     "liveSources": {
       "LiveScore": {
         "ok": true,
-        "count": 15,
-        "at": "2026-12-26T14:29:06.353Z",
+        "count": 14,
+        "at": "2026-12-26T14:51:06.142Z",
         "failStreak": 0
       },
       "TheSportsDB": {
         "ok": true,
-        "count": 43,
-        "at": "2026-12-26T14:29:06.361Z",
+        "count": 40,
+        "at": "2026-12-26T14:51:05.614Z",
         "failStreak": 0
       },
       "ESPN": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-26T14:29:06.588Z",
+        "at": "2026-12-26T14:51:05.709Z",
         "failStreak": 0
       },
       "365Scores": {
         "ok": true,
-        "count": 4,
-        "at": "2026-12-26T14:29:06.754Z",
+        "count": 0,
+        "at": "2026-12-26T14:51:05.743Z",
         "failStreak": 0
       },
       "AllSportsApi": {
         "ok": true,
         "count": 0,
-        "at": "2026-12-26T14:29:06.928Z",
+        "at": "2026-12-26T14:51:06.141Z",
         "failStreak": 0
+      },
+      "FotMob": {
+        "ok": false,
+        "error": "HTTP 403",
+        "at": "2026-12-26T14:51:07.974Z",
+        "failStreak": 36
       }
     },
     "learnedTeamAliases": {
@@ -7922,7 +7926,7 @@
     "voidedLegs": {
       "fictional": 1702,
       "real": 1,
-      "pendingNoVerdict": 120
+      "pendingNoVerdict": 74
     },
     "teamRegistry": {
       "teams": 402
@@ -8126,19 +8130,19 @@
       "moduleNatifPresent": true
     },
     "serverFeed": {
-      "lastPullAt": "2026-12-26T14:29:08.999Z",
-      "slicesRead": 11139,
-      "samplesAdded": 182315,
-      "lastSlice": "data/server/live/2026-12-26/1420-my4i4y2c.json",
+      "lastPullAt": "2026-12-26T14:39:14.246Z",
+      "slicesRead": 11143,
+      "samplesAdded": 182321,
+      "lastSlice": "data/server/live/2026-12-26/1430-my4i4y2c.json",
       "server": {
-        "at": "2026-12-26T14:25:38.232Z",
+        "at": "2026-12-26T14:51:01.246Z",
         "host": "DESKTOP-OSPJN0K",
         "role": "collecte",
-        "startedAt": "2026-12-26T14:15:38.175Z",
-        "lastTickAt": "2026-12-26T14:25:09.977Z",
-        "liveMatches": 49,
+        "startedAt": "2026-12-26T14:46:01.132Z",
+        "lastTickAt": "2026-12-26T14:50:33.138Z",
+        "liveMatches": 44,
         "claude": {
-          "at": "2026-12-26T14:22:46.684Z",
+          "at": "2026-12-26T14:38:09.182Z",
           "ok": true
         },
         "sites": {
@@ -8428,7 +8432,7 @@
     "liveStatsScan": {
       "lastScan": null,
       "todaySamples": {
-        "Aston Villa FC - Leeds United FC": 226
+        "Aston Villa FC - Leeds United FC": 232
       }
     },
     "backupOddsSources": {
@@ -8438,7 +8442,7 @@
       },
       "fanLine": {
         "fixtures": 20,
-        "soccer": 2
+        "soccer": 5
       },
       "oddsmagnet": {
         "httpStatus": null
@@ -8648,17 +8652,17 @@
       {
         "unit": "corners_1h",
         "label": "Corners 1ère mi-temps",
-        "verified": 794,
-        "pending": 346,
-        "meanPredicted": 4.4,
-        "meanActual": 4.3,
-        "meanError": -0.07,
-        "meanAbsError": 1.62,
-        "bigMisses": 61,
+        "verified": 821,
+        "pending": 175,
+        "meanPredicted": 4.2,
+        "meanActual": 4.4,
+        "meanError": 0.12,
+        "meanAbsError": 1.56,
+        "bigMisses": 58,
         "worst": [
           {
             "match": "Prachuap FC - Uthai Thani FC",
-            "predicted": 3.5,
+            "predicted": 2.8,
             "actual": 12
           },
           {
@@ -8676,13 +8680,13 @@
       {
         "unit": "cards_1h",
         "label": "Cartons 1ère mi-temps",
-        "verified": 723,
-        "pending": 336,
-        "meanPredicted": 1.4,
+        "verified": 687,
+        "pending": 147,
+        "meanPredicted": 1.3,
         "meanActual": 1.3,
-        "meanError": -0.05,
-        "meanAbsError": 0.88,
-        "bigMisses": 11,
+        "meanError": 0.06,
+        "meanAbsError": 0.85,
+        "bigMisses": 13,
         "worst": [
           {
             "match": "LDU - Independiente del Valle",
@@ -8695,78 +8699,78 @@
             "actual": 6
           },
           {
-            "match": "Hibernian - St. Johnstone",
-            "predicted": 5.2,
-            "actual": 1
+            "match": "Ha Noi FC - Nam Dinh",
+            "predicted": 0.9,
+            "actual": 5
           }
         ]
       },
       {
         "unit": "goals_1h",
         "label": "Buts à la pause",
-        "verified": 403,
-        "pending": 267,
-        "meanPredicted": 1.3,
-        "meanActual": 1.3,
-        "meanError": -0.06,
-        "meanAbsError": 0.72,
-        "bigMisses": 3,
+        "verified": 73,
+        "pending": 16,
+        "meanPredicted": 0.9,
+        "meanActual": 1,
+        "meanError": 0.12,
+        "meanAbsError": 0.75,
+        "bigMisses": 0,
         "worst": [
           {
-            "match": "Hyeres - Lyon Duchère",
-            "predicted": 0.8,
+            "match": "Woking - Eastleigh",
+            "predicted": 1.1,
             "actual": 4
           },
           {
-            "match": "Fatih Karagumruk - Rizespor",
-            "predicted": 1.8,
-            "actual": 5
+            "match": "US Oberlauterbach/Eberbach - Strasbourg",
+            "predicted": 1.4,
+            "actual": 4
           },
           {
-            "match": "Stade Nyonnais - Yverdon",
-            "predicted": 2.8,
-            "actual": 6
+            "match": "Al Ula FC - Al Ta'i",
+            "predicted": 0.5,
+            "actual": 3
           }
         ]
       },
       {
         "unit": "goals_ft",
         "label": "Buts en fin de match",
-        "verified": 949,
-        "pending": 327,
-        "meanPredicted": 3.1,
+        "verified": 1052,
+        "pending": 222,
+        "meanPredicted": 3,
         "meanActual": 3,
-        "meanError": -0.08,
+        "meanError": 0,
         "meanAbsError": 1.15,
-        "bigMisses": 19,
+        "bigMisses": 28,
         "worst": [
           {
-            "match": "Frosinone Calcio - Lazio",
-            "predicted": 2.1,
-            "actual": 8
-          },
-          {
             "match": "Lahti - FC KTP",
-            "predicted": 3.3,
+            "predicted": 3.2,
             "actual": 9
           },
           {
             "match": "Lens Féminin - Paris FC W",
-            "predicted": 2.7,
+            "predicted": 2.3,
             "actual": 8
+          },
+          {
+            "match": "Stella Club d'Adjamé - Mouna",
+            "predicted": 0.7,
+            "actual": 6
           }
         ]
       },
       {
         "unit": "corners_ft",
         "label": "Corners sur le match",
-        "verified": 1262,
-        "pending": 188,
-        "meanPredicted": 8.7,
+        "verified": 1350,
+        "pending": 93,
+        "meanPredicted": 8.4,
         "meanActual": 9.1,
-        "meanError": 0.44,
-        "meanAbsError": 2.7,
-        "bigMisses": 136,
+        "meanError": 0.7,
+        "meanAbsError": 2.94,
+        "bigMisses": 178,
         "worst": [
           {
             "match": "HHC - Katwijk",
@@ -8774,27 +8778,27 @@
             "actual": 21
           },
           {
+            "match": "Sutton United - Kidderminster Harriers",
+            "predicted": 2.9,
+            "actual": 19
+          },
+          {
             "match": "Brentford U21 - Crystal Palace U21",
             "predicted": 23.6,
             "actual": 8
-          },
-          {
-            "match": "Fortuna Cologne - Hansa Rostock",
-            "predicted": 13.8,
-            "actual": 0
           }
         ]
       },
       {
         "unit": "cards_ft",
         "label": "Cartons sur le match",
-        "verified": 1161,
-        "pending": 166,
+        "verified": 1236,
+        "pending": 71,
         "meanPredicted": 3.8,
-        "meanActual": 3.9,
-        "meanError": 0.13,
-        "meanAbsError": 1.58,
-        "bigMisses": 73,
+        "meanActual": 4,
+        "meanError": 0.19,
+        "meanAbsError": 1.55,
+        "bigMisses": 76,
         "worst": [
           {
             "match": "LDU - Independiente del Valle",
@@ -8802,55 +8806,55 @@
             "actual": 10
           },
           {
-            "match": "Pulau Pinang - Johor Darul Ta'zim FC",
-            "predicted": 10.6,
-            "actual": 3
+            "match": "Ourense CF - Depor La Coruña B",
+            "predicted": 2.2,
+            "actual": 10
           },
           {
-            "match": "Amed Sportif - Alanyaspor",
-            "predicted": 3.9,
-            "actual": 11
+            "match": "Ourense CF - RC Deportivo Fabril",
+            "predicted": 2.3,
+            "actual": 10
           }
         ]
       },
       {
         "unit": "fouls_1h",
         "label": "Fautes 1ère mi-temps",
-        "verified": 321,
-        "pending": 41,
-        "meanPredicted": 11.5,
-        "meanActual": 11.4,
-        "meanError": -0.1,
-        "meanAbsError": 2.16,
-        "bigMisses": 1,
+        "verified": 137,
+        "pending": 20,
+        "meanPredicted": 11.1,
+        "meanActual": 11.8,
+        "meanError": 0.68,
+        "meanAbsError": 2.37,
+        "bigMisses": 0,
         "worst": [
           {
-            "match": "Asteras Tripolis - PAOK FC",
-            "predicted": 21.6,
-            "actual": 10
+            "match": "Vancouver Whitecaps - New England Revolution",
+            "predicted": 24,
+            "actual": 6
           },
           {
-            "match": "Osasuna - Villarreal CF",
-            "predicted": 19,
-            "actual": 12
+            "match": "Audace Cerignola - Bari",
+            "predicted": 9.2,
+            "actual": 17
           },
           {
-            "match": "Ponferradina - Athletic Club B",
-            "predicted": 15.3,
-            "actual": 22
+            "match": "Bursaspor - Umraniyespor",
+            "predicted": 13.5,
+            "actual": 20
           }
         ]
       },
       {
         "unit": "fouls_ft",
         "label": "Fautes sur le match",
-        "verified": 440,
-        "pending": 23,
-        "meanPredicted": 23.5,
-        "meanActual": 23.9,
-        "meanError": 0.39,
-        "meanAbsError": 3.51,
-        "bigMisses": 1,
+        "verified": 439,
+        "pending": 8,
+        "meanPredicted": 22.8,
+        "meanActual": 24,
+        "meanError": 1.23,
+        "meanAbsError": 4.3,
+        "bigMisses": 5,
         "worst": [
           {
             "match": "Brentford U21 - Crystal Palace U21",
@@ -8874,108 +8878,108 @@
       {
         "unit": "corners_1h",
         "label": "Corners 1ère mi-temps",
-        "samples": 456,
-        "maeBase": 1.5471500455475364,
-        "maeNew": 1.5311393772640938,
+        "samples": 369,
+        "maeBase": 1.3589323095994166,
+        "maeNew": 1.3737311141688566,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -5
+            "pct": 9
           },
           {
             "name": "intensité récente 20 min",
-            "pct": 2
+            "pct": 1
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": 0
+            "pct": -2
           },
           {
             "name": "force du favori",
-            "pct": -12
+            "pct": -8
           },
           {
             "name": "favori mené",
-            "pct": 3
+            "pct": 14
           },
           {
             "name": "favori devant",
-            "pct": -17
+            "pct": -12
           },
           {
             "name": "écart de buts",
-            "pct": -2
+            "pct": -1
           },
           {
             "name": "cartons rouges",
-            "pct": 3
+            "pct": 4
           },
           {
             "name": "qualité des occasions",
-            "pct": -11
+            "pct": 2
           },
           {
             "name": "pluie",
-            "pct": -2
+            "pct": -1
           },
           {
             "name": "vent",
-            "pct": 3
+            "pct": 6
           },
           {
             "name": "chaleur ou froid",
-            "pct": 18
+            "pct": 13
           }
         ]
       },
       {
         "unit": "cards_1h",
         "label": "Cartons 1ère mi-temps",
-        "samples": 399,
-        "maeBase": 0.8368672743714523,
-        "maeNew": 0.8198627972108139,
+        "samples": 235,
+        "maeBase": 0.9172207057986794,
+        "maeNew": 0.8993892694273928,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -2
+            "pct": 14
           },
           {
             "name": "intensité récente 20 min",
-            "pct": 0
+            "pct": 3
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": -1
+            "pct": 0
           },
           {
             "name": "force du favori",
-            "pct": -20
+            "pct": -16
           },
           {
             "name": "favori mené",
-            "pct": 5
+            "pct": 8
           },
           {
             "name": "favori devant",
-            "pct": 5
+            "pct": 0
           },
           {
             "name": "écart de buts",
-            "pct": -14
+            "pct": -2
           },
           {
             "name": "cartons rouges",
-            "pct": 5
+            "pct": 9
           },
           {
             "name": "qualité des occasions",
-            "pct": -4
+            "pct": -2
           },
           {
             "name": "pluie",
-            "pct": -1
+            "pct": 0
           },
           {
             "name": "vent",
@@ -8983,53 +8987,53 @@
           },
           {
             "name": "chaleur ou froid",
-            "pct": 2
+            "pct": -7
           }
         ]
       },
       {
         "unit": "goals_1h",
         "label": "Buts à la pause",
-        "samples": 329,
-        "maeBase": 0.7318175799726584,
-        "maeNew": 0.7313255415995494,
+        "samples": 44,
+        "maeBase": 0.7637903107167444,
+        "maeNew": 0.7707669564067269,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": 13
+            "pct": 1
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -8
+            "pct": 10
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": -7
+            "pct": 3
           },
           {
             "name": "force du favori",
-            "pct": -13
-          },
-          {
-            "name": "favori mené",
             "pct": -5
           },
           {
+            "name": "favori mené",
+            "pct": 0
+          },
+          {
             "name": "favori devant",
-            "pct": 11
+            "pct": 0
           },
           {
             "name": "écart de buts",
-            "pct": -14
+            "pct": 0
           },
           {
             "name": "cartons rouges",
-            "pct": -6
+            "pct": 0
           },
           {
             "name": "qualité des occasions",
-            "pct": 2
+            "pct": 8
           },
           {
             "name": "pluie",
@@ -9041,16 +9045,16 @@
           },
           {
             "name": "chaleur ou froid",
-            "pct": -17
+            "pct": -12
           }
         ]
       },
       {
         "unit": "goals_ft",
         "label": "Buts en fin de match",
-        "samples": 732,
-        "maeBase": 1.098089416934473,
-        "maeNew": 1.0720585477573032,
+        "samples": 731,
+        "maeBase": 1.0888738137411784,
+        "maeNew": 1.061614454343176,
         "promoted": false,
         "effects": [
           {
@@ -9063,7 +9067,7 @@
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": -15
+            "pct": -16
           },
           {
             "name": "force du favori",
@@ -9083,7 +9087,7 @@
           },
           {
             "name": "cartons rouges",
-            "pct": -3
+            "pct": -2
           },
           {
             "name": "qualité des occasions",
@@ -9095,115 +9099,115 @@
           },
           {
             "name": "vent",
-            "pct": 9
+            "pct": 11
           },
           {
             "name": "chaleur ou froid",
-            "pct": -11
+            "pct": -10
           }
         ]
       },
       {
         "unit": "corners_ft",
         "label": "Corners sur le match",
-        "samples": 736,
-        "maeBase": 2.2568664662023337,
-        "maeNew": 2.325790552232749,
+        "samples": 723,
+        "maeBase": 2.592064129322138,
+        "maeNew": 2.6438054969666216,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -2
-          },
-          {
-            "name": "intensité récente 20 min",
-            "pct": -11
-          },
-          {
-            "name": "momentum (une équipe domine)",
             "pct": 3
           },
           {
+            "name": "intensité récente 20 min",
+            "pct": -4
+          },
+          {
+            "name": "momentum (une équipe domine)",
+            "pct": 4
+          },
+          {
             "name": "force du favori",
-            "pct": 8
+            "pct": 12
           },
           {
             "name": "favori mené",
-            "pct": 19
+            "pct": 22
           },
           {
             "name": "favori devant",
-            "pct": -3
+            "pct": -8
           },
           {
             "name": "écart de buts",
-            "pct": -15
+            "pct": -10
           },
           {
             "name": "cartons rouges",
-            "pct": -12
+            "pct": -7
           },
           {
             "name": "qualité des occasions",
-            "pct": -18
+            "pct": -10
           },
           {
             "name": "pluie",
-            "pct": -11
+            "pct": -12
           },
           {
             "name": "vent",
-            "pct": 2
+            "pct": -1
           },
           {
             "name": "chaleur ou froid",
-            "pct": 21
+            "pct": 16
           }
         ]
       },
       {
         "unit": "cards_ft",
         "label": "Cartons sur le match",
-        "samples": 621,
-        "maeBase": 1.528344537709486,
-        "maeNew": 1.466425003944556,
+        "samples": 581,
+        "maeBase": 1.4602043905111997,
+        "maeNew": 1.4134596242109632,
         "promoted": true,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -5
+            "pct": -2
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -15
+            "pct": -11
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": 15
+            "pct": 7
           },
           {
             "name": "force du favori",
-            "pct": -14
+            "pct": -11
           },
           {
             "name": "favori mené",
-            "pct": -15
+            "pct": 0
           },
           {
             "name": "favori devant",
-            "pct": -7
-          },
-          {
-            "name": "écart de buts",
             "pct": -5
           },
           {
+            "name": "écart de buts",
+            "pct": -16
+          },
+          {
             "name": "cartons rouges",
-            "pct": -17
+            "pct": -3
           },
           {
             "name": "qualité des occasions",
-            "pct": -16
+            "pct": -15
           },
           {
             "name": "pluie",
@@ -9211,107 +9215,107 @@
           },
           {
             "name": "vent",
-            "pct": 1
+            "pct": -2
           },
           {
             "name": "chaleur ou froid",
-            "pct": -2
+            "pct": -7
           }
         ]
       },
       {
         "unit": "fouls_1h",
         "label": "Fautes 1ère mi-temps",
-        "samples": 314,
-        "maeBase": 2.2342895755664087,
-        "maeNew": 2.1754980463115245,
+        "samples": 137,
+        "maeBase": 2.358980153906307,
+        "maeNew": 2.434583410108345,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": -4
+            "pct": 0
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -7
-          },
-          {
-            "name": "momentum (une équipe domine)",
-            "pct": 4
-          },
-          {
-            "name": "force du favori",
             "pct": -8
           },
           {
+            "name": "momentum (une équipe domine)",
+            "pct": 0
+          },
+          {
+            "name": "force du favori",
+            "pct": 1
+          },
+          {
             "name": "favori mené",
-            "pct": 8
+            "pct": 5
           },
           {
             "name": "favori devant",
-            "pct": 11
+            "pct": 5
           },
           {
             "name": "écart de buts",
-            "pct": 0
+            "pct": 12
           },
           {
             "name": "cartons rouges",
-            "pct": 4
+            "pct": 7
           },
           {
             "name": "qualité des occasions",
-            "pct": -11
+            "pct": -3
           },
           {
             "name": "pluie",
-            "pct": -1
+            "pct": 0
           },
           {
             "name": "vent",
-            "pct": -4
+            "pct": 1
           },
           {
             "name": "chaleur ou froid",
-            "pct": 0
+            "pct": 4
           }
         ]
       },
       {
         "unit": "fouls_ft",
         "label": "Fautes sur le match",
-        "samples": 456,
-        "maeBase": 3.781835575269517,
-        "maeNew": 3.830573228407272,
+        "samples": 439,
+        "maeBase": 4.1369915090385785,
+        "maeNew": 4.198893132042291,
         "promoted": false,
         "effects": [
           {
             "name": "intensité récente 10 min",
-            "pct": 1
+            "pct": 6
           },
           {
             "name": "intensité récente 20 min",
-            "pct": -20
+            "pct": -18
           },
           {
             "name": "momentum (une équipe domine)",
-            "pct": -5
+            "pct": 1
           },
           {
             "name": "force du favori",
-            "pct": -1
+            "pct": 7
           },
           {
             "name": "favori mené",
-            "pct": -3
-          },
-          {
-            "name": "favori devant",
             "pct": -1
           },
           {
+            "name": "favori devant",
+            "pct": -2
+          },
+          {
             "name": "écart de buts",
-            "pct": 17
+            "pct": 10
           },
           {
             "name": "cartons rouges",
@@ -9327,11 +9331,11 @@
           },
           {
             "name": "vent",
-            "pct": -7
+            "pct": -11
           },
           {
             "name": "chaleur ou froid",
-            "pct": -4
+            "pct": -6
           }
         ]
       }
