@@ -65,6 +65,9 @@ export function chargerMatchs(depuis = '') {
     for (const l of fs.readFileSync(path.join(FINALS, f), 'utf8').split('\n')) { try { const e = JSON.parse(l), m = M.get(`${f.slice(0, 10)}|${e.k}`); if (m) m.f ??= e.f; } catch {} }
   for (const m of M.values()) {
     m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
+    // Tirs cadrés de fin de match : le dernier relevé, s'il va au bout.
+    const fin = m.s.findLast((x) => x.side);
+    if (m.f && fin?.minute >= 88 && fin.side.h[0] + fin.side.a[0] > 0) { m.f.sotHomeFT ??= fin.side.h[1]; m.f.sotAwayFT ??= fin.side.a[1]; }
     let v = null; for (const x of m.s) if (x.more || v) v = x.more = { ...v, ...x.more }; // seules les statistiques qui bougent sont écrites
   }
   return [...M.values()];
@@ -109,7 +112,9 @@ export function poserForme(ms, aussi = [], base = basePasse()) {
 }
 
 // ---------- Repère : nombre d'événements restants, régression de Poisson
-const BUTS = ['bd', 'be'], TOTAUX = ['corners', 'cartons'], AUTRES = ['cd', 'ce', 'fautes', 'mt']; // AUTRES : corners de chaque équipe, fautes, buts de la 1re mi-temps
+const BUTS = ['bd', 'be'], TOTAUX = ['corners', 'cartons'], AUTRES = ['cd', 'ce', 'fautes', 'mt', 'corners1', 'cartons1', 'fautes1', 'sotd', 'sote']; // AUTRES : corners de chaque équipe, fautes, buts, corners, cartons et fautes de la 1re mi-temps, tirs cadrés de chaque équipe
+/** Affirmations jugées à la pause. */
+const DE_1RE_MT = /^(mt|corners1|cartons1|fautes1)>/;
 // Pistes trouvées par le laboratoire (labo.mjs) : combinaison de deux signaux, décrite par des données, jamais par du code.
 const PISTES = path.join(OUT, 'pistes.json');
 let pistesLues = null;
@@ -145,12 +150,17 @@ function traitsBase(x, cible, m) {
     return [1, L, (p[1] / t) * 20, (p[0] / t) * 10, (p[2] / t) * 10, (q[1] / t) * 20, Math.max(-2, Math.min(2, e)), cible === 'bd' ? 1 : 0, Math.min(2, x.reds ?? 0), m.lig.b, ...(cible === 'bd' ? [F.ha, F.ad, poss, F.tha, F.tad, dom] : [F.aa, F.hd, -poss, F.taa, F.thd, -dom])];
   }
   if (cible === 'cd' || cible === 'ce') { const d = cible === 'cd', [p, q] = d ? [h, a] : [a, h], e = d ? x.home - x.away : x.away - x.home; return [1, L, (p[2] / t) * 10, (q[2] / t) * 10, (p[0] / t) * 10, (q[0] / t) * 10, Math.max(-2, Math.min(2, e)), d ? 1 : 0, m.lig.c, F.c, d ? poss : -poss, d ? dom : -dom]; }
+  if (cible === 'sotd' || cible === 'sote') { const d = cible === 'sotd', [p, q] = d ? [h, a] : [a, h], e = d ? x.home - x.away : x.away - x.home; return [1, L, (p[1] / t) * 10, (q[1] / t) * 10, (p[0] / t) * 10, (q[0] / t) * 10, (p[2] / t) * 10, Math.max(-2, Math.min(2, e)), d ? 1 : 0, m.lig.b, d ? poss : -poss, d ? dom : -dom, d ? F.ha : F.aa, d ? F.ad : F.hd]; }
+  if (cible === 'corners1' || cible === 'cartons1' || cible === 'fautes1') { const reste1 = Math.log(Math.max(1, 48 - x.minute)), diff = Math.min(2, Math.abs(x.home - x.away)), tirs = ((h[0] + a[0]) / t) * 5, co = ((h[2] + a[2]) / t) * 10, ja = ((h[3] + a[3]) / t) * 10, fa = ((h[4] + a[4]) / t) * 5;
+    return cible === 'corners1' ? [1, reste1, co, tirs, diff, m.lig.c, F.c] : cible === 'cartons1' ? [1, reste1, ja, fa, diff, m.lig.j, F.j, h[4] + a[4] > 0 ? 1 : 0] : [1, reste1, fa, ja, diff, m.lig.j, F.j]; }
   if (cible === 'fautes') return [1, L, ((h[4] + a[4]) / t) * 5, ((h[3] + a[3]) / t) * 10, Math.min(2, Math.abs(x.home - x.away)), F.j, m.lig.j];
   if (cible === 'mt') return [1, Math.log(Math.max(1, 48 - x.minute)), ((h[1] + a[1]) / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(3, x.home + x.away), m.lig.b, F.ha + F.aa + F.hd + F.ad];
   const n = cible === 'corners' ? h[2] + a[2] : h[3] + a[3];
   return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c, F.c] : [m.lig.j, F.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
 }
-const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT || NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersFT ? m.f.cornersHomeFT ?? NaN : NaN) - x.side.h[2], ce: (m.f.cornersFT ? m.f.cornersAwayFT ?? NaN : NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN })[cible];
+const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT || NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersFT ? m.f.cornersHomeFT ?? NaN : NaN) - x.side.h[2], ce: (m.f.cornersFT ? m.f.cornersAwayFT ?? NaN : NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN,
+  corners1: x.status === '1H' && m.f.cornersFT > 0 ? (m.f.corners1H ?? NaN) - x.side.h[2] - x.side.a[2] : NaN, cartons1: x.status === '1H' && x.cards != null ? (m.f.cards1H ?? NaN) - x.side.h[3] - x.side.a[3] : NaN, fautes1: x.status === '1H' && x.side.h[4] + x.side.a[4] > 0 && m.f.fouls1H > 0 ? m.f.fouls1H - x.side.h[4] - x.side.a[4] : NaN,
+  sotd: x.side.h[0] + x.side.a[0] > 0 ? (m.f.sotHomeFT ?? NaN) - x.side.h[1] : NaN, sote: x.side.h[0] + x.side.a[0] > 0 ? (m.f.sotAwayFT ?? NaN) - x.side.a[1] : NaN })[cible];
 
 function resoudre(A, b) {
   const n = b.length, M = A.map((r, i) => [...r, b[i]]);
@@ -195,7 +205,7 @@ const pois = (l, k) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *=
 const plusDe = (l, n, f = 1) => { let s = 0, p = f > 1 ? f ** (-l / (f - 1)) : Math.exp(-l); for (let k = 0; k <= n; k++) { s += p; p *= f > 1 ? ((l / (f - 1) + k) / (k + 1)) * ((f - 1) / f) : l / (k + 1); } return 1 - s; };
 /** Corners : la dispersion est mesurée à l'apprentissage (perdue lors du passage au PC, remise le 26/12). Sans elle, « plus de » était annoncé 68,3 % pour 66,1 % réels ;
  *  avec elle 67,2 % pour 67,9 % (matchs jamais vus depuis le 8/12, z 3,0 ; par équipe z 6 à 7). */
-const DISPERSES = ['corners', 'cd', 'ce'];
+const DISPERSES = ['corners', 'cd', 'ce', 'corners1'];
 
 /** L'affirmation `id` est-elle vraie au score final `f` ? null si la stat manque ou est incohérente (compte final < compte relevé `n0`). */
 export function verite(id, f, n0 = 0, suite = []) {
@@ -208,8 +218,19 @@ export function verite(id, f, n0 = 0, suite = []) {
   if (id === 'dom') return f.goalsHome > f.goalsAway;
   if (id === 'ext') return f.goalsHome < f.goalsAway;
   if (id === 'btts') return f.goalsHome > 0 && f.goalsAway > 0;
+  if (id === 'nul') return f.goalsHome === f.goalsAway;
+  if (id.startsWith('egal:')) { // « egal:1-0 » : le score redevient-il nul après celui-là ?
+    let [h, a] = id.slice(5).split('-').map(Number);
+    for (const x of [...suite, { home: f.goalsHome, away: f.goalsAway }]) {
+      if (x.home < h || x.away < a || x.home > f.goalsHome || x.away > f.goalsAway) continue;
+      if (x.home === x.away) return true;
+      if (x.home > h && x.away > a) return null; // les deux ont marqué entre deux relevés : ordre inconnu
+      [h, a] = [x.home, x.away];
+    }
+    return false;
+  }
   const [quoi, ligne] = id.split('>');
-  const v = { buts: f.goalsHome + f.goalsAway, dom: f.goalsHome, ext: f.goalsAway, corners: f.cornersFT, cartons: f.cardsFT, cd: f.cornersHomeFT, ce: f.cornersAwayFT, fautes: f.foulsFT, mt: f.htHome + f.htAway }[quoi];
+  const v = { buts: f.goalsHome + f.goalsAway, dom: f.goalsHome, ext: f.goalsAway, corners: f.cornersFT, cartons: f.cardsFT, cd: f.cornersHomeFT, ce: f.cornersAwayFT, fautes: f.foulsFT, mt: f.htHome + f.htAway, corners1: f.corners1H, cartons1: f.cards1H, fautes1: f.fouls1H || undefined, sot: f.sotHomeFT + f.sotAwayFT, sotd: f.sotHomeFT, sote: f.sotAwayFT }[quoi];
   return v >= n0 ? v > Number(ligne) : null;
 }
 
@@ -225,17 +246,30 @@ export function attendus(m, x, quand, rep) {
   return x.lamJ ? { ...lam, bd: x.lamJ[0], be: x.lamJ[1] } : lam;
 }
 /** Probabilité du calcul pour n'importe quelle affirmation (sert à réévaluer d'anciennes questions avec un calcul amélioré). */
+/** Chance que le score redevienne nul : les buts restants tombent un à un, pour l'équipe menée ou pour l'autre. */
+export function egalisation(lam, x) {
+  const ecart = Math.abs(x.home - x.away), lt = lam.bd + lam.be, p = (x.home < x.away ? lam.bd : lam.be) / lt;
+  let reste = new Map([[ecart, 1]]), touche = 0, total = 0;
+  for (let n = 1; n <= 12; n++) {
+    const suite = new Map();
+    for (const [d, q] of reste) for (const [e, r] of [[d - 1, p], [d + 1, 1 - p]]) if (!e) touche += q * r; else suite.set(e, (suite.get(e) ?? 0) + q * r);
+    reste = suite; total += pois(lt, n) * touche;
+  }
+  return total;
+}
 export function probasDe(m, x, quand, rep) {
   const lam = attendus(m, x, quand, rep);
   return (id) => {
     const [quoi, ligne] = id.split('>');
     if (ligne) {
-      const [l, deja] = { buts: [lam.bd + lam.be, x.home + x.away], dom: [lam.bd, x.home], ext: [lam.be, x.away], corners: [lam.corners, x.side.h[2] + x.side.a[2]], cartons: [lam.cartons, x.side.h[3] + x.side.a[3]], cd: [lam.cd, x.side.h[2]], ce: [lam.ce, x.side.a[2]], fautes: [lam.fautes, x.side.h[4] + x.side.a[4]], mt: [lam.mt, x.home + x.away] }[quoi] ?? [];
+      const deux = (i) => x.side.h[i] + x.side.a[i];
+      const [l, deja] = { corners1: [lam.corners1, deux(2)], cartons1: [lam.cartons1, deux(3)], fautes1: [lam.fautes1, deux(4)], sotd: [lam.sotd, x.side.h[1]], sote: [lam.sote, x.side.a[1]], sot: [lam.sotd == null || lam.sote == null ? null : lam.sotd + lam.sote, deux(1)], buts: [lam.bd + lam.be, x.home + x.away], dom: [lam.bd, x.home], ext: [lam.be, x.away], corners: [lam.corners, x.side.h[2] + x.side.a[2]], cartons: [lam.cartons, x.side.h[3] + x.side.a[3]], cd: [lam.cd, x.side.h[2]], ce: [lam.ce, x.side.a[2]], fautes: [lam.fautes, x.side.h[4] + x.side.a[4]], mt: [lam.mt, x.home + x.away] }[quoi] ?? [];
       return l == null ? null : plusDe(l, Math.floor(ligne - deja), rep.disp?.[`${quand}:${quoi}`]);
     }
     let v1 = 0, v2 = 0, b = 0;
     for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const p = pois(lam.bd, i) * pois(lam.be, j), d = x.home + i - x.away - j; if (d > 0) v1 += p; if (d < 0) v2 += p; if (x.home + i && x.away + j) b += p; }
-    return { dom: v1, ext: v2, btts: b }[id];
+    if (id.startsWith('egal:')) return egalisation(lam, x);
+    return { dom: v1, ext: v2, btts: b, nul: 1 - v1 - v2 }[id];
   };
 }
 
@@ -243,7 +277,7 @@ export function probasDe(m, x, quand, rep) {
  *  résultat. { de, a, avant, apres, faits } en minutes et en probabilités du pari ; null si le marché ou les relevés ne le permettent pas. */
 export function basculeDe(b, m, rep) {
   if (b.gagne == null || b.j365 || !m?.f || !m.forme || b.q.startsWith('prochain')) return null;
-  const mt = b.q.startsWith('mt'), P = [], f = m.f, compte = (x) => ({ buts: [x.home, x.away], ...Object.fromEntries(['tirs', 'cadrés', 'corners', 'jaunes', 'fautes'].map((n, i) => [n, [x.side.h[i], x.side.a[i]]])) });
+  const mt = DE_1RE_MT.test(b.q), P = [], f = m.f, compte = (x) => ({ buts: [x.home, x.away], ...Object.fromEntries(['tirs', 'cadrés', 'corners', 'jaunes', 'fautes'].map((n, i) => [n, [x.side.h[i], x.side.a[i]]])) });
   const ici = m.s.findLastIndex((x) => x.side && x.ts <= b.at);
   for (let i = Math.max(0, ici); i < m.s.length; i++) {
     const x = m.s[i], t = x.side && trancheDe(x); if (!t || (mt && x.status !== '1H') || (P.length && x.minute - P.at(-1).m < 5)) continue;
@@ -269,6 +303,8 @@ export function questions(m, x, quand, rep, complet = false) {
   for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const p = pois(lam.bd, i) * pois(lam.be, j), d = x.home + i - x.away - j; if (d > 0) v1 += p; else if (!d) vn += p; if (x.home + i && x.away + j) btts += p; }
   add('dom', '1X2', `Victoire ${m.home} (domicile)`, v1);
   add('ext', '1X2', `Victoire ${m.away} (extérieur)`, 1 - v1 - vn);
+  add('nul', '1X2', 'Match nul', vn);
+  if (x.home !== x.away) add(`egal:${x.home}-${x.away}`, 'egalisation', 'Égalisation', egalisation(lam, x));
   add('btts', 'btts', 'Les deux équipes marquent', btts);
   add(`dom>${x.home + 0.5}`, 'buts_equipe', `${m.home} : plus de ${x.home + 0.5} but(s)`, plusDe(lam.bd, 0));
   add(`ext>${x.away + 0.5}`, 'buts_equipe', `${m.away} : plus de ${x.away + 0.5} but(s)`, plusDe(lam.be, 0));
@@ -283,6 +319,14 @@ export function questions(m, x, quand, rep, complet = false) {
     add(`prochain:ext>${x.home}-${x.away}`, 'prochain_but', `Prochain but : ${m.away}`, (lam.be / lt) * but);
     if (lam.mt != null && x.status === '1H' && x.minute <= 40) add(`mt>${tot + 0.5}`, 'buts_1ere_mt', `Plus de ${tot + 0.5} but(s) en 1re mi-temps`, plusDe(lam.mt, 0), tot);
     const h = x.side.h, a = x.side.a;
+    if (x.status === '1H' && x.minute <= 40) for (const [c, marche, nom, i, fin] of [['corners1', 'corners', 'corners', 2, 'corners1H'], ['cartons1', 'cartons', 'cartons jaunes', 3, 'cards1H'], ['fautes1', 'fautes', 'fautes', 4, 'fouls1H']]) {
+      const n0 = h[i] + a[i];
+      if (lam[c] == null || (f && !(f[fin] >= n0)) || (c === 'cartons1' && x.cards == null) || (c === 'corners1' && sansCorners(x)) || (c === 'fautes1' && !n0)) continue;
+      for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, marche, `Plus de ${n0 + n + 0.5} ${nom} en 1re mi-temps`, plusDe(lam[c], n, rep.disp?.[`${quand}:${c}`]), n0);
+    }
+    if (h[0] + a[0] > 0 && lam.sotd != null && lam.sote != null) for (const [c, marche, nom, l, n0] of [['sot', 'tirs_match', 'tirs cadrés au total', lam.sotd + lam.sote, h[1] + a[1]], ['sotd', 'tirs_equipe', `tirs cadrés pour ${m.home}`, lam.sotd, h[1]], ['sote', 'tirs_equipe', `tirs cadrés pour ${m.away}`, lam.sote, a[1]]]) {
+      for (const n of lignes(l)) add(`${c}>${n0 + n + 0.5}`, marche, `Plus de ${n0 + n + 0.5} ${nom}`, plusDe(l, n), n0);
+    }
     for (const [c, marche, nom, n0, fin] of [['cd', 'corners_equipe', `corners pour ${m.home}`, h[2], 'cornersHomeFT'], ['ce', 'corners_equipe', `corners pour ${m.away}`, a[2], 'cornersAwayFT'], ['fautes', 'fautes', 'fautes au total', h[4] + a[4], 'foulsFT']]) {
       if (lam[c] == null || (f && !(f[fin] >= n0)) || (c === 'fautes' ? x.corners == null || !n0 : sansCorners(x))) continue;
       for (const n of lignes(lam[c])) add(`${c}>${n0 + n + 0.5}`, marche, `Plus de ${n0 + n + 0.5} ${nom}`, plusDe(lam[c], n, rep.disp?.[`${quand}:${c}`]), n0);
@@ -535,6 +579,11 @@ function test() {
     assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], ['corners>8.5 o 2.3']]); // cote sous 1,40 ; pas assez sûr ; les cotes contre ne décident pas seules
     const btts = [Q('btts', 0.66, 0.66, 0.65, [1.45, 2.6]), Q('ext>0.5', 0.66, 0.66, 0.65, [1.45, 2.6])]; assert.deepEqual([v(btts).length, v(btts, { score: '1-0' })], [2, ['ext>0.5 o 1.45']]);
     const sans = {}, f = { ...Q('fautes>20.5', 0.66, 0.66), marche: 'fautes' }; assert.deepEqual([v([f], sans).length, v([f, Q('corners>8.5', 0.5, 0.5, 0.5, [1.9, 1.9])], sans).length], [1, 0]); } // pas de cote sur ce pari alors que le site en donne : refusé
+  { // nouveaux marchés (27/12) : nul, égalisation, 1re mi-temps, tirs cadrés
+    const f = { goalsHome: 1, goalsAway: 1, corners1H: 4, cards1H: 1, fouls1H: 12, sotHomeFT: 5, sotAwayFT: 2 };
+    assert.deepEqual(['nul', 'corners1>3.5', 'cartons1>1.5', 'fautes1>11.5', 'sot>6.5', 'sotd>4.5', 'sote>2.5'].map((id) => verite(id, f)), [true, true, false, true, true, true, false]);
+    assert.deepEqual([verite('egal:1-0', f, 0, [{ home: 1, away: 0 }, { home: 1, away: 1 }]), verite('egal:1-0', { goalsHome: 2, goalsAway: 0 }), verite('egal:1-0', { goalsHome: 3, goalsAway: 1 }, 0, [{ home: 1, away: 0 }]), verite('sot>6.5', { goalsHome: 0, goalsAway: 0 })], [true, false, null, null]);
+    const e = egalisation({ bd: 1, be: 1 }, { home: 1, away: 0 }); assert.ok(e > 0.4 && e < 0.6 && egalisation({ bd: 1, be: 1 }, { home: 3, away: 0 }) < e / 3); }
   console.log('tests bons');
 }
 
@@ -656,7 +705,7 @@ export function pariCalcul(m, x, q, K, pris = [], R = REGLES_DEPART) {
     .filter((e) => permis(false, e.k.marche, e.p, REGLES_DEPART, e.cote) && !pris.some((d) => genre(d.q) === genre(e.k.id))).sort((a, c) => c.p - a.p);
   return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), ...(b.k.mv ? { mv: vuDuPari(b.k.mv, b.sens) } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
 }
-const genre = (q) => (q === 'dom' || q === 'ext' ? '1X2' : q.split(/[>:]/)[0]); // « prochain:dom » et « prochain:ext », « tc:<joueur> » : un seul par match
+const genre = (q) => (q === 'dom' || q === 'ext' || q === 'nul' ? '1X2' : q.split(/[>:]/)[0]); // « prochain:dom » et « prochain:ext », « tc:<joueur> » : un seul par match
 /** Pari « ce joueur cadre encore un tir » : le plus sûr du match, fictif tant que les règles ne l'ouvrent pas au réel. */
 export function pariJoueur(m, l, idMatch, R = REGLES_DEPART) {
   const reel = !!R.joueurs, [j] = l.joueurs.filter((k) => k.min >= 450 && permis(reel, 'tirs_cadres', k.cadre, R)).sort((a, b) => b.cadre - a.cadre); if (!j) return null;

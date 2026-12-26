@@ -39,13 +39,13 @@ export function lireZip(GE, quoi = 'buts') {
   const duo = (q, a, b) => { const p = sansMarge([C[a], C[b]].map((c) => c ?? 0)); if (p && p[0] > 0.03 && p[0] < 0.97) r[q] = { p: p[0], c: [C[a], C[b]] }; };
   const [tot, d, e] = { buts: ['buts', 'dom', 'ext'], corners: ['corners', 'cd', 'ce'], cartons: ['cartons'], fautes: ['fautes'] }[quoi];
   for (const k in C) { const [g, t, l] = k.split(':'); if (!/\.5$/.test(l)) continue; if (g === '17' && t === '9') duo(`${tot}>${l}`, k, `17:10:${l}`); if (d && g === '15' && t === '11') duo(`${d}>${l}`, k, `15:12:${l}`); if (e && g === '62' && t === '13') duo(`${e}>${l}`, k, `62:14:${l}`); }
-  if (quoi === 'buts') { duo('btts', '19:180:', '19:181:'); const t = [1, 2, 3].map((i) => C[`1:${i}:`] ?? 0), p = sansMarge(t); if (p) for (const [q, i] of [['dom', 0], ['ext', 2]]) if (p[i] > 0.03 && p[i] < 0.97) r[q] = { p: p[i], c: [t[i], null] }; }
+  if (quoi === 'buts') { duo('btts', '19:180:', '19:181:'); const t = [1, 2, 3].map((i) => C[`1:${i}:`] ?? 0), p = sansMarge(t); if (p) for (const [q, i] of [['dom', 0], ['nul', 1], ['ext', 2]]) if (p[i] > 0.03 && p[i] < 0.97) r[q] = { p: p[i], c: [t[i], null] }; }
   return r;
 }
 /** Bourse de paris : milieu entre le prix d'achat et de vente ; ignoré quand l'écart est trop large pour vouloir dire quelque chose. */
 export function lireEchange(marches, contrats, prix) {
   const r = {}; for (const m of marches) {
-    const l = m.market_type.param, q = { WINNER_3_WAY: { HOME: 'dom', AWAY: 'ext' }, OVER_UNDER: { OVER: `buts>${l}` }, HOME_TEAM_OVER_UNDER: { OVER: `dom>${l}` }, AWAY_TEAM_OVER_UNDER: { OVER: `ext>${l}` }, BOTH_TEAMS_TO_SCORE: { YES: 'btts' } }[m.market_type.name]; if (!q || (l && !/\.5$/.test(l))) continue;
+    const l = m.market_type.param, q = { WINNER_3_WAY: { HOME: 'dom', DRAW: 'nul', AWAY: 'ext' }, OVER_UNDER: { OVER: `buts>${l}` }, HOME_TEAM_OVER_UNDER: { OVER: `dom>${l}` }, AWAY_TEAM_OVER_UNDER: { OVER: `ext>${l}` }, BOTH_TEAMS_TO_SCORE: { YES: 'btts' } }[m.market_type.name]; if (!q || (l && !/\.5$/.test(l))) continue;
     for (const c of contrats) { const k = c.market_id === m.id && q[c.contract_type?.name]; if (!k) continue; const a = prix[c.id]?.bids?.[0]?.price, v = prix[c.id]?.offers?.[0]?.price; if (a > 0 && v > a && v - a <= 600) { const p = (a + v) / 20_000; if (p > 0.03 && p < 0.97) r[k] = { p }; } }
   } return r;
 }
@@ -149,7 +149,7 @@ async function tourner() {
 function test() {
   assert(memeNom('Benfica B', 'S.L. Benfica II')); assert(!memeNom('Benfica', 'S.L. Benfica II')); assert(!memeNom('Lyon', 'Lyon U19')); assert(memeNom('Atlético Madrid', 'Atletico Madrid')); assert(!memeNom('Manchester United', 'Newcastle United')); assert(!memeNom('Real Madrid', 'Real Betis'));
   const ge = [{ G: 17, E: [[{ T: 9, P: 2.5, C: 1.9 }, { T: 9, P: 3, C: 2.4 }], [{ T: 10, P: 2.5, C: 1.9 }]] }, { G: 1, E: [[{ T: 1, C: 2 }], [{ T: 2, C: 3.6 }], [{ T: 3, C: 4 }]] }, { G: 15, E: [[{ T: 11, P: 0.5, C: 1.5 }], [{ T: 12, P: 0.5, C: 2.4, B: true }]] }], z = lireZip(ge);
-  assert.deepEqual(Object.keys(z).sort(), ['buts>2.5', 'dom', 'ext']); assert.equal(z['buts>2.5'].p, 0.5); assert(Math.abs(z.dom.p - 0.4865) < 1e-3); // ligne entière et cote suspendue ignorées
+  assert.deepEqual(Object.keys(z).sort(), ['buts>2.5', 'dom', 'ext', 'nul']); assert.equal(z['buts>2.5'].p, 0.5); assert(Math.abs(z.dom.p - 0.4865) < 1e-3); // ligne entière et cote suspendue ignorées
   assert.deepEqual(Object.keys(lireZip([ge[0]], 'corners')), ['corners>2.5']); assert.deepEqual(Object.keys(lireZip(ge, 'fautes')), ['fautes>2.5']); assert.equal(sansMarge([5, 5]), null);
   const M = [{ id: '1', market_type: { name: 'OVER_UNDER', param: '2.5' } }], k = [{ id: 'o', market_id: '1', contract_type: { name: 'OVER' } }]; assert.equal(lireEchange(M, k, { o: { bids: [{ price: 5000 }], offers: [{ price: 5200 }] } })['buts>2.5'].p, 0.51); assert.deepEqual(lireEchange(M, k, { o: { bids: [{ price: 3000 }], offers: [{ price: 5200 }] } }), {});
   assert.deepEqual(accord([{ a: { p: 0.5, c: [1.9, 1.9] }, b: { p: 0.3 } }, { a: { p: 0.5 }, b: { p: 0.6 } }]), { a: { p: 0.5, n: 2, c: [1.9, 1.9] } });

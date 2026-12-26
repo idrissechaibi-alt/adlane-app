@@ -15,6 +15,15 @@ export function selectionDe(b: PariPc, home: string, away: string): string {
   if (b.q === 'dom') return oui ? `Victoire ${home} — 1 (domicile)` : `${home} ne gagne pas (nul ou ${away})`;
   if (b.q === 'ext') return oui ? `Victoire ${away} — 2 (extérieur)` : `${away} ne gagne pas (nul ou ${home})`;
   if (b.q === 'btts') return oui ? 'Les deux équipes marquent (Oui)' : 'Les deux équipes ne marquent pas (Non)';
+  if (b.q === 'nul') return oui ? 'Match nul — X' : 'Pas de match nul (une équipe gagne)';
+  if (quoi.startsWith('egal:')) return oui ? 'Égalisation (le score redevient nul)' : "Pas d'égalisation";
+  // Sans « sur le match », le téléphone lit un pari de 1re mi-temps.
+  if (quoi === 'corners1') return `${cote} de ${ligne} corners en 1ère mi-temps`;
+  if (quoi === 'cartons1') return `${cote} de ${ligne} cartons jaunes en 1ère mi-temps`;
+  if (quoi === 'fautes1') return `${cote} de ${ligne} fautes en 1ère mi-temps`;
+  if (quoi === 'sot') return `${cote} de ${ligne} tirs cadrés sur le match`;
+  if (quoi === 'sotd') return `${cote} de ${ligne} tirs cadrés — ${home} (domicile)`;
+  if (quoi === 'sote') return `${cote} de ${ligne} tirs cadrés — ${away} (extérieur)`;
   if (quoi === 'buts') return `${cote} de ${ligne} buts (total match)`;
   if (quoi === 'dom') return `${cote} de ${ligne} but(s) — ${home} (domicile)`;
   if (quoi === 'ext') return `${cote} de ${ligne} but(s) — ${away} (extérieur)`;

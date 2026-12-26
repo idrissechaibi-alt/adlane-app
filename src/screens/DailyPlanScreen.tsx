@@ -259,6 +259,8 @@ export default function DailyPlanScreen() {
     tirs_equipe: 'shots_on_target',
     prochain_but: 'OU_2_5',
     buteur: 'OU_2_5',
+    egalisation: '1X2',
+    tirs_match: 'shots_on_target',
   };
 
   /**
