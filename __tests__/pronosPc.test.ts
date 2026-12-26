@@ -49,6 +49,11 @@ test('fusion : nouveaux paris ajoutés une fois, verdict reporté, cote saisie e
   expect(b.all[1].legs[0]).toMatchObject({ settled: true, won: false, bookOdds: 1.9, pc: true });
 });
 
+test('la vraie cote du site est transmise, jamais une estimation à sa place', () => {
+  expect(versApp(pari('dom', 'o', '1X2', { cote: 1.55 })).legs[0]).toMatchObject({ siteOdds: 1.55, estOdds: 1.55 });
+  expect(versApp(pari('dom', 'o', '1X2')).legs[0].siteOdds).toBeUndefined();
+});
+
 test('bilan du soir', () => {
   expect(texteBilan([pari('dom', 'o', '1X2', { gagne: true }), pari('ext', 'n', '1X2')], '2026-12-23')).toContain('1 réussis sur 1 (100%), annoncé 62%, 1 en attente');
 });

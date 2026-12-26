@@ -33,11 +33,11 @@ export function memeNom(a, b) {
 // ---------- Lecture d'un tableau de cotes
 /** Probabilités sans la marge du site ; null si le tableau est incomplet ou absurde. */
 export function sansMarge(cotes) { if (cotes.some((c) => !(c > 1 && c < 60))) return null; const s = cotes.reduce((a, c) => a + 1 / c, 0); return s > 1 && s < 1.25 ? cotes.map((c) => 1 / c / s) : null; }
-/** Marchés de type « zip » → { question du calcul : { p, c: [cote oui, cote non] } }. `quoi` : but, corners ou cartons. */
+/** Marchés de type « zip » → { question du calcul : { p, c: [cote oui, cote non] } }. `quoi` : but, corners, cartons ou fautes. */
 export function lireZip(GE, quoi = 'buts') {
   const C = {}, r = {}; for (const g of GE ?? []) for (const col of g.E ?? []) for (const e of col) if (!e.B) C[`${g.G}:${e.T}:${e.P ?? ''}`] = e.C;
   const duo = (q, a, b) => { const p = sansMarge([C[a], C[b]].map((c) => c ?? 0)); if (p && p[0] > 0.03 && p[0] < 0.97) r[q] = { p: p[0], c: [C[a], C[b]] }; };
-  const [tot, d, e] = { buts: ['buts', 'dom', 'ext'], corners: ['corners', 'cd', 'ce'], cartons: ['cartons'] }[quoi];
+  const [tot, d, e] = { buts: ['buts', 'dom', 'ext'], corners: ['corners', 'cd', 'ce'], cartons: ['cartons'], fautes: ['fautes'] }[quoi];
   for (const k in C) { const [g, t, l] = k.split(':'); if (!/\.5$/.test(l)) continue; if (g === '17' && t === '9') duo(`${tot}>${l}`, k, `17:10:${l}`); if (d && g === '15' && t === '11') duo(`${d}>${l}`, k, `15:12:${l}`); if (e && g === '62' && t === '13') duo(`${e}>${l}`, k, `62:14:${l}`); }
   if (quoi === 'buts') { duo('btts', '19:180:', '19:181:'); const t = [1, 2, 3].map((i) => C[`1:${i}:`] ?? 0), p = sansMarge(t); if (p) for (const [q, i] of [['dom', 0], ['ext', 2]]) if (p[i] > 0.03 && p[i] < 0.97) r[q] = { p: p[i], c: [t[i], null] }; }
   return r;
@@ -99,7 +99,7 @@ const LIRE = {
     await parTrois(choisir(site, relier(matchs, siens)), async ({ m, v: { v } }) => {
       const jeu = async (id) => (await prendre(site, `/service-api/LiveFeed/GetGameZip?id=${id}&lng=en&isSubGames=true&GroupEvents=true&countevents=250&grMode=4`)).Value;
       const g = await jeu(v.I); if (!g?.SC) return; luLe.set(`${site.nom}|${m.id}`, Date.now()); const q = lireZip(g.GE), at = Date.now(), fs1 = g.SC.FS ?? {};
-      for (const [nom, quoi] of [['Corners', 'corners'], ['Yellow Cards', 'cartons']]) { const s = (g.SG ?? []).find((x) => x.TG === nom && !x.PN); if (s) Object.assign(q, lireZip((await jeu(s.I))?.GE, quoi)); }
+      for (const [nom, quoi] of [['Corners', 'corners'], ['Yellow Cards', 'cartons'], ['Fouls', 'fautes']]) { const s = (g.SG ?? []).find((x) => x.TG === nom && !x.PN); if (s) Object.assign(q, lireZip((await jeu(s.I))?.GE, quoi)); }
       const st = {}; for (const s of g.SC.ST?.[0]?.Value ?? []) if (STATS[s.ID]) st[STATS[s.ID]] = [Number(s.S1), Number(s.S2)];
       R.set(m.id, { at, q, score: `${fs1.S1 ?? 0}-${fs1.S2 ?? 0}`, sec: g.SC.TS, st });
     }); return R;
@@ -148,7 +148,7 @@ function test() {
   assert(memeNom('Benfica B', 'S.L. Benfica II')); assert(!memeNom('Benfica', 'S.L. Benfica II')); assert(!memeNom('Lyon', 'Lyon U19')); assert(memeNom('Atlético Madrid', 'Atletico Madrid')); assert(!memeNom('Manchester United', 'Newcastle United')); assert(!memeNom('Real Madrid', 'Real Betis'));
   const ge = [{ G: 17, E: [[{ T: 9, P: 2.5, C: 1.9 }, { T: 9, P: 3, C: 2.4 }], [{ T: 10, P: 2.5, C: 1.9 }]] }, { G: 1, E: [[{ T: 1, C: 2 }], [{ T: 2, C: 3.6 }], [{ T: 3, C: 4 }]] }, { G: 15, E: [[{ T: 11, P: 0.5, C: 1.5 }], [{ T: 12, P: 0.5, C: 2.4, B: true }]] }], z = lireZip(ge);
   assert.deepEqual(Object.keys(z).sort(), ['buts>2.5', 'dom', 'ext']); assert.equal(z['buts>2.5'].p, 0.5); assert(Math.abs(z.dom.p - 0.4865) < 1e-3); // ligne entière et cote suspendue ignorées
-  assert.deepEqual(Object.keys(lireZip([ge[0]], 'corners')), ['corners>2.5']); assert.equal(sansMarge([5, 5]), null);
+  assert.deepEqual(Object.keys(lireZip([ge[0]], 'corners')), ['corners>2.5']); assert.deepEqual(Object.keys(lireZip(ge, 'fautes')), ['fautes>2.5']); assert.equal(sansMarge([5, 5]), null);
   const M = [{ id: '1', market_type: { name: 'OVER_UNDER', param: '2.5' } }], k = [{ id: 'o', market_id: '1', contract_type: { name: 'OVER' } }]; assert.equal(lireEchange(M, k, { o: { bids: [{ price: 5000 }], offers: [{ price: 5200 }] } })['buts>2.5'].p, 0.51); assert.deepEqual(lireEchange(M, k, { o: { bids: [{ price: 3000 }], offers: [{ price: 5200 }] } }), {});
   assert.deepEqual(accord([{ a: { p: 0.5, c: [1.9, 1.9] }, b: { p: 0.3 } }, { a: { p: 0.5 }, b: { p: 0.6 } }]), { a: { p: 0.5, n: 2, c: [1.9, 1.9] } });
   const at = '2026-01-01T00:00:00Z', t = Date.parse(at) + 60_000, D = { M: { at, score: '1-0', q: {} } }; assert.equal(cotesDe(D, 'M', { home: 1, away: 0 }, t), D.M); assert.deepEqual(cotesDe(D, 'M', { home: 0, away: 0 }, t), { decale: true }); assert.equal(cotesDe(D, 'M', { home: 1, away: 1 }, t), null); assert.equal(cotesDe(D, 'M', { home: 1, away: 0 }, t + 90_000), null);

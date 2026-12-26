@@ -680,7 +680,7 @@ export default function DailyPlanScreen() {
           return (
             <View>
               <Text style={styles.liveBetLeg}>
-                {last ? `Dernière cote : ${when(last)} → ${last.odds.toFixed(2)} · ` : ''}cote estimée à la création ≈ {est.odds.toFixed(2)}
+                {last ? `Dernière cote : ${when(last)} → ${last.odds.toFixed(2)} · ` : ''}{proposal.legs.length > 0 && proposal.legs.every((l) => l.siteOdds != null) ? 'cote du site :' : 'cote estimée à la création ≈'} {est.odds.toFixed(2)}
               </Text>
               {history.length > 0 && (
                 <TouchableOpacity

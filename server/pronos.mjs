@@ -428,7 +428,7 @@ function test() {
   const ev = (minute, home, tirs, cadres, reds = 0) => ({ ts: String(minute), minute, status: '2H', home, away: 0, reds, side: { h: [tirs, cadres, 0, 0, 0], a: [1, 0, 0, 0, 0] } });
   assert.equal(evenement([ev(61, 0, 5, 1), ev(66, 1, 5, 2)], ev(61, 0, 5, 1)), 'but'); assert.equal(evenement([ev(61, 0, 5, 1), ev(66, 0, 5, 1, 1)], ev(61, 0, 5, 1)), 'rouge');
   assert.equal(evenement([ev(61, 0, 5, 1), ev(71, 0, 9, 3)], ev(61, 0, 5, 1)), 'domination'); assert.equal(evenement([ev(61, 0, 5, 1), ev(71, 0, 6, 1)], ev(61, 0, 5, 1)), null);
-  const lim = (reel) => { const bp = (q, match = 'M') => ({ match, q, reel }); return limiter([bp('buts>3.5'), bp('ext'), bp('btts'), bp('corners>9.5'), bp('cartons>4.5'), bp('dom', 'N')], [bp('buts>2.5'), bp('dom')]).map((b) => b.q); }; assert.deepEqual([lim(true), lim(false)], [['btts', 'corners>9.5', 'dom'], ['btts', 'corners>9.5', 'cartons>4.5', 'dom']]); // 4 en réel, 8 en fictif
+  const lim = (reel) => { const bp = (q, match = 'M') => ({ match, q, reel }); return limiter([bp('buts>3.5'), bp('ext'), bp('btts'), bp('corners>9.5'), bp('cartons>4.5'), bp('dom', 'N')], [bp('buts>2.5'), bp('dom')]).map((b) => b.q); }; assert.deepEqual([lim(true), lim(false)], [['btts', 'corners>9.5', 'cartons>4.5', 'dom'], ['btts', 'corners>9.5', 'cartons>4.5', 'dom']]); // un seul par type, sans plafond en réel
   { const Q = (id, marche, p) => ({ id, marche, texte: id, repere: p, claude: p, n0: 0 }), r = { id: 'J|A - B', quand: 60, minute: 60, score: '1-1', ligue: 'L', at: 'x', q: [Q('buts>2.5', 'total_buts', 0.9), Q('buts>3.5', 'total_buts', 0.6), Q('btts', 'btts', 0.62), Q('dom', '1X2', 0.4), Q('dom>1.5', 'buts_equipe', 0.58), Q('ext>1.5', 'buts_equipe', 0.57)], choix: [{ q: 0, sens: 'o', raison: '' }] }, P = apprendreMelange([]);
     const l = (o, R) => retenir({ ...r, ...o }, P, R).map((b) => b.q + b.sens); // choix à 0,90 (cote trop basse) écarté ; un seul avis atteint le seuil, les autres ne servent pas à remplir
     assert.deepEqual([l({ reel: false }), l({ reel: true })], [['btts' + 'o'], []]);
@@ -472,6 +472,13 @@ function test() {
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.6, REGLES_DEPART), permis(false, 'btts', 0.64, REGLES_DEPART)], [true, false, false, false, false, false, true]);
   { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.64, claude: 0.64, n0: 0, mv: 'baisse' }], choix: [{ q: 0, sens: 'o', raison: '' }] }, P = apprendreMelange([]); // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
     const [a] = retenir({ ...r, reel: false }, P), [b] = retenir({ ...r, reel: true }, P); assert.deepEqual([a.mv, b.mv, a.prob === b.prob], ['contre', undefined, true]); }
+  { const Q = (id, claude, repere, pc, cote) => ({ id, marche: id === 'btts' ? 'btts' : 'corners', texte: 't', n0: 0, claude, repere, pc, cote }), P = apprendreMelange([]);
+    const v = (q, reste = {}) => retenir({ id: 'J|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', reel: true, choix: [], q, ...reste }, P).map((b) => `${b.q} ${b.sens} ${b.cote}`);
+    assert.deepEqual(v([Q('corners>8.5', 0.66, 0.6, 0.65, [1.45, 2.6])]), ['corners>8.5 o 1.45']); // avis de Claude, sans qu'il l'ait choisi
+    assert.deepEqual(v([Q('corners>8.5', 0.3, 0.35, 0.45, [2.1, 1.7])]), ['corners>8.5 n 1.7']); // cote élevée, Claude et le calcul d'accord
+    assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], []]); // cote sous 1,40 ; calcul pas d'accord ; cotes nettement contre
+    const btts = [Q('btts', 0.66, 0.66, 0.65, [1.45, 2.6]), Q('ext>0.5', 0.66, 0.66, 0.65, [1.45, 2.6])]; assert.deepEqual([v(btts).length, v(btts, { score: '1-0' })], [2, ['ext>0.5 o 1.45']]);
+    const sans = { choix: [{ q: 0, sens: 'o', raison: '' }] }, f = { ...Q('fautes>20.5', 0.66, 0.66), marche: 'fautes' }; assert.deepEqual([v([f], sans).length, v([f, Q('corners>8.5', 0.5, 0.5, 0.5, [1.9, 1.9])], sans).length], [1, 0]); } // pas de cote sur ce pari alors que le site en donne : refusé
   console.log('tests bons');
 }
 
@@ -539,15 +546,21 @@ const REGLES_DEPART = { bascule: false, coupes: [] };
 const permis = (reel, marche, p, R, cote = null) => { const mini = reel ? (R.bascule ? 1.5 : 1.4) : 1.5; return p >= (reel ? 0.6 : MIN_PROB) && p <= 1 / mini && (cote == null || cote >= mini) && !(reel && R.coupes.includes(marche)); };
 /** Notre probabilité (sens « oui »), corrigée par les cotes du moment quand il y en a. */
 const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fondre(p, q.pc) : p);
+/** Pari réel (choix de l'utilisateur, 26/12) : tout pari dont la cote du site atteint le minimum et que Claude juge sûr à 60 % ; soit nous arrivons
+ *  aussi à 60 %, soit la cote est élevée (1,60 et plus) et le calcul seul donne lui aussi 60 %, sans que les cotes passent sous une chance sur deux.
+ *  Rejoué le 26/12 sur 117 matchs réglés : 341 paris, 63 % réussis (annoncé 63 %), dont cotes de 1,60 et plus 51 % sur 39 (annoncé 56 %) : à surveiller. Claude seul sur les cotes élevées : -10 %, écarté. */
+export const permisReel = (q, sens, p, R = REGLES_DEPART) => { const v = (z) => (sens === 'o' ? z : 1 - z), c = q.cote?.[sens === 'o' ? 0 : 1]; return c >= (R.bascule ? 1.5 : 1.4) && !R.coupes.includes(q.marche) && v(q.claude) >= 0.6 && (p >= 0.6 || (c >= 1.6 && p >= 0.5 && v(q.repere) >= 0.6)); };
 /** Un pari retenu : choix de Claude dont la probabilité corrigée respecte les règles. */
 export function retenir(r, w, R = REGLES_DEPART) {
   const notre = (q) => { const d = decalage(R.ajustements ?? [], r, q), p = melanger(w, q); return corriger(d ? sig(lgt(p) + d) : p, q, R); };
   // Fictif : ses choix et ses autres avis passent le même seuil, le plus sûr d'abord, trois au plus. Rien n'est ajouté pour faire du nombre.
-  const autres = r.reel ? [] : r.q.flatMap((q, i) => ['o', 'n'].map((sens) => { const s = (v) => (sens === 'o' ? v : 1 - v); return { q: i, sens, claude: s(q.claude), p: s(notre(q)) }; })).filter((c) => c.claude >= ACCORD && !r.choix.some((d) => d.q === c.q)).map((c) => ({ ...c, raison: `Claude estime cette issue à ${Math.round(100 * c.claude)} %.`, avis: true }));
+  const autres = r.q.flatMap((q, i) => ['o', 'n'].map((sens) => { const s = (v) => (sens === 'o' ? v : 1 - v); return { q: i, sens, claude: s(q.claude), p: s(notre(q)) }; })).filter((c) => c.claude >= ACCORD && !r.choix.some((d) => d.q === c.q)).map((c) => ({ ...c, raison: `Claude estime cette issue à ${Math.round(100 * c.claude)} %.`, avis: true }));
   const types = new Set(), sur = (c) => { const m = notre(r.q[c.q]); return c.sens === 'o' ? m : 1 - m; }, accord = (c) => (c.sens === 'o' ? r.q[c.q].claude : 1 - r.q[c.q].claude) >= ACCORD; let n = 0;
-  return (r.reel ? r.choix : [...r.choix.filter(accord), ...autres].sort((a, b) => sur(b) - sur(a))).flatMap((c) => {
+  // Réel : la cote du site doit être connue. Aucune cote lue sur tout le match : les choix de Claude seuls, comme avant.
+  const cotes = r.reel && r.q.some((q) => q.cote), memeQueBtts = /^(0-[1-9]|[1-9]\d*-0$)/.test(r.score); // une équipe a déjà marqué : « les deux marquent » = « l'autre marque »
+  return (r.reel && !cotes ? r.choix : [...r.choix.filter(accord), ...autres].sort((a, b) => sur(b) - sur(a))).flatMap((c) => {
     const q = r.q[c.q], p = sur(c), cote = q.cote?.[c.sens === 'o' ? 0 : 1], mv = r.reel ? null : vuDuPari(q.mv, c.sens); // mouvement : fictif seulement
-    if (!permis(r.reel, q.marche, p, R, cote) || (!r.reel && (n >= 3 || types.has(genre(q.id))))) return []; types.add(genre(q.id)); n++;
+    if (!(cotes ? permisReel(q, c.sens, p, R) && !(memeQueBtts && q.id === 'btts') : permis(r.reel, q.marche, p, R, cote)) || (!r.reel && n >= 3) || ((cotes || !r.reel) && types.has(genre(q.id)))) return []; types.add(genre(q.id)); n++;
     return [{ id: `${r.id}|${r.quand}|${q.id}|${c.sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens: c.sens, prob: +p.toFixed(3), ...(cote ? { cote } : {}), ...(mv ? { mv } : {}), raison: c.raison, ...(c.avis ? { avis: true } : {}), q: q.id, n0: q.n0, at: r.at }];
   });
 }
@@ -589,10 +602,10 @@ export function pariButeur(m, l, idMatch) {
   const q = `bu:${j.id}>${j.buts + 0.5}`;
   return { id: `${m.id}|${l.minute}|${q}|o`, match: m.id, quand: l.minute, ligue: m.league, reel: false, minute: l.minute, score: m.score, marche: 'buteur', affirmation: `Buteur : ${j.nom} marque${j.buts ? ' encore' : ''} (${j.e ? m.away : m.home})`, sens: 'o', prob: +j.but.toFixed(3), raison: `${j.tirs} tir(s), xG ${j.xg} à la ${l.minute}e`, q, n0: j.buts, j365: idMatch };
 }
-/** 4 paris réels et 8 fictifs au plus par match, un seul par type de pari : jamais deux fois le même, jamais deux qui se contredisent. */
+/** Réel : tous les paris (choix de l'utilisateur, 26/12) ; fictif : 8 au plus par match. Un seul par type de pari : jamais deux fois le même, jamais deux qui se contredisent. */
 export function limiter(nouveaux, dejaPris) {
   const pris = [...dejaPris], ok = [];
-  for (const b of nouveaux) { const l = pris.filter((p) => p.match === b.match && !p.reel === !b.reel); if (l.length >= (b.reel ? 4 : 8) || l.some((p) => genre(p.q) === genre(b.q))) continue; pris.push(b); ok.push(b); }
+  for (const b of nouveaux) { const l = pris.filter((p) => p.match === b.match && !p.reel === !b.reel); if ((!b.reel && l.length >= 8) || l.some((p) => genre(p.q) === genre(b.q))) continue; pris.push(b); ok.push(b); }
   return ok;
 }
 

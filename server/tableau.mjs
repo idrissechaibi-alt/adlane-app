@@ -21,7 +21,7 @@ export const GRAND = (m) => m.real && !/rfef|group|segunda|\b2\b|northern|gulf/i
 
 // ---------- Une ligne : { « source|colonne » : valeur }
 const RADAR = { attacks: 'attaques', danger: 'attaques dangereuses', poss: 'possession', son: 'cadrés', soff: 'non cadrés', yellow: 'jaunes', corners: 'corners', red: 'rouges', pen: 'penaltys', subs: 'changements' };
-const AGENT = { buts: 'but(s)', mt: 'but(s) (1re mi-temps)', dom: 'but(s) domicile', ext: 'but(s) extérieur', corners: 'corners', cd: 'corners domicile', ce: 'corners extérieur', cartons: 'cartons' };
+const AGENT = { buts: 'but(s)', mt: 'but(s) (1re mi-temps)', dom: 'but(s) domicile', ext: 'but(s) extérieur', corners: 'corners', cd: 'corners domicile', ce: 'corners extérieur', cartons: 'cartons', fautes: 'fautes' };
 const nomAgent = (id) => { const [k, n] = id.split('>'); return n ? `plus de ${n} ${AGENT[k] ?? k}` : { dom: 'victoire domicile', ext: 'victoire extérieur', btts: 'les deux marquent' }[k] ?? k; };
 const paire = (v) => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? v.map((x) => +x.toFixed(2)).join('-') : null);
 /** `s` : relevé du match, `rd` : le match chez le Radar, `c` : cotes de l'agent, `m` : fiche complète d'un grand match. */

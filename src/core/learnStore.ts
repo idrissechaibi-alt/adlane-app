@@ -547,6 +547,8 @@ export interface InPlayProposalLeg {
   waitForOdds?: { min: number; estimated: number };
   /** Cote estimée au moment de la proposition (celle qui a servi au filtre du plancher) : affichée telle quelle. */
   estOdds?: number;
+  /** Vraie cote lue sur le site par le PC au moment du pari (absente : `estOdds` est une estimation). */
+  siteOdds?: number;
   /** Dernière cote bookmaker saisie à la main pour ce pari. */
   bookOdds?: number;
 }

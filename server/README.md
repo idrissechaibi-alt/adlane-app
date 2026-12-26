@@ -88,7 +88,7 @@ Le dépôt GitHub est public : tout ce que le serveur y publie est lisible par n
 
 Tout match qui a des statistiques est relu toutes les 30 s (`collector.ts`) ; chaque changement est gardé dans
 `%USERPROFILE%\adlane-server\direct\<jour>.jsonl`. `pronos.mjs` recalcule à chaque tour et rappelle Claude à la 20e, à la 60e, et dès
-qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris au plus par match, un seul par type de pari.
+qu'il se passe quelque chose (but, rouge, domination) : 5 min d'écart, 4 paris au plus par match, un seul par type de pari (matchs réels depuis le 26/12 : sans plafond, voir `permisReel`).
 
 Domination récente (25/12) : la possession des 10 à 20 dernières minutes entre dans le calcul des buts et des corners par équipe
 (`possRecente`, coefficients appris sur nos propres matchs). L'idée vient d'une étude des données ouvertes StatsBomb, réservées à un
