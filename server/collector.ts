@@ -5,6 +5,7 @@
 // réels en entier et un relevé toutes les 5 min pour les autres (le dépôt GitHub ne grossit pas). Les paris sont faits par server/pronos.mjs.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { etapeFinale } from './finMatch';
 import { hubDateKey, hubFinalResult, hubHeatmap, hubLiveEvents, hubStats, HubMatch } from '../src/api/footballDataAPIs/liveDataHub';
 import { buildLiveSample, LiveStatsSample } from '../src/core/liveStatsStore';
 import type { FeedFinal, FeedMatch, FeedSlice } from '../src/core/serverFeed';
@@ -156,6 +157,14 @@ function queueFinal(t: Tracked, key: string, f: FeedFinal): void {
   const p = pending.get(t.day) ?? { samples: {}, finals: {} };
   p.finals[key] = f;
   pending.set(t.day, p);
+  // Lu tout de suite par pronos.mjs : le pari est réglé sans attendre l'aller-retour par GitHub.
+  try {
+    const dir = path.join(serverRoot(), 'finals');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, `${t.day}.jsonl`), JSON.stringify({ k: key, f }) + '\n');
+  } catch (e: any) {
+    log(`Résultat local non écrit : ${e?.message ?? e}`);
+  }
 }
 
 /** Suivi complet gardé sur le PC : une ligne par changement (l'heure et la minute seules ne comptent pas). */
@@ -259,22 +268,15 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
     sampled++;
   });
 
-  // Matchs sortis du direct après la 80e : résultat final (retenté à +5, +15, +45 min, +2 h, +5 h).
+  // Matchs sortis du direct : résultat final, dès 2 min après la fin puis de plus en plus espacé (finMatch.ts).
   let finals = 0;
   for (const [key, t] of tracked) {
     if (!t.match.home.trim() || !t.match.away.trim()) { tracked.delete(key); continue; }
     if (t.done || liveKeys.has(key)) continue;
     const gone = now - t.lastSampleAt;
-    if (t.lastMinute < 80 && t.lastStatus !== 'HT') {
-      if (gone > 3 * 3_600_000) tracked.delete(key);
-      continue;
-    }
-    const waits = [5, 15, 45, 120, 300];
-    if (t.finalTries >= waits.length) {
-      t.done = true;
-      continue;
-    }
-    if (gone < waits[t.finalTries] * 60_000) continue;
+    const etape = etapeFinale(t.lastMinute, t.finalTries, gone / 60_000);
+    if (etape === 'abandonner') t.done = true;
+    if (etape !== 'chercher') continue;
     t.finalTries++;
     // Score à la pause exigé d'abord ; à défaut (source sans mi-temps), score final seul et mi-temps de notre relevé.
     let r = await hubFinalResult(t.match.home, t.match.away, t.day).catch(() => null);
@@ -284,7 +286,8 @@ export async function collectOnce(): Promise<{ live: number; sampled: number; fi
       if (noHt) r = { ...noHt, htHome: t.htSample?.home as number, htAway: t.htSample?.away as number };
     }
     if (!r) continue;
-    const last = t.lastSample;
+    // Match perdu avant la 80e : ses derniers corners et cartons relevés ne sont pas ceux de la fin.
+    const last = t.lastMinute >= 80 ? t.lastSample : null;
     const final: FeedFinal = {
       goalsHome: r.goalsHome,
       goalsAway: r.goalsAway,

@@ -31,7 +31,7 @@ import { ajouter, basePasse, cleEquipe, vide } from './passe.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 
 const ROOT = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server');
-const LIVE = path.join(ROOT, 'live');
+const LIVE = path.join(ROOT, 'live'), FINALS = path.join(ROOT, 'finals');
 const OUT = path.join(ROOT, 'pronos');
 const local = path.join(os.homedir(), '.local', 'bin', 'claude.exe'), CLAUDE = fs.existsSync(local) ? local : 'claude'; // la tâche planifiée n'a pas toujours le PATH de la session
 const SEUL = process.env.PRONOS_REPERE !== '1'; // Claude décide sans voir le repère (mesuré le 23/12 : meilleur sur buts et 1X2)
@@ -59,6 +59,9 @@ export function chargerMatchs(depuis = '') {
   if (fs.existsSync(DIR)) for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.jsonl') && n.slice(0, 10) >= depuis))
     for (const l of fs.readFileSync(path.join(DIR, f), 'utf8').split('\n')) { let e; try { e = JSON.parse(l); } catch { continue; } const m = M.get(`${f.slice(0, 10)}|${e.k}`); if (!m) continue; m.vusTs ??= new Map(m.s.map((x) => [x.ts, x])); const d = m.vusTs.get(e.s.ts); if (d) Object.assign(d, e.s); else { m.s.push(e.s); m.vusTs.set(e.s.ts, e.s); } }
   for (const m of M.values()) delete m.vusTs;
+  // Résultats écrits par le collecteur sur ce PC, avant même leur publication.
+  if (fs.existsSync(FINALS)) for (const f of fs.readdirSync(FINALS).filter((n) => n.endsWith('.jsonl') && n.slice(0, 10) >= depuis))
+    for (const l of fs.readFileSync(path.join(FINALS, f), 'utf8').split('\n')) { try { const e = JSON.parse(l), m = M.get(`${f.slice(0, 10)}|${e.k}`); if (m) m.f ??= e.f; } catch {} }
   for (const m of M.values()) {
     m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
     let v = null; for (const x of m.s) if (x.more || v) v = x.more = { ...v, ...x.more }; // seules les statistiques qui bougent sont écrites
@@ -505,6 +508,8 @@ const DIRECT = path.join(OUT, 'direct.jsonl'), REGLES = path.join(OUT, 'direct-r
 const SUIVIS = path.join(process.env.ADLANE_DATA_DIR || path.join(ROOT, 'data'), 'app-adlane', 'kv', '_40server_5Ftracked');
 const AUTRES_PAR_JOUR = Number(process.env.PRONOS_AUTRES || 200); // matchs non « réels », pour l'apprentissage (limite l'usage de l'abonnement)
 const EVENEMENTS_PAR_JOUR = Number(process.env.PRONOS_EVENEMENTS || 100); // en plus : passages déclenchés par un but, un rouge ou une domination
+/** Heure du dernier résultat final écrit par le collecteur (hier ou aujourd'hui). */
+const finalsLe = () => Math.max(0, ...[-1, 0].map((d) => { try { return fs.statSync(path.join(FINALS, `${jourUTC(d)}.jsonl`)).mtimeMs; } catch { return 0; } }));
 const jourUTC = (d = 0) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
 const dire = (m) => console.log(new Date().toISOString().slice(0, 19), m);
 
@@ -616,7 +621,7 @@ async function direct() {
   process.on('disconnect', () => process.exit(0)); // lancé par le serveur : s'arrête avec lui
   const { demarrerBureau } = await import('./bureau.mjs');
   await demarrerBureau(); // sert aussi de verrou : un second programme de pronos s'arrête ici
-  let recents = [], rates = new Set(), rep, w, connus, index = new Map(), apprisLe = '', dernierRegle = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
+  let recents = [], rates = new Set(), rep, w, connus, index = new Map(), apprisLe = '', dernierRegle = 0, dernierRapide = 0, finalsVus = 0, dernierAutre = 0, dernierCalcul = 0, pause = 0, K = [0, 1], R = REGLES_DEPART;
   let mesuresRythme = lireRythme(); const situationsVues = new Map(), rythmesVus = new Map(); // match → changements de rythme signalés
   let schemas = lireSchemas(); const schemasVus = new Map(); // `match|schéma|équipe` → dernière minute signalée
   let situations = lireSituations(); // situations confirmées (situations.mjs)
@@ -652,8 +657,8 @@ async function direct() {
   const joueursDe = (id, x) => { const v = lectures.get(id); return v && Date.now() - v.at < 180_000 && v.score === `${x.home}-${x.away}` ? v : null; };
 
   let sansCotes = [], bilanEnCours = false, dernierBilan = 0; const bilans = ouvrir(OUT), proba = (q) => melanger(w, q);
-  const regler = () => {
-    recupererTranches();
+  const regler = (complet = true) => {
+    if (complet) recupererTranches();
     recents = chargerMatchs(jourUTC(-5)); const finis = sousAutreNom(recents);
     const F = new Map(finis.filter((m) => m.f).map((m) => [m.id, m.f])), S = new Map(finis.map((m) => [m.id, m.s])), deja = new Set(lire(REGLES).map((r) => `${r.id}|${r.quand}`));
     const neufs = lire(DIRECT).filter((r) => F.has(r.id) && !deja.has(`${r.id}|${r.quand}`)).map((r) => ({ ...r, q: r.q.map((q) => ({ ...q, vrai: verite(q.id, F.get(r.id), q.n0, S.get(r.id)) })) }));
@@ -791,7 +796,9 @@ async function direct() {
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
     if (apprisLe !== heure) { connus = chargerMatchs(); index = indexer(connus); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); w = apprendreMelange(passes()); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); lancerSignatures(); lancerFormules(); dire(`calcul réappris sur ${rep.n} matchs ; poids ${montrer(w)}`); }
-    if (Date.now() - dernierRegle > 15 * 60_000) { dernierRegle = Date.now(); try { regler(); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
+    // Règlement complet toutes les 15 min ; dès qu'un match se termine (une fois par minute au plus), avec le résultat déjà sur ce PC.
+    const complet = Date.now() - dernierRegle > 15 * 60_000, vus = finalsLe();
+    if (complet || (vus > finalsVus && Date.now() - dernierRapide > 60_000)) { finalsVus = vus; dernierRapide = Date.now(); if (complet) dernierRegle = Date.now(); try { regler(complet); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }
     suivreRapports(); suivreHisto();
     const suivis = JSON.parse(fs.readFileSync(SUIVIS, 'utf8')), cotes = lireDernieres(), radar = lireRadar();
     suivreJoueurs(suivis.filter(([, t]) => !t.done && GRAND(t.match) && t.lastSample && Date.now() - Date.parse(t.lastSample.ts) < 6 * 60_000).map(([k, t]) => ({ id: `${t.day}|${k}`, home: t.match.home, away: t.match.away })));

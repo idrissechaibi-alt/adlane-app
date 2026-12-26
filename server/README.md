@@ -172,6 +172,9 @@ Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fic
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
+Résultats (26/12) : score final cherché dès 2 min après la fin (`finMatch.ts`), écrit dans `<adlane-server>/finals/<jour>.jsonl` et paris réglés dans la minute,
+sans attendre GitHub. Un match perdu par nos sources avant la 80e est cherché après sa fin, sans inventer ses corners ni ses cartons.
+
 Fiches équipes et joueurs (`fiches.mjs`, 26/12) : à la fin de chaque match, `tableau.mjs` range ses tendances dans `<adlane-server>/fiches/reel/equipes/<équipe>.json`
 et `fiches/reel/joueurs/<équipe>/<joueur>.json` (grands championnats ; les autres dans `fiches/autres`) (40 derniers matchs : totaux, quart d'heure par quart d'heure, 1re mi-temps des joueurs). Claude les lit dès deux
 matchs, jamais ceux du jour : fiche entière en réel, résumé en fictif. `node server/fiches.mjs --rattraper` range tout l'historique ; `--voir "Arsenal"` montre ce que Claude lit.

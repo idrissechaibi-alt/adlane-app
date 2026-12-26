@@ -730,6 +730,8 @@ const providers = (): Provider[] => (isRunningOnServer() ? SERVER_PROVIDERS : BA
 /** Direct : 50 s sur le téléphone, 20 s sur le serveur PC (il relit chaque match toutes les 30 s). */
 const liveTtl = () => (isRunningOnServer() ? 20_000 : 50_000);
 const TODAY_TTL_MS = 10 * 60_000;
+/** Serveur PC : le score « terminé » d'un match doit arriver en quelques minutes. */
+const todayTtl = () => (isRunningOnServer() ? 2 * 60_000 : TODAY_TTL_MS);
 const PAST_TTL_MS = 6 * 3_600_000;
 const FAILURE_PAUSE_MS = 2 * 60_000;
 
@@ -758,7 +760,7 @@ async function flushStatus(): Promise<void> {
 
 async function cachedList(provider: Provider, kind: 'live' | string): Promise<HubMatch[]> {
   const key = `${provider.name}|${kind}`;
-  const ttl = Math.max(provider.minTtlMs ?? 0, kind === 'live' ? liveTtl() : kind >= utcDay(-1) ? TODAY_TTL_MS : PAST_TTL_MS);
+  const ttl = Math.max(provider.minTtlMs ?? 0, kind === 'live' ? liveTtl() : kind >= utcDay(-1) ? todayTtl() : PAST_TTL_MS);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.data;
   if ((pausedUntil.get(key) ?? 0) > Date.now()) return hit?.data ?? [];
