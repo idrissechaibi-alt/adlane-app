@@ -52,6 +52,8 @@ test('fusion : nouveaux paris ajoutés une fois, verdict reporté, cote saisie e
 test('la vraie cote du site est transmise, jamais une estimation à sa place', () => {
   expect(versApp(pari('dom', 'o', '1X2', { cote: 1.55 })).legs[0]).toMatchObject({ siteOdds: 1.55, estOdds: 1.55 });
   expect(versApp(pari('dom', 'o', '1X2')).legs[0].siteOdds).toBeUndefined();
+  const recu = versApp(pari('dom', 'o', '1X2')), m = mergePicks([recu], [versApp(pari('dom', 'o', '1X2', { cote: 1.55 }))]); // pari déjà reçu sans la vraie cote
+  expect([m.changed, m.fresh.length, m.all[0].legs[0].siteOdds, m.all[0].legs[0].settled]).toEqual([true, 0, 1.55, undefined]);
 });
 
 test('bilan du soir', () => {

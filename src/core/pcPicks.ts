@@ -16,7 +16,7 @@ const isPick = (p: any): p is InPlayProposal =>
   typeof p?.id === 'string' && p.id.startsWith('pc-') && Number.isFinite(Date.parse(p.createdAt)) && Array.isArray(p.legs) && p.legs.length > 0 &&
   p.legs.every((l: any) => typeof l?.selection === 'string' && typeof l.homeTeam === 'string' && typeof l.awayTeam === 'string' && l.prob > 0 && l.prob < 1);
 
-/** Ajoute les nouveaux paris et reporte les verdicts du PC ; la cote saisie à la main sur le téléphone est gardée. */
+/** Ajoute les nouveaux paris et reporte les verdicts et la vraie cote du PC ; la cote saisie à la main sur le téléphone est gardée. */
 export function mergePicks(current: InPlayProposal[], incoming: InPlayProposal[]): { all: InPlayProposal[]; fresh: InPlayProposal[]; changed: boolean } {
   const byId = new Map(incoming.map((p) => [p.id, p]));
   let changed = false;
@@ -24,10 +24,10 @@ export function mergePicks(current: InPlayProposal[], incoming: InPlayProposal[]
     const pc = byId.get(p.id);
     if (!pc) return p;
     byId.delete(p.id);
-    const same = pc.legs.every((l, i) => !l.settled || (p.legs[i]?.settled && p.legs[i]?.won === l.won));
+    const same = pc.legs.every((l, i) => (!l.settled || (p.legs[i]?.settled && p.legs[i]?.won === l.won)) && (l.siteOdds == null || p.legs[i]?.siteOdds === l.siteOdds));
     if (same) return p;
     changed = true;
-    return { ...p, legs: p.legs.map((l, i) => (pc.legs[i]?.settled ? { ...l, settled: true, won: pc.legs[i].won, voided: undefined } : l)) };
+    return { ...p, legs: p.legs.map((l, i) => ({ ...l, ...(pc.legs[i]?.siteOdds != null ? { siteOdds: pc.legs[i].siteOdds } : {}), ...(pc.legs[i]?.settled ? { settled: true, won: pc.legs[i].won, voided: undefined } : {}) })) };
   });
   const fresh = [...byId.values()];
   return { all: [...all, ...fresh], fresh, changed: changed || fresh.length > 0 };
