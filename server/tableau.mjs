@@ -134,7 +134,7 @@ async function tourner() {
       }
       for (const id of etats.keys()) if (!suivis.some((g) => g.id === id)) etats.delete(id);
       // Match fini : ses tendances vont dans les fiches des deux équipes et de leurs joueurs ; trois par tour, pour ne jamais retarder un relevé.
-      for (const [k, x] of tousSuivis.filter(([k, x]) => x.done && x.match.home.trim() && x.match.away.trim() && !ranges.has(`${x.day}|${k}`)).slice(0, 3)) { const id = `${x.day}|${k}`; ranges.add(id); try { const w = ranger({ jour: x.day, ...x.match }, lireTableau(id)); if (w) parler(`${k} : ${w} fiche(s) équipe et joueurs mises à jour`); } catch (e) { parler(`fiches de ${k} : ${e.message.slice(0, 150)}`); } }
+      for (const [k, x] of tousSuivis.filter(([k, x]) => x.done && x.match.home.trim() && x.match.away.trim() && !ranges.has(`${x.day}|${k}`)).slice(0, 3)) { const id = `${x.day}|${k}`; ranges.add(id); try { const f = GRAND(x.match) && lireFiche(id)?.m, w = ranger({ jour: x.day, ...x.match, reel: GRAND(x.match), ...(f?.dom && f.ext ? { noms: [f.dom, f.ext] } : {}) }, lireTableau(id)); if (w) parler(`${k} : ${w} fiche(s) équipe et joueurs mises à jour`); } catch (e) { parler(`fiches de ${k} : ${e.message.slice(0, 150)}`); } }
     } catch (e) { parler(`erreur : ${e.message.slice(0, 200)}`); }
     if (heure !== (heure = new Date().toISOString().slice(0, 13))) parler(`${n} match(s) relevé(s), ${avecFiche} avec fiche complète, en ${Date.now() - debut} ms`);
     await new Promise((ok) => setTimeout(ok, Math.max(1000, 30_000 - (Date.now() - debut))));

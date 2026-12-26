@@ -172,9 +172,9 @@ Fiches complètes (25/12) : `tableau.mjs` lit pour TOUS les matchs suivis la fic
 LiveScore (`fil.mjs`) et le site officiel (`officiels.mjs` : Premier League, compétitions UEFA) quand ils suivent le match. Une source sans
 rien est réinterrogée 10 min plus tard, une source qui refuse est laissée 30 min. Aucun blocage n'est contourné.
 
-Fiches équipes et joueurs (`fiches.mjs`, 26/12) : à la fin de chaque match, `tableau.mjs` range ses tendances dans `<adlane-server>/fiches/equipes/<équipe>.json`
-et `fiches/joueurs/<équipe>/<joueur>.json` (40 derniers matchs : totaux, quart d'heure par quart d'heure, 1re mi-temps des joueurs). Claude les lit dès deux
-matchs, jamais ceux du jour. `node server/fiches.mjs --rattraper` range tout l'historique ; `--voir "Arsenal"` montre ce que Claude lit.
+Fiches équipes et joueurs (`fiches.mjs`, 26/12) : à la fin de chaque match, `tableau.mjs` range ses tendances dans `<adlane-server>/fiches/reel/equipes/<équipe>.json`
+et `fiches/reel/joueurs/<équipe>/<joueur>.json` (grands championnats ; les autres dans `fiches/autres`) (40 derniers matchs : totaux, quart d'heure par quart d'heure, 1re mi-temps des joueurs). Claude les lit dès deux
+matchs, jamais ceux du jour : fiche entière en réel, résumé en fictif. `node server/fiches.mjs --rattraper` range tout l'historique ; `--voir "Arsenal"` montre ce que Claude lit.
 
 Le tableau de chaque match (`tableau.mjs`, 24/12, réel et fictif) : une ligne toutes les 30 s dans `<adlane-server>/tableaux/<jour>/<match>.jsonl`,
 avec toutes les statistiques de toutes les sources, les vraies cotes et, pour un grand match, chaque joueur. Seul ce qui change est écrit, rien
