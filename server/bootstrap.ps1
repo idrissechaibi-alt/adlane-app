@@ -47,7 +47,7 @@ if (-not (Test-Path (Join-Path $ServerDir 'secrets.json'))) {
 
 Say 'Démarrage automatique'
 # Lancement sans fenêtre (wscript + run-hidden.vbs) : aucune console à fermer par erreur ; la tâche rend la main tout
-# de suite et la boucle du serveur (run-server.ps1) tourne seule.
+# de suite et la boucle du serveur (run-server.mjs) tourne seule.
 $vbs = Join-Path $Repo 'server\run-hidden.vbs'
 $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$vbs`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME

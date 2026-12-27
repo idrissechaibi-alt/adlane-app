@@ -16,9 +16,9 @@ function Show-State {
   if ($running) { Write-Host 'Serveur : EN MARCHE' -ForegroundColor Green }
   else {
     Write-Host 'Serveur : ARRÊTÉ' -ForegroundColor Yellow
-    $console = Join-Path $Logs 'console.log'
+    $console = Join-Path $Logs 'lanceur.log'
     if (Test-Path $console) {
-      Write-Host "`n--- Lanceur (console.log, dernières lignes) ---" -ForegroundColor DarkGray
+      Write-Host "`n--- Lanceur (lanceur.log, dernières lignes) ---" -ForegroundColor DarkGray
       Get-Content $console -Tail 10 -Encoding UTF8 | ForEach-Object { Write-Host $_ }
     }
     $err = Join-Path $Logs 'node-erreurs.log'

@@ -89,7 +89,7 @@ async function heartbeat(): Promise<void> {
   if (!ok) log('Battement de cœur non envoyé (réseau ou jeton GitHub ?)');
 }
 
-/** Nouveau code (src/ ou server/) sur GitHub depuis le démarrage ? Le lanceur (run-server.cmd) met à jour et relance. */
+/** Nouveau code (src/ ou server/) sur GitHub depuis le démarrage ? Le lanceur (run-server.mjs) met à jour et relance. */
 function codeUpdateAvailable(): boolean {
   try {
     execSync('git fetch --depth 1 origin main', { stdio: 'ignore', timeout: 120_000 });

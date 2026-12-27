@@ -32,10 +32,10 @@ téléphone + collecte).
 
 ## Au quotidien
 
-- Journal : `%USERPROFILE%\adlane-server\logs\` (`serveur-AAAA-MM-JJ.log` et `console.log`).
+- Journal : `%USERPROFILE%\adlane-server\logs\` (`serveur-AAAA-MM-JJ.log` et `lanceur.log`).
 - Données : `%USERPROFILE%\adlane-server\data\` ; clés : `%USERPROFILE%\adlane-server\secrets.json`.
 - Mises à jour : toutes les 30 min, le serveur regarde si du nouveau code a été publié ; si oui, il s'arrête et le
-  lanceur (`run-server.cmd`) récupère le code, reconstruit et relance.
+  lanceur (`run-server.mjs`) récupère le code, reconstruit et relance.
 - Arrêter / relancer : Planificateur de tâches → adlane-serveur, ou `Stop-ScheduledTask adlane-serveur` /
   `Start-ScheduledTask adlane-serveur`.
 
