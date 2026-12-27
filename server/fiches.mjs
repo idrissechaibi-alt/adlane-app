@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ajuster } from './pronos.mjs';
 
 const RACINE = process.env.ADLANE_SERVER_DIR || path.join(os.homedir(), 'adlane-server'), DOSSIER = path.join(RACINE, 'fiches');
 const GARDES = 40, BORNES = [15, 30, 45, 60, 75, 90];
@@ -98,6 +99,55 @@ export function lecturesDe(home, away, jour, D = DOSSIER) {
   return [home, away].flatMap((nom) => (lire(path.join(Ra, 'equipes', `${cleEquipe(Ra, nom)}.json`))?.lectures ?? []).filter((l) => l.jour < jour).slice(-1));
 }
 
+// ---------- Ce que la FORMULE lit (grands matchs) : les deux fiches, et ce que chaque équipe fait face au style de l'autre.
+// Mesuré le 27/12, mois par mois, sur 1 125 grands matchs jamais vus : buts z 2,8 ; tirs cadrés z 2,8 ; cartons et corners un peu mieux ; fautes non (retirées).
+const LUES = { buts: ['score', 'xG', 'tirs dans la surface', 'grosses occasions'], corners: ['corners', 'centres réussis', 'passes vers le dernier tiers', 'tirs dans la surface', 'possession', 'tirs'], cartons: ['jaunes', 'fautes', 'duels gagnés', 'tacles gagnés', 'possession'], cadres: ['cadrés', 'xG', 'tirs dans la surface', 'passes vers le dernier tiers', 'possession'] };
+const DU_STYLE = ['possession', 'ballons gagnés haut', 'xG', 'tirs'];
+/** Apprend sur les matchs d'avant `jusqu`. Rend (domicile, extérieur, jour) → ce que les fiches changent à la formule, en coefficients
+ *  multiplicateurs ({ buts, corners, cadres : [domicile, extérieur], cartons }), ou null sans cinq matchs de chaque équipe. */
+export function modeleFiches(jusqu = '9999', D = DOSSIER, minimum = 300) {
+  const Ra = rayon(D, true), dir = path.join(Ra, 'equipes'), N = lire(path.join(Ra, 'noms.json')) ?? {}, de = (nom) => N[cle(nom)] ?? cle(nom);
+  const F = new Map((fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), (lire(path.join(dir, f))?.matchs ?? []).sort((a, b) => a.jour.localeCompare(b.jour))]));
+  const tous = [...F.values()].flat().filter((m) => m.jour < jusqu), MOY = {};
+  for (const k of new Set([...Object.values(LUES).flat(), ...DU_STYLE])) { const v = tous.map((m) => m.fin[`s|${k}`]?.[0]).filter(Number.isFinite); MOY[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length || 1 : 1; }
+  const avant = (t, j) => (F.get(t) ?? []).filter((m) => m.jour < j), val = (m, k, c) => m.fin[`s|${k}`]?.[c];
+  // [pour, contre] des 10 derniers matchs, ramené vers la moyenne générale quand il y en a peu ; en logarithme (0 = équipe moyenne)
+  const taux = (ms, k, c) => { const v = ms.slice(-10).map((m) => val(m, k, c)).filter(Number.isFinite); return Math.log((v.reduce((a, b) => a + b, 0) + 4 * MOY[k]) / (v.length + 4) / MOY[k]); };
+  // STYLE d'une équipe avant un jour donné : tient le ballon, le laisse (bloc bas) ou le laisse et pique en contre ; presse haut ou attend
+  const styles = new Map();
+  const style = (t, j) => { const k = `${t}|${j}`; if (styles.has(k)) return styles.get(k); const ms = avant(t, j).slice(-10), m = (x) => ms.reduce((a, y) => a + (val(y, x, 0) ?? MOY[x]), 0) / ms.length; let s = null;
+    if (ms.length >= 3) s = [m('possession') >= 53 ? 'domine' : m('possession') > 47 ? 'équilibré' : m('xG') / Math.max(1, m('tirs')) > MOY.xG / MOY.tirs ? 'contre' : 'bloc bas', m('ballons gagnés haut') > MOY['ballons gagnés haut'] ? 'presse' : 'attend'];
+    styles.set(k, s); return s; };
+  /** Écart entre ce que l'équipe fait face à ce style et sa moyenne, pour chacun des deux traits du style. */
+  const face = (ms, adv, k) => [0, 1].map((n) => { const tout = ms.map((m) => val(m, k, 0)).filter(Number.isFinite), v = ms.filter((m) => adv && style(de(m.contre), m.jour)?.[n] === adv[n]).map((m) => val(m, k, 0)).filter(Number.isFinite); if (!v.length) return 0; const g = tout.reduce((a, b) => a + b, 0) / tout.length; return Math.log((v.reduce((a, b) => a + b, 0) + 5 * g + 0.01) / (v.length + 5) / (g + 0.01)); });
+  // Un côté d'un match : l'équipe (moi) contre l'autre (lui). `riche` : avec tout ce que disent les deux fiches.
+  const ligues = [...new Set(tous.map((m) => m.ligue))].sort();
+  const signaux = (cible, c, riche) => { const { a, b, maison, ligue, sa, sb } = c, k = LUES[cible][0];
+    const base = [1, maison, ...ligues.slice(1).map((l) => (l === ligue ? 1 : 0)), taux(a, k, 0), taux(b, k, 1)];
+    return riche ? [...base, ...LUES[cible].slice(1).flatMap((x) => [taux(a, x, 0), taux(b, x, 1), taux(a, x, 1), taux(b, x, 0)]), ...face(a, sb, k), ...face(b, sa, k)] : base; };
+  const cotes = (home, away, jour) => { const h = de(home), x = de(away), a = avant(h, jour), b = avant(x, jour); if (a.length < 5 || b.length < 5) return null;
+    const n = Map.groupBy(a, (m) => m.ligue), ligue = [...n].sort((p, q) => q[1].length - p[1].length)[0][0], sa = style(h, jour), sb = style(x, jour);
+    return [{ a, b, maison: 1, ligue, sa, sb }, { a: b, b: a, maison: 0, ligue, sa: sb, sb: sa }]; };
+  const lignes = [];
+  for (const [t, ms] of F) for (const m of ms) { if (m.lieu !== 'dom' || m.jour >= jusqu) continue; const c = cotes(t, m.contre, m.jour); if (c) lignes.push({ m, c }); }
+  if (lignes.length < minimum) return null;
+  const W = Object.fromEntries(Object.keys(LUES).map((cible) => { const l = lignes.flatMap(({ m, c }) => c.map((x, e) => ({ x, y: val(m, LUES[cible][0], e) }))).filter((q) => Number.isFinite(q.y));
+    return [cible, l.length && [[false, 5], [true, 40]].map(([riche, l2]) => ajuster(l.map((q) => signaux(cible, q.x, riche)), l.map((q) => q.y), { l2 }))]; }));
+  const attendu = (cible, c, riche) => (W[cible] ? Math.exp(Math.max(-8, Math.min(5, signaux(cible, c, riche).reduce((s, v, i) => s + v * W[cible][riche ? 1 : 0][i], 0)))) : 1); // aucune valeur : les fiches ne changent rien
+  const borne = (v) => Math.max(0.7, Math.min(1.4, v));
+  return (home, away, jour) => { const c = cotes(home, away, jour); if (!c) return null;
+    const cote = (cible) => c.map((x) => borne(attendu(cible, x, true) / attendu(cible, x, false)));
+    const k = c.map((x) => attendu('cartons', x, false)), K = c.map((x) => attendu('cartons', x, true));
+    return { buts: cote('buts'), corners: cote('corners'), cadres: cote('cadres'), cartons: borne((K[0] + K[1]) / (k[0] + k[1])) }; };
+}
+
+const modeles = new Map();
+/** Ce que les fiches changent pour ce match : appris une fois par jour, sur les matchs d'avant ce jour. */
+export function fichesDe(m, D = DOSSIER) {
+  const k = `${D}|${m.day}`; if (!modeles.has(k)) { modeles.set(k, modeleFiches(m.day, D)); if (modeles.size > 3) modeles.delete(modeles.keys().next().value); }
+  return modeles.get(k)?.(m.home, m.away, m.day) ?? null;
+}
+
 // ---------- Ce que Claude lit : jamais le jour même, et deux matchs au moins (un seul match n'est pas une tendance)
 const PAR_MATCH = ['r|attaques dangereuses', 's|xG', 's|grosses occasions', 's|tirs dans la surface', 's|passes vers le dernier tiers', 's|possession', 's|ballons gagnés haut', 's|fautes', 's|hors-jeu'], PAR_QUART = ['buts', 's|tirs', 's|cadrés', 's|corners', 'r|attaques dangereuses', 's|xG', 's|fautes', 's|jaunes'], DU_JOUEUR = ['buts', 'tirs', 'cadrés', 'xG', 'passes clés', 'fautes'];
 /** `reel` : toute la fiche (chaque statistique, chaque joueur vu dans les cinq derniers matchs de l'équipe) ; sinon l'essentiel. */
@@ -133,6 +183,11 @@ function test() {
   const gr = (jour, home) => ranger({ jour, home, away: 'Betis', league: 'L', reel: true, noms: ['Barcelona', 'Real Betis'], partiel: true }, deLArchive(c, li), D); gr('2026-01-01', 'Barcelona'); gr('2026-01-08', 'FC Barcelona');
   const tb = direFiches({ home: 'FC Barcelona', away: 'Betis', day: '2026-01-15' }, true, D); assert.equal(tb.length, 2); assert(tb[0].startsWith('FC Barcelona, fiche sur ses 2 derniers') && tb[0].includes('passes 30/40') && tb[0].includes('en 1re mi-temps tirs 1'));
   assert.deepEqual(direFiches({ home: 'Barcelona', away: 'Betis', day: '2026-01-15' }, false, D), []);
+  // Ce que la formule lit : douze matchs entre deux équipes, dont une marque bien plus que l'autre.
+  const E = path.join(D, 'f'), ligne = (jour, contre, lieu, pour, c) => ({ jour, ligue: 'L', contre, lieu, fin: { 's|score': [pour, c], 's|xG': [pour, c] }, quarts: [] });
+  const jours = Array.from({ length: 12 }, (_, i) => `2026-02-${String(i + 1).padStart(2, '0')}`);
+  ecrire(path.join(E, 'reel', 'equipes', 'fort.json'), { matchs: jours.map((j) => ligne(j, 'Faible', 'dom', 3, 1)) }); ecrire(path.join(E, 'reel', 'equipes', 'faible.json'), { matchs: jours.map((j) => ligne(j, 'Fort', 'ext', 1, 3)) });
+  const f = modeleFiches('2026-03-01', E, 1)('Fort', 'Faible', '2026-03-01'); assert.ok(f.buts.every((v) => v >= 0.7 && v <= 1.4) && f.cartons > 0); assert.equal(modeleFiches('2026-03-01', E, 1)('Fort', 'Inconnu', '2026-03-01'), null);
   fs.rmSync(D, { recursive: true }); console.log('fiches : tests bons');
 }
 if (path.basename(process.argv[1] ?? '') === 'fiches.mjs') {

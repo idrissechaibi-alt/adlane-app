@@ -16,7 +16,7 @@ import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_
 import { avecCotes, cotesDe, fondre, lireDernieres, memeNom } from './cotes-agent.mjs';
 import { direCotes, dossier, film } from './dossier.mjs';
 import { archives, GRAND, habitudes, indexer, lireFiche, lireTableau, raconterTableau } from './tableau.mjs';
-import { direFiches, lecturesDe, noterLecture } from './fiches.mjs';
+import { direFiches, fichesDe, lecturesDe, noterLecture } from './fiches.mjs';
 import { direSignatures, FICHIER_SIGNATURES, lireSignatures } from './signatures.mjs';
 import { avantMatch, completerCotes, lireRadar, lireScouting, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
@@ -120,7 +120,7 @@ const PISTES = path.join(OUT, 'pistes.json');
 let pistesLues = null;
 export const lirePistes = (relire = false) => { if (!pistesLues || relire) { try { pistesLues = JSON.parse(fs.readFileSync(PISTES, 'utf8')).adoptees; } catch { pistesLues = []; } } return pistesLues; };
 // Statistiques dont la variation sur 5, 10 et 15 minutes est essayée par le laboratoire (seules, par deux, par trois).
-const COMPTES = [['tirs', 0], ['cadres', 1], ['corners', 2], ['jaunes', 3], ['fautes', 4]], EN_PLUS = ['Attacks', 'Passes Into Final Third', 'Shots Inside The Box', 'Key Passes', 'Throw-Ins', 'Free Kicks', 'Possession Lost'];
+const COMPTES = [['tirs', 0], ['cadres', 1], ['corners', 2], ['jaunes', 3], ['fautes', 4]], EN_PLUS = ['Attacks', 'Passes Into Final Third', 'Shots Inside The Box', 'Key Passes', 'Throw-Ins', 'Free Kicks', 'Possession Lost', 'Expected Goals', 'Big Chances Created', 'Crosses Completed', 'Shots Blocked', 'Final Third Possession Won'];
 function variations(x, c) {
   const V = {}, d = c === 'bd' || c === 'cd' || c === 'sotd', eq = d || c === 'be' || c === 'ce' || c === 'sote', sens = (u, w) => Math.max(0, d ? u : eq ? w : u + w);
   for (const W of [5, 10, 15]) {
@@ -249,12 +249,28 @@ export function verite(id, f, n0 = 0, suite = []) {
 const CARTONS_GRANDS = [0.21, 0.88, 0.74];
 // Buts avant la pause d'un grand match : [base, calcul général, buts attendus d'après les occasions et les joueurs], mesurés sur 1 042 matchs jamais vus (24/12).
 const MT_GRANDS = [-0.185, 0.224, 0.744];
+// Carton rouge : à dix, une équipe marque environ deux fois moins et l'autre 60 % de plus (2 995 matchs d'ESPN, à minute et score égaux, 27/12).
+// [domicile à dix, extérieur à dix]. Les buts « d'après les joueurs » (lamJ) comptent déjà l'expulsé.
+const ROUGE_LUI = [0.57, 0.49], ROUGE_ADV = [1.59, 1.6];
+// Les deux fiches d'équipe (grands matchs : 46 stats par match depuis janvier, et ce que chacune fait face au style de l'autre).
+// Posées en entier sur la formule, elles comptaient deux fois ce qu'elle sait déjà (mesuré le 27/12) : un cinquième, comme les cotes.
+const PART_FICHES = 0.2;
 /** Nombre d'événements encore attendus. `x.lamJ` : buts attendus d'après les joueurs sur le terrain (grands matchs, joueurs.mjs). */
 export function attendus(m, x, quand, rep) {
-  const lam = Object.fromEntries([...BUTS, ...TOTAUX, ...AUTRES].map((c) => { const w = rep.poids[`${quand}:${c}`]; return [c, w ? Math.exp(traits(x, c, m).reduce((s, v, i) => s + v * w[i], 0)) : null]; }));
+  // Quelle équipe est à dix : quand la source le dit, les buts sont calculés à onze contre onze puis corrigés de chaque côté.
+  const r = !x.lamJ && x.more?.['Red Cards'], dix = !!r && r[0] + r[1] > 0, onze = dix ? { ...x, reds: 0 } : x;
+  const lam = Object.fromEntries([...BUTS, ...TOTAUX, ...AUTRES].map((c) => { const w = rep.poids[`${quand}:${c}`]; return [c, w ? Math.exp(traits(c === 'bd' || c === 'be' || c === 'mt' ? onze : x, c, m).reduce((s, v, i) => s + v * w[i], 0)) : null]; }));
+  if (dix && lam.bd != null && lam.be != null) {
+    const avant = lam.bd + lam.be;
+    for (const [i, moi, autre] of [[0, 'bd', 'be'], [1, 'be', 'bd']]) if (r[i] > 0) { lam[moi] *= ROUGE_LUI[i]; lam[autre] *= ROUGE_ADV[i]; }
+    if (lam.mt != null) lam.mt *= (lam.bd + lam.be) / avant;
+  }
   if (x.cartonsJ != null && lam.cartons != null) lam.cartons = Math.exp(CARTONS_GRANDS[0] + CARTONS_GRANDS[1] * Math.log(lam.cartons) + CARTONS_GRANDS[2] * x.cartonsJ);
   if (x.lamJ && lam.mt != null && x.minute < 47) lam.mt = Math.exp(MT_GRANDS[0] + MT_GRANDS[1] * Math.log(lam.mt) + MT_GRANDS[2] * Math.log(((x.lamJ[0] + x.lamJ[1]) * (48 - x.minute)) / (95 - x.minute)));
-  return x.lamJ ? { ...lam, bd: x.lamJ[0], be: x.lamJ[1] } : lam;
+  const l = x.lamJ ? { ...lam, bd: x.lamJ[0], be: x.lamJ[1] } : lam, f = x.fiches;
+  if (f) { const g = (v) => Math.sqrt(v[0] * v[1]), F = { bd: f.buts[0], be: f.buts[1], mt: g(f.buts), corners: g(f.corners), corners1: g(f.corners), cd: f.corners[0], ce: f.corners[1], cartons: f.cartons, cartons1: f.cartons, sotd: f.cadres[0], sote: f.cadres[1] };
+    for (const [k, v] of Object.entries(F)) if (l[k] != null) l[k] *= v ** PART_FICHES; }
+  return l;
 }
 /** Probabilité du calcul pour n'importe quelle affirmation (sert à réévaluer d'anciennes questions avec un calcul amélioré). */
 /** Chance que le score redevienne nul : les buts restants tombent un à un, pour l'équipe menée ou pour l'autre. */
@@ -551,6 +567,10 @@ function test() {
   assert.equal(detailler({ 'Expected Goals': [0.38, 0.02], Attacks: [26, 38], 'Hit Woodwork': [0, 0] }), 'xG 0.38-0.02, attaques 26-38'); assert.equal(detailler(undefined), '');
   const vm = { forme: {}, lig: {} }, vx = { minute: 30, home: 0, away: 0, side: { h: [0, 0, 0, 0, 0], a: [0, 0, 0, 0, 0] }, more: { Attacks: [26, 38] } };
   assert.deepEqual([variables(vx, 'bd', vm).attaques_pour, variables(vx, 'be', vm).attaques_pour, variables(vx, 'corners', vm).attaques_contre, variables(vx, 'bd', vm).xg_pour], [26, 38, 12, 0]);
+  const un = { forme: new Proxy({}, { get: () => 0 }), lig: { b: 0, c: 0, j: 0 } }, nuls = { poids: { '30:bd': Array(200).fill(0), '30:be': Array(200).fill(0) } }, rouge = (c) => { const l = attendus(un, { ...vx, reds: c[0] + c[1], more: { 'Red Cards': c } }, 30, nuls); return [l.bd, l.be]; };
+  assert.deepEqual([rouge([0, 0]), rouge([1, 0]), rouge([0, 1])], [[1, 1], [0.57, 1.59], [1.6, 0.49]]); // l'équipe à dix marque moins, l'autre plus
+  const fi = (f) => attendus(un, { ...vx, reds: 0, more: {}, fiches: f }, 30, nuls), deuxFiches = fi({ buts: [32, 1], corners: [1, 1], cadres: [1, 1], cartons: 1 });
+  assert.deepEqual([+deuxFiches.bd.toFixed(6), deuxFiches.be], [2, 1]); // les fiches comptent pour un cinquième (32^0,2 = 2)
   const fb = (n, prob, g, marche = 'btts') => Array.from({ length: n }, (_, i) => ({ reel: false, at: '2026-12-24T10:00', prob, marche, gagne: i < g }));
   assert.deepEqual([calculerRegles(fb(200, 0.65, 131)).bascule, calculerRegles(fb(200, 0.65, 130)).bascule, calculerRegles(fb(199, 0.65, 190)).bascule], [true, false, false]);
   assert.deepEqual([calculerRegles(fb(60, 0.6, 24)).coupes, calculerRegles(fb(60, 0.6, 35)).coupes, calculerRegles(fb(40, 0.6, 5)).coupes], [['btts'], [], []]);
@@ -878,6 +898,8 @@ async function direct() {
   /** Ce que les formules annoncent pour un grand match suivi, à partir de sa dernière fiche. */
   const formulesDe = (id, x) => { const v = fiches.get(id); return v && Date.now() - v.at < 180_000 && v.score === `${x.home}-${x.away}` ? calculerFormules(formules, v.m) : []; };
   let rapportEnCours = false;
+  // Les rapports lus avant que les fiches les gardent y sont reportés (un par équipe et par jour : rien n'est doublé).
+  for (const n of lire(NOTES)) if (n.dom && n.ext) { noterLecture(n.home, n.day, n.away, n.dom); noterLecture(n.away, n.day, n.home, n.ext); }
   /** Un rapport à la fois, 25 par jour au plus, jamais en retardant les pronos. */
   const suivreRapports = () => {
     const notes = lire(NOTES);
@@ -918,6 +940,7 @@ async function direct() {
         const m = { id, day: t.day, ...t.match, s: [s] }, x = photo(m, quand); if (!x) continue;
         poserForme(connus.filter((k) => k.day < t.day), [m]);
         x.avant = h.slice(0, -1); const lj = joueursDe(id, x); if (lj) { x.lamJ = lj.l.lam; x.cartonsJ = lj.l.cartons; }
+        if (GRAND(t.match)) x.fiches = fichesDe(m);
         // Un même match arrive parfois sous deux noms (« Athletic Club » / « Athletic Bilbao ») : un seul prono.
         const memes = (o) => o.quand === quand && o.day === t.day && (memeEquipe(o.home, m.home) || memeEquipe(o.away, m.away));
         if (dejaFaits.some(memes) || prets.some((e) => memes({ quand: e.quand, day: e.m.day, home: e.m.home, away: e.m.away }))) continue;
@@ -948,7 +971,7 @@ async function direct() {
       if (!GRAND(t.match) || !vu || !tranche || Date.now() - Date.parse(s.ts) > 2 * 60_000 || prets.some((e) => e.m.id === id) || vus.has(`${id}|${s.minute}`)) continue;
       const quoi = evenement(h, vu.x) ?? (reperes.some((d) => d.schema.au_dela >= 2) ? 'schéma' : null) ?? (rythmes.length ? 'rythme' : null) ?? (forts.length ? 'formule' : null) ?? (sits.length ? 'situation' : null) ?? (rd?.schema ? 'radar' : null); if (!quoi) continue;
       const m = { id, day: t.day, ...t.match, s: [s] }; poserForme(connus.filter((k) => k.day < t.day), [m]);
-      const x = { ...s, avant: h.slice(0, -1), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
+      const x = { ...s, avant: h.slice(0, -1), fiches: fichesDe(m), ...(lj ? { lamJ: lj.l.lam, cartonsJ: lj.l.cartons } : {}) }, q = avecCotes(questions(m, x, tranche, rep, GRAND(m)), c, x); if (q.length >= 5) prets.push({ m, x, quand: s.minute, q, c, quoi, schemas: textes, radar: rd, joueurs: lj && raconter(lj.l) });
     }
     for (const b of parisJoueurs) { const jour = b.match.slice(0, 10), deja = lireParis(jour); if (deja.some((d) => d.match === b.match && d.marche === b.marche)) continue; const ok = limiter([b], deja); if (ok.length) { ecrireParis(jour, [...deja, ...ok]); dire(`pari joueur (${b.reel ? 'réel' : 'fictif'}) : ${b.affirmation}`); } }
     // Entraînement : groupé toutes les 5 min (une seule publication), même quand Claude est en pause.
