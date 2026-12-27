@@ -3,23 +3,23 @@
 // comprises), puis rédige l'avis d'avant-match dès que la composition officielle est recoupée.
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { HISTORICAL_LESSONS } from '../src/data/historical';
 import { getAgentLearningDigest } from '../src/core/autoLearn';
 import { getPreMatchOpinion, runPreMatchOpinions } from '../src/core/coaches/coachPreMatch';
 import { hubDateKey } from '../src/api/footballDataAPIs/liveDataHub';
 import { getSecondOpinion } from '../src/core/eloRatings';
-import { getHistoricalPriors } from '../src/core/footballDataCoUk';
+import { estimateExpectedGoalsFromHistory, getHistoricalPriors } from '../src/core/footballDataCoUk';
 import { readScoutingRecords } from '../src/core/learnStore';
-import { AIAnalysisOutput, buildSystemPrompt } from '../src/core/omniroute';
+import { AIAnalysisOutput } from '../src/core/omniroute';
 import { PC_PLAN_PATH, PC_SCOUTING_PATH, PcScouting } from '../src/core/pcScouting';
 import { getDailyPlan, refreshPlanOddsIfDue, runMorningScanIfDue, todayLocalDateString } from '../src/core/scheduler';
 import { reconcileScoutingAnalyses, recordScoutingAnalysis } from '../src/core/scoutingReview';
 import { setServerAi } from '../src/core/serverMode';
-import { describeMatchTrend, getMatchTrend } from '../src/core/teamStats';
+import { blendExpectedGoals, describeMatchTrend, getMatchTrend } from '../src/core/teamStats';
 import kvStore from '../src/core/kvStore';
 import type { ScheduledMatchDetail } from '../src/types/database';
 import { repoPut } from './github';
 import { log } from './log';
+import { marches } from './marches';
 
 /** Sans Claude (27/12) : FreeLLM rédige à partir de pages cherchées sur le web. */
 async function libre(systeme: string, texte: string, schema: object): Promise<{ value: any; model: string }> {
@@ -73,29 +73,21 @@ const liste = (items: object) => ({ type: 'array', items });
 const SOURCES = liste({ type: 'object', properties: { title: texte, url: texte }, required: ['title', 'url'] });
 const SCHEMA = {
   type: 'object',
-  properties: {
-    generalAnalysis: texte,
-    markets: { ...liste({
-      type: 'object',
-      properties: {
-        market: { type: 'string', enum: ['1X2', 'double_chance', 'BTTS', 'OU_2_5', 'OU_1_5', '1ere_mi_temps', 'mi_temps_1X2', 'corners', 'cartons', 'handicap'] },
-        selection: texte, estimated_prob: { type: 'number', minimum: 0, maximum: 1 }, odds: { type: ['number', 'null'] },
-        confidence: { type: 'string', enum: ['Faible', 'Moyen', 'Élevé'] }, reasoning: texte, warnings: liste(texte),
-      },
-      required: ['market', 'selection', 'estimated_prob', 'odds', 'confidence', 'reasoning'],
-    }), minItems: 10, maxItems: 10 },
-    lessonsApplied: liste(texte),
-    sources: SOURCES,
-  },
-  required: ['generalAnalysis', 'markets', 'lessonsApplied', 'sources'],
+  properties: { generalAnalysis: texte, raisons: liste(texte), sources: SOURCES },
+  required: ['generalAnalysis', 'raisons', 'sources'],
 };
+const SYSTEME = 'Tu es analyste de football. La formule de l’app a déjà calculé les pronostics et leurs pourcentages : tu ne les changes pas et tu ne donnes aucun pourcentage. Écris en français. generalAnalysis : 4 à 6 phrases sur la forme, les absents, la tactique et l’enjeu. raisons : pour chaque pronostic de la liste, dans le même ordre, une phrase factuelle qui l’appuie ou le met en doute. N’invente rien. Aucun conseil de mise.';
 
 async function analyser(m: ScheduledMatchDetail) {
-  const [trend, priors, elo] = await Promise.all([
+  const [trend, priors, elo, historique] = await Promise.all([
     getMatchTrend(m.homeTeam, m.awayTeam).catch(() => null),
     getHistoricalPriors(m.leagueId, m.homeTeam, m.awayTeam).catch(() => null),
     getSecondOpinion(m.homeTeam, m.awayTeam).catch(() => null),
+    estimateExpectedGoalsFromHistory(m.leagueId, m.homeTeam, m.awayTeam).catch(() => null),
   ]);
+  // Buts attendus : les scores de la saison et la tendance récente ; l'une des deux suffit.
+  const buts = historique ? blendExpectedGoals(historique, trend) : trend?.goals ?? null;
+  const calcul = marches(m.homeTeam, m.awayTeam, m.odds, buts, priors);
   const cotes = Object.fromEntries(Object.entries(m.odds).filter(([, v]) => v > 1));
   const cote = (e: string, p: { cornersFor: number; cardsFor: number; foulsFor: number; matchesPlayed: number }) => `${e} : ${p.cornersFor.toFixed(1)} corners, ${p.cardsFor.toFixed(1)} cartons, ${p.foulsFor.toFixed(1)} fautes par match (${p.matchesPlayed} matchs)`;
   let memoire: string | null = null;
@@ -108,9 +100,14 @@ async function analyser(m: ScheduledMatchDetail) {
     elo ? `Second avis Elo : domicile ${(elo.home * 100).toFixed(0)} %, nul ${(elo.draw * 100).toFixed(0)} %, extérieur ${(elo.away * 100).toFixed(0)} %. Signale un écart fort avec les cotes.` : '',
     memoire ? `Mémoire de l'app :\n${memoire}` : '',
     "Cherche sur le web les absents, la forme récente, l'enjeu et l'arbitre ; ne retiens que des faits trouvés, n'invente rien, et liste dans sources les pages utilisées.",
+    calcul.length ? `Pronostics de la formule :\n${calcul.map((c, i) => `${i + 1}. ${c.selection}`).join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
-  const { value: v, model } = await libre(buildSystemPrompt(HISTORICAL_LESSONS), question, SCHEMA);
-  const result: AIAnalysisOutput = { match: `${m.homeTeam} - ${m.awayTeam}`, kickoff_utc: m.kickoff_utc, markets: v.markets, generalAnalysis: v.generalAnalysis, lessonsApplied: v.lessonsApplied, rawResponse: '', agentsUsed: [model] };
+  // Sans réponse de FreeLLM, les pourcentages de la formule sortent quand même, sans texte.
+  const reponse = await libre(SYSTEME, question, SCHEMA).catch(() => null);
+  if (!reponse && !calcul.length) throw new Error('ni statistiques ni texte');
+  const v = reponse?.value ?? { generalAnalysis: '', raisons: [], sources: [] };
+  const markets = calcul.map((c, i) => ({ ...c, reasoning: v.raisons[i] ?? '' }));
+  const result: AIAnalysisOutput = { match: `${m.homeTeam} - ${m.awayTeam}`, kickoff_utc: m.kickoff_utc, markets, generalAnalysis: v.generalAnalysis, lessonsApplied: [], rawResponse: '', agentsUsed: reponse ? [reponse.model] : [] };
   const trendInfo = trend ? `Tendances utilisées : ${trend.homeTeam} (${trend.samples.home} matchs) et ${trend.awayTeam} (${trend.samples.away} matchs)` : null;
   return { at: new Date().toISOString(), result, trendInfo, sources: v.sources };
 }

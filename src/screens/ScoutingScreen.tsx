@@ -144,7 +144,7 @@ export default function ScoutingScreen() {
             {!!o.web_fr && <Text style={styles.coachText}><Text style={styles.coachLabel}>Sources web : </Text>{o.web_fr}</Text>}
             {o.opinions.map((x, i) => (
               <Text key={i} style={styles.coachText}>
-                <Text style={{ color: stanceColor(x.stance), fontWeight: '700' }}>{x.stance}</Text> · {x.market} {x.direction} ({Math.round(x.confidence * 100)} %) — {x.why_fr}
+                <Text style={{ color: stanceColor(x.stance), fontWeight: '700' }}>{x.stance}</Text> · {x.market} {x.direction} — {x.why_fr}
               </Text>
             ))}
           </View>
