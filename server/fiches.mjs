@@ -92,6 +92,12 @@ export function noterLecture(nom, jour, contre, lecture, D = DOSSIER) {
   ecrire(f, { ...v, lectures: [...(v.lectures ?? []).filter((l) => l.jour !== jour), { jour, contre, ...lecture }].slice(-15) });
 }
 
+/** Le dernier style lu pour chacune des deux équipes, avant ce jour. */
+export function lecturesDe(home, away, jour, D = DOSSIER) {
+  const Ra = rayon(D, true);
+  return [home, away].flatMap((nom) => (lire(path.join(Ra, 'equipes', `${cleEquipe(Ra, nom)}.json`))?.lectures ?? []).filter((l) => l.jour < jour).slice(-1));
+}
+
 // ---------- Ce que Claude lit : jamais le jour même, et deux matchs au moins (un seul match n'est pas une tendance)
 const PAR_MATCH = ['r|attaques dangereuses', 's|xG', 's|grosses occasions', 's|tirs dans la surface', 's|passes vers le dernier tiers', 's|possession', 's|ballons gagnés haut', 's|fautes', 's|hors-jeu'], PAR_QUART = ['buts', 's|tirs', 's|cadrés', 's|corners', 'r|attaques dangereuses', 's|xG', 's|fautes', 's|jaunes'], DU_JOUEUR = ['buts', 'tirs', 'cadrés', 'xG', 'passes clés', 'fautes'];
 /** `reel` : toute la fiche (chaque statistique, chaque joueur vu dans les cinq derniers matchs de l'équipe) ; sinon l'essentiel. */

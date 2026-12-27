@@ -16,7 +16,7 @@ import { avant as dixMinutes, detecter, lireSchemas, nommer, FICHIER as FICHIER_
 import { avecCotes, cotesDe, fondre, lireDernieres, memeNom } from './cotes-agent.mjs';
 import { direCotes, dossier, film } from './dossier.mjs';
 import { archives, GRAND, habitudes, indexer, lireFiche, lireTableau, raconterTableau } from './tableau.mjs';
-import { direFiches, noterLecture } from './fiches.mjs';
+import { direFiches, lecturesDe, noterLecture } from './fiches.mjs';
 import { direSignatures, FICHIER_SIGNATURES, lireSignatures } from './signatures.mjs';
 import { avantMatch, completerCotes, lireRadar, lireScouting, raconterRadar, trouverRadar } from './radar.mjs';
 import { bilanSignaux, direSignaux, vuDuPari } from './signaux-cotes.mjs';
@@ -25,7 +25,7 @@ import { calculer as calculerFormules, direFormules, FICHIER as FICHIER_FORMULES
 import { FICHIER as FICHIER_TOUT, Habitudes } from './tout.mjs';
 import { detecterRythme, direRythme, FICHIER as FICHIER_RYTHME, lireRythme } from './rythme.mjs';
 import { butsFinal, cadresFinal, completer, lecture, lireMatchs, modele, raconter } from './joueurs.mjs';
-import { aRelire, decalage, ouvrir, PAR_BILAN, recoitLecons, SCHEMA as SCHEMA_BILAN, SYSTEME as SYSTEME_BILAN } from './bilans.mjs';
+import { decalage, direAjustement, lignesDesParis, ouvrir } from './bilans.mjs';
 import assert from 'node:assert/strict';
 import { ajouter, basePasse, cleEquipe, vide } from './passe.mjs';
 import { execFileSync, spawn } from 'node:child_process';
@@ -119,16 +119,27 @@ const DE_1RE_MT = /^(mt|corners1|cartons1|fautes1)>/;
 const PISTES = path.join(OUT, 'pistes.json');
 let pistesLues = null;
 export const lirePistes = (relire = false) => { if (!pistesLues || relire) { try { pistesLues = JSON.parse(fs.readFileSync(PISTES, 'utf8')).adoptees; } catch { pistesLues = []; } } return pistesLues; };
+// Statistiques dont la variation sur 5, 10 et 15 minutes est essayée par le laboratoire (seules, par deux, par trois).
+const COMPTES = [['tirs', 0], ['cadres', 1], ['corners', 2], ['jaunes', 3], ['fautes', 4]], EN_PLUS = ['Attacks', 'Passes Into Final Third', 'Shots Inside The Box', 'Key Passes', 'Throw-Ins', 'Free Kicks', 'Possession Lost'];
+function variations(x, c) {
+  const V = {}, d = c === 'bd' || c === 'cd' || c === 'sotd', eq = d || c === 'be' || c === 'ce' || c === 'sote', sens = (u, w) => Math.max(0, d ? u : eq ? w : u + w);
+  for (const W of [5, 10, 15]) {
+    const r = dixMinutes(x.avant ?? [], x, W);
+    for (const [n, i] of COMPTES) V[`${n}_${W}min`] = r ? sens(x.side.h[i] - r.side.h[i], x.side.a[i] - r.side.a[i]) : 0;
+    for (const k of EN_PLUS) { const v = x.more?.[k], av = r?.more?.[k]; V[`${k}_${W}min`] = v && av ? sens(v[0] - av[0], v[1] - av[1]) : 0; }
+  }
+  return V;
+}
 export function variables(x, c, m) {
   const [h, a] = [x.side.h, x.side.a], F = m.forme, d = c === 'bd', eq = d || c === 'be', [p, q] = d ? [h, a] : c === 'be' ? [a, h] : [h.map((v, i) => v + a[i]), h.map((v, i) => Math.abs(v - a[i]))], poss = (x.possessionHome || 50) - 50;
   const plus = (k, f) => { const v = x.more?.[k]; return v ? (d ? v[f] : eq ? v[1 - f] : f ? Math.abs(v[0] - v[1]) : v[0] + v[1]) : 0; };
-  const r = dixMinutes(x.avant ?? [], x, 10), dix = (i) => { if (!r) return 0; const [u, w] = [x.side.h[i] - r.side.h[i], x.side.a[i] - r.side.a[i]]; return Math.max(0, d ? u : eq ? w : u + w); };
-  return { un: 1, tirs_10min: dix(0), cadres_10min: dix(1), corners_10min: dix(2), xg_pour: plus('Expected Goals', 0), xg_contre: plus('Expected Goals', 1), attaques_pour: plus('Attacks', 0), attaques_contre: plus('Attacks', 1), surface_pour: plus('Shots Inside The Box', 0), surface_contre: plus('Shots Inside The Box', 1), minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
+  return { un: 1, ...variations(x, c), xg_pour: plus('Expected Goals', 0), xg_contre: plus('Expected Goals', 1), attaques_pour: plus('Attacks', 0), attaques_contre: plus('Attacks', 1), surface_pour: plus('Shots Inside The Box', 0), surface_contre: plus('Shots Inside The Box', 1), minute: x.minute, buts_pour: d ? x.home : eq ? x.away : x.home + x.away, buts_contre: d ? x.away : eq ? x.home : Math.abs(x.home - x.away), tirs_pour: p[0], tirs_contre: q[0], cadres_pour: p[1], cadres_contre: q[1], corners_pour: p[2], corners_contre: q[2], jaunes_pour: p[3], jaunes_contre: q[3], fautes_pour: p[4], fautes_contre: q[4], possession: d ? poss : eq ? -poss : Math.abs(poss), rouges: x.reds ?? 0,
     attaque: d ? F.ha : eq ? F.aa : F.ha + F.aa, defense_adverse: d ? F.ad : eq ? F.hd : F.ad + F.hd, attaque_adverse: d ? F.aa : eq ? F.ha : Math.abs(F.ha - F.aa), forme_corners: F.c, forme_cartons: F.j, repos: d ? F.rh : eq ? F.ra : F.rh + F.ra, repos_adverse: d ? F.ra : eq ? F.rh : Math.abs(F.rh - F.ra), ligue_buts: m.lig.b, ligue_corners: m.lig.c, ligue_cartons: m.lig.j };
 }
-export const OPS = { fois: (a, b) => a * b, divise: (a, b) => a / (Math.abs(b) + 1), moins: (a, b) => a - b, min: Math.min, max: Math.max };
+export const OPS = { seul: (a) => a, fois: (a, b) => a * b, divise: (a, b) => a / (Math.abs(b) + 1), moins: (a, b) => a - b, min: Math.min, max: Math.max };
 /** Valeur d'une piste, centrée-réduite avec la moyenne et l'écart mesurés à l'apprentissage, bornée à ±4. */
-export const valeurPiste = (p, x, c, m) => { const V = variables(x, c, m), v = (OPS[p.op](V[p.a], V[p.b]) - (p.moy?.[c] ?? 0)) / (p.et?.[c] || 1); return p.moy ? Math.max(-4, Math.min(4, v)) : v; };
+const LUES = new WeakMap(); // les variables d'un instant ne sont calculées qu'une fois, quel que soit le nombre de pistes
+export const valeurPiste = (p, x, c, m) => { let C = LUES.get(x); if (!C) LUES.set(x, (C = {})); const V = (C[c] ??= variables(x, c, m)), deux = OPS[p.op](V[p.a], V[p.b]), v = ((p.op2 ? OPS[p.op2](deux, V[p.c]) : deux) - (p.moy?.[c] ?? 0)) / (p.et?.[c] || 1); return p.moy ? Math.max(-4, Math.min(4, v)) : v; };
 
 // Forme, possession, fautes et score : pistes confirmées par server/labo.mjs le 23/12 (période jamais vue).
 export function traits(x, cible, m, pistes = lirePistes()) {
@@ -158,7 +169,7 @@ function traitsBase(x, cible, m) {
   const n = cible === 'corners' ? h[2] + a[2] : h[3] + a[3];
   return [1, L, (n / t) * 10, ((h[0] + a[0]) / t) * 5, Math.min(2, Math.abs(x.home - x.away)), ...(cible === 'corners' ? [m.lig.c, F.c] : [m.lig.j, F.j, ((h[4] + a[4]) / t) * 10, h[4] + a[4] > 0 ? 1 : 0, x.home === x.away ? 1 : 0, x.home + x.away])];
 }
-const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT || NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersFT ? m.f.cornersHomeFT ?? NaN : NaN) - x.side.h[2], ce: (m.f.cornersFT ? m.f.cornersAwayFT ?? NaN : NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN,
+export const reste = (m, x, cible) => ({ bd: m.f.goalsHome - x.home, be: m.f.goalsAway - x.away, corners: (m.f.cornersFT || NaN) - x.side.h[2] - x.side.a[2], cartons: (m.f.cardsFT ?? NaN) - x.side.h[3] - x.side.a[3], cd: (m.f.cornersFT ? m.f.cornersHomeFT ?? NaN : NaN) - x.side.h[2], ce: (m.f.cornersFT ? m.f.cornersAwayFT ?? NaN : NaN) - x.side.a[2], fautes: x.side.h[4] + x.side.a[4] > 0 ? (m.f.foulsFT ?? NaN) - x.side.h[4] - x.side.a[4] : NaN, mt: x.status === '1H' ? m.f.htHome + m.f.htAway - x.home - x.away : NaN,
   corners1: x.status === '1H' && m.f.cornersFT > 0 ? (m.f.corners1H ?? NaN) - x.side.h[2] - x.side.a[2] : NaN, cartons1: x.status === '1H' && x.cards != null ? (m.f.cards1H ?? NaN) - x.side.h[3] - x.side.a[3] : NaN, fautes1: x.status === '1H' && x.side.h[4] + x.side.a[4] > 0 && m.f.fouls1H > 0 ? m.f.fouls1H - x.side.h[4] - x.side.a[4] : NaN,
   sotd: x.side.h[0] + x.side.a[0] > 0 ? (m.f.sotHomeFT ?? NaN) - x.side.h[1] : NaN, sote: x.side.h[0] + x.side.a[0] > 0 ? (m.f.sotAwayFT ?? NaN) - x.side.a[1] : NaN })[cible];
 
@@ -657,6 +668,12 @@ const permis = (reel, marche, p, R, cote = null) => { const mini = reel ? (R.bas
 const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fondre(p, q.pc) : p);
 /** Pari réel : la cote du site atteint le minimum et notre chance est de 60 % au moins (27/12 : la formule seule, sans Claude). */
 export const permisReel = (q, sens, p, R = REGLES_DEPART) => q.cote?.[sens === 'o' ? 0 : 1] >= (R.bascule ? 1.5 : 1.4) && !R.coupes.includes(q.marche) && p >= 0.6;
+/** Situations du match à cet instant (bilans.mjs y cherche où la formule se trompe). `lectures` : le style des deux équipes, lu après leurs derniers matchs. */
+export function situationsDuMatch(x, lectures = []) {
+  const tirs = x.side ? ((x.side.h[0] + x.side.a[0]) * 90) / Math.max(10, x.minute) : 0, dom = possRecente(x);
+  return [x.reds > 0 && 'carton rouge', dom >= 60 && 'domicile domine', dom <= 40 && 'extérieur domine', tirs >= 28 && 'beaucoup de tirs', tirs > 0 && tirs <= 18 && 'peu de tirs',
+    ...[['bloc_bas', 'bloc bas'], ['contre_attaque', 'contre-attaque'], ['pressing_haut', 'pressing haut']].map(([k, n]) => lectures.some((l) => l[k]) && n)].filter(Boolean);
+}
 /** Notre chance d'une affirmation, dans le sens demandé : la formule, corrigée par ce que les paris déjà réglés (fictif et réel) ont montré
  *  sur ce marché, puis par les erreurs repérées dans cette situation, puis par les cotes du moment. `brut` = la formule avant correction. */
 export function chance(q, sens, r, K, R = REGLES_DEPART) {
@@ -672,7 +689,7 @@ export function retenir(r, K, R = REGLES_DEPART) {
   return r.q.flatMap((q) => ['o', 'n'].map((sens) => ({ q, sens, ...chance(q, sens, r, K, R), cote: q.cote?.[sens === 'o' ? 0 : 1] }))).sort((a, b) => b.p - a.p).flatMap(({ q, sens, brut, p, cote }) => {
     const mv = r.reel ? null : vuDuPari(q.mv, sens); // mouvement : fictif seulement
     if (!(cotes ? permisReel(q, sens, p, R) && !(memeQueBtts && q.id === 'btts') : permis(r.reel, q.marche, p, R, cote)) || (!r.reel && n >= 3) || types.has(genre(q.id))) return []; types.add(genre(q.id)); n++;
-    return [{ id: `${r.id}|${r.quand}|${q.id}|${sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens, prob: +p.toFixed(3), brut: +brut.toFixed(3), ...(cote ? { cote } : {}), ...(mv ? { mv } : {}), raison: `L'app calcule ${Math.round(100 * p)} % de chances.`, q: q.id, n0: q.n0, at: r.at }];
+    return [{ id: `${r.id}|${r.quand}|${q.id}|${sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens, prob: +p.toFixed(3), brut: +brut.toFixed(3), ...(r.sit?.length ? { sit: r.sit } : {}), ...(cote ? { cote } : {}), ...(mv ? { mv } : {}), raison: `L'app calcule ${Math.round(100 * p)} % de chances.`, q: q.id, n0: q.n0, at: r.at }];
   });
 }
 const passes = () => [...lire(ESSAI), ...lire(REGLES)].flatMap((r) => r.q).filter((q) => q.vrai !== null);
@@ -700,10 +717,10 @@ export const apprendreCorrection = (paris) => {
 };
 /** Le pari du calcul à cet instant : le plus sûr ; d'un type pas encore pris sur ce match ; null s'il n'y en a pas. */
 export function pariCalcul(m, x, q, K, pris = [], R = REGLES_DEPART) {
-  const r = { reel: false, minute: x.minute, score: `${x.home}-${x.away}` };
+  const r = { reel: false, minute: x.minute, score: `${x.home}-${x.away}`, ligue: m.league, sit: situationsDuMatch(x) };
   const [b] = q.flatMap((k) => ['o', 'n'].map((sens) => { return { k, sens, ...chance(k, sens, r, K, R), cote: k.cote?.[sens === 'o' ? 0 : 1] }; }))
     .filter((e) => permis(false, e.k.marche, e.p, REGLES_DEPART, e.cote) && !pris.some((d) => genre(d.q) === genre(e.k.id))).sort((a, c) => c.p - a.p);
-  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), ...(b.k.mv ? { mv: vuDuPari(b.k.mv, b.sens) } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
+  return b ? { id: `${m.id}|${x.minute}|${b.k.id}|${b.sens}`, match: m.id, quand: x.minute, ligue: m.league, reel: false, minute: x.minute, score: `${x.home}-${x.away}`, marche: b.k.marche, ...(r.sit.length ? { sit: r.sit } : {}), affirmation: b.k.texte, sens: b.sens, prob: +b.p.toFixed(3), ...(b.cote ? { cote: b.cote } : {}), ...(b.k.mv ? { mv: vuDuPari(b.k.mv, b.sens) } : {}), brut: +b.brut.toFixed(4), calcul: true, raison: `Tirs ${x.side.h[0]}-${x.side.a[0]}, cadrés ${x.side.h[1]}-${x.side.a[1]}, corners ${x.side.h[2]}-${x.side.a[2]}.`, q: b.k.id, n0: b.k.n0 } : null;
 }
 const genre = (q) => (q === 'dom' || q === 'ext' || q === 'nul' ? '1X2' : q.split(/[>:]/)[0]); // « prochain:dom » et « prochain:ext », « tc:<joueur> » : un seul par match
 /** Pari « ce joueur cadre encore un tir » : le plus sûr du match, fictif tant que les règles ne l'ouvrent pas au réel. */
@@ -794,7 +811,16 @@ async function direct() {
     const jc = jugerCotes(lire(REGLES).flatMap((r) => r.q)); R.sansCotes = sansCotes = Object.keys(jc).filter((f) => jc[f].coupe);
     if (Object.keys(jc).length) dire(`cotes contre nous (erreur, plus bas = mieux) : ${Object.entries(jc).map(([f, v]) => `${f} ${v.cotes} contre ${v.nous} sur ${v.n}${v.coupe ? ', cotes coupées' : ''}`).join(' ; ')}`);
     dire(`${neufs.length} match(s) réglé(s)`);
-    bilans.remesurer(lire(REGLES), lire(ESSAI), proba); R.ajustements = bilans.e.ajustements;
+  };
+  /** Où la formule se trompe, remesuré chaque heure sur les questions des matchs réels et les paris fictifs. FreeLLM écrit pourquoi, sans rien décider. */
+  const chercherErreurs = () => {
+    try {
+      const neufs = bilans.remesurer([...lire(REGLES), ...lignesDesParis(tousParis())], lire(ESSAI), proba); R.ajustements = bilans.e.ajustements;
+      if (!neufs.length) return;
+      dire(`erreurs repérées : ${neufs.map((j) => `${direAjustement(j)} (${j.etape})`).join(' ; ')}`);
+      demanderLibre('Tu es analyste de football. Pour chaque situation où un pronostiqueur statistique se trompe, donne en une phrase la raison de jeu la plus probable, en français.', neufs.slice(0, 10).map(direAjustement).join('\n'), { type: 'object', required: ['raisons'], properties: { raisons: { type: 'array', items: { type: 'string' } } } })
+        .then(({ value }) => fs.appendFileSync(path.join(OUT, 'erreurs.jsonl'), neufs.slice(0, 10).map((j, i) => JSON.stringify({ le: new Date().toISOString(), situation: direAjustement(j), etape: j.etape, raison: value.raisons[i] ?? null }) + '\n').join(''))).catch(() => {});
+    } catch (e) { dire(`recherche des erreurs : ${e.message.slice(0, 200)}`); }
   };
   /** Une recherche de pistes par jour, dans un programme à part ; le calcul est réappris avec ce qu'elle a retenu. */
   const lancerLabo = () => {
@@ -863,10 +889,10 @@ async function direct() {
 
   /** Un match réel : la formule seule (27/12), sans attente ni appel à un modèle. */
   const analyser = (e) => {
-    const at = new Date().toISOString(), r = e.radar, row = { id: e.m.id, quand: e.quand, ligue: e.m.league, reel: GRAND(e.m), minute: e.x.minute, score: `${e.x.home}-${e.x.away}`, modele: 'formule',
+    const at = new Date().toISOString(), r = e.radar, row = { sit: situationsDuMatch(e.x, lecturesDe(e.m.home, e.m.away, e.m.day)), id: e.m.id, quand: e.quand, ligue: e.m.league, reel: GRAND(e.m), minute: e.x.minute, score: `${e.x.home}-${e.x.away}`, modele: 'formule',
       q: e.q.map(({ id, marche, texte, repere, n0, vrai, pc, cote, mv }) => ({ id, marche, texte, repere, n0, vrai, ...(pc ? { pc, cote } : {}), ...(mv ? { mv } : {}) })), choix: [], at,
       ...(e.quoi ? { quoi: e.quoi } : {}), ...(r ? { radar: { pr: r.pr, pics: r.signaux.length, schema: r.schema?.nom ?? null, ...(r.combines?.length ? { combines: r.combines.map((c) => c.nom) } : {}) } } : {}) };
-    essais.set(`${e.m.id}|${e.quand}`, 1); fs.appendFileSync(DIRECT, JSON.stringify(row) + '\n'); vus.add(`${row.id}|${row.quand}`); regards.set(row.id, { at: Date.now(), x: e.x, n: (regards.get(row.id)?.n ?? 0) + 1 });
+    etatClaude(true); essais.set(`${e.m.id}|${e.quand}`, 1); fs.appendFileSync(DIRECT, JSON.stringify(row) + '\n'); vus.add(`${row.id}|${row.quand}`); regards.set(row.id, { at: Date.now(), x: e.x, n: (regards.get(row.id)?.n ?? 0) + 1 });
     const paris = limiter(retenir(row, K, R), lireParis(row.id.slice(0, 10))), jour = row.id.slice(0, 10);
     if (paris.length) ecrireParis(jour, [...lireParis(jour), ...paris]);
     dire(`${e.m.home} - ${e.m.away} à la ${row.minute}e${e.quoi ? ` (${e.quoi})` : ''} : ${paris.length} pari(s)`);
@@ -874,7 +900,7 @@ async function direct() {
 
   const tour = async () => {
     const heure = new Date().toISOString().slice(0, 13); // réappris chaque heure avec les matchs qui viennent de finir
-    if (apprisLe !== heure) { connus = chargerMatchs(); index = indexer(connus); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); lancerSignatures(); lancerFormules(); dire(`calcul réappris sur ${rep.n} matchs`); }
+    if (apprisLe !== heure) { connus = chargerMatchs(); index = indexer(connus); poserForme(connus); lirePistes(true); rep = apprendreRepere(connus); chercherErreurs(); apprisLe = heure; if (!histo.size) for (const m of connus) if (m.day >= jourUTC(-1) && !m.f) histo.set(m.id, m.s.slice(-400)); lancerLabo(); lancerSchemas(); lancerSituations(); lancerTout(); lancerRythme(); lancerSignatures(); lancerFormules(); dire(`calcul réappris sur ${rep.n} matchs`); }
     // Règlement complet toutes les 15 min ; dès qu'un match se termine (une fois par minute au plus), avec le résultat déjà sur ce PC.
     const complet = Date.now() - dernierRegle > 15 * 60_000, finalLe = finalsLe();
     if (complet || (finalLe > finalsVus && Date.now() - dernierRapide > 60_000)) { finalsVus = finalLe; dernierRapide = Date.now(); if (complet) dernierRegle = Date.now(); try { regler(complet); } catch (e) { dire(`règlement : ${e.message.slice(0, 200)}`); } }

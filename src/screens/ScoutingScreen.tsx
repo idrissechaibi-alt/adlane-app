@@ -263,7 +263,7 @@ export default function ScoutingScreen() {
               color={diagnostic.status === 'success' ? '#7BD88F' : '#F58A7E'}
             />
             <Text style={styles.diagnosticText}>
-              Moteur : Claude
+              Moteur : FreeLLM
               {' • '}{new Date(diagnostic.timestamp).toLocaleTimeString('fr-FR')}
               {'\n'}{diagnostic.message}
             </Text>

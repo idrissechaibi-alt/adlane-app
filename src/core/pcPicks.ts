@@ -34,13 +34,13 @@ export function mergePicks(current: InPlayProposal[], incoming: InPlayProposal[]
   return { all: [...all, ...fresh], fresh, changed: changed || fresh.length > 0 };
 }
 
-/** Voyants de l'écran Analyses : Claude et les données en direct, d'après le dernier signal du PC. */
+/** Voyants de l'écran Analyses : les pronos et les données en direct, d'après le dernier signal du PC. */
 export function pcIndicators({ alive, info }: { alive: boolean; info: ServerHeartbeat | null }): Array<{ ok: boolean; text: string }> {
   const h = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (!alive) return [{ ok: false, text: info ? `PC injoignable : dernier signal à ${h(info.at)}. Claude ne peut pas analyser.` : 'PC injoignable : aucun signal reçu.' }];
+  if (!alive) return [{ ok: false, text: info ? `PC injoignable : dernier signal à ${h(info.at)}. Aucun prono pendant ce temps.` : 'PC injoignable : aucun signal reçu.' }];
   const c = info?.claude;
   return [
-    { ok: c?.ok !== false, text: !c ? 'Claude fait les pronos sur le PC : en attente du prochain match' : c.ok ? `Claude connecté : dernière analyse à ${h(c.at)}` : `Claude n'a pas répondu à ${h(c.at)} : nouvel essai automatique` },
+    { ok: c?.ok !== false, text: !c ? "La formule de l'app fait les pronos sur le PC : en attente du prochain match" : c.ok ? `Pronos sur le PC : dernier calcul à ${h(c.at)}` : `Pas de prono à ${h(c.at)} : nouvel essai automatique` },
     { ok: true, text: `Données live : ${info?.liveMatches ?? 0} match(s) suivi(s) par le PC` },
   ];
 }

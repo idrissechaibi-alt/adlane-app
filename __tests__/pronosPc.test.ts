@@ -25,9 +25,9 @@ test('chaque pari du PC est lu par l’app dans le bon sens', () => {
   }
 });
 
-test('voyants : état réel de Claude sur le PC', () => {
+test('voyants : état réel des pronos sur le PC', () => {
   const info = { at: '2026-12-24T15:00:00Z', liveMatches: 14 }, v = (claude, alive = true) => pcIndicators({ alive, info: { ...info, claude } });
-  expect(v({ at: info.at, ok: true })[0]).toMatchObject({ ok: true, text: expect.stringContaining('Claude connecté') });
+  expect(v({ at: info.at, ok: true })[0]).toMatchObject({ ok: true, text: expect.stringContaining('Pronos sur le PC') });
   expect(v({ at: info.at, ok: false })[0].ok).toBe(false);
   expect(v(undefined)[0].ok).toBe(true); // ancien serveur : pas encore d'information
   expect(v(null)[1].text).toContain('14');
