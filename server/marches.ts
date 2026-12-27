@@ -23,7 +23,7 @@ export function marches(home: string, away: string, cotes: Cotes, buts: Buts | n
     const mt = computeDixonColesModel(xg.home * MI_TEMPS, xg.away * MI_TEMPS).prob1X2;
     garder('1X2', [p.home, `${home} gagne`, cotes.home], [p.draw, 'Match nul', cotes.draw], [p.away, `${away} gagne`, cotes.away]);
     garder('double_chance', [p.home + p.draw, `${home} ou match nul`], [p.draw + p.away, `Match nul ou ${away}`], [p.home + p.away, `${home} ou ${away}`]);
-    garder('BTTS', [M.probBTTS.yes, 'Les deux équipes marquent : Oui', cotes.btts_yes], [M.probBTTS.no, 'Les deux équipes marquent : Non', cotes.btts_no]);
+    garder('BTTS', [M.probBTTS.yes, 'BTTS (Oui)', cotes.btts_yes], [M.probBTTS.no, 'BTTS (Non)', cotes.btts_no]);
     const plus25 = poissonOverProb(total, 2.5), plus15 = poissonOverProb(total, 1.5), butAvant = poissonOverProb(total * MI_TEMPS, 0.5);
     garder('OU_2_5', [plus25, 'Plus de 2,5 buts', cotes.over_2_5], [1 - plus25, 'Moins de 2,5 buts', cotes.under_2_5]);
     garder('OU_1_5', [plus15, 'Plus de 1,5 buts'], [1 - plus15, 'Moins de 1,5 buts']);

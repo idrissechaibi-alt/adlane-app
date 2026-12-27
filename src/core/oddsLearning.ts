@@ -88,7 +88,7 @@ function goalEffect(selection: string, side: 'home' | 'away'): number {
   if (/X \(nul\)|^Nul/i.test(selection)) return 0;
   if (/^plus de .*buts?/i.test(selection)) return 1;
   if (/^moins de .*buts?/i.test(selection)) return -1;
-  if (/BTTS Oui|les deux équipes marquent \(Oui\)/i.test(selection)) return 1;
+  if (/BTTS (Oui|\(Oui\))|les deux équipes marquent \(Oui\)/i.test(selection)) return 1;
   return 0;
 }
 

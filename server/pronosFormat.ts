@@ -14,7 +14,7 @@ export function selectionDe(b: PariPc, home: string, away: string): string {
   const oui = b.sens === 'o', [quoi, ligne] = b.q.split('>'), cote = oui ? 'Plus' : 'Moins';
   if (b.q === 'dom') return oui ? `Victoire ${home} — 1 (domicile)` : `${home} ne gagne pas (nul ou ${away})`;
   if (b.q === 'ext') return oui ? `Victoire ${away} — 2 (extérieur)` : `${away} ne gagne pas (nul ou ${home})`;
-  if (b.q === 'btts') return oui ? 'Les deux équipes marquent (Oui)' : 'Les deux équipes ne marquent pas (Non)';
+  if (b.q === 'btts') return oui ? 'BTTS (Oui)' : 'BTTS (Non)';
   if (b.q === 'nul') return oui ? 'Match nul — X' : 'Pas de match nul (une équipe gagne)';
   if (quoi.startsWith('egal:')) return oui ? 'Égalisation (le score redevient nul)' : "Pas d'égalisation";
   // Sans « sur le match », le téléphone lit un pari de 1re mi-temps.
