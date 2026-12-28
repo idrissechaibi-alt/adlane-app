@@ -62,7 +62,7 @@ export function chargerMatchs(depuis = '') {
   for (const m of M.values()) delete m.vusTs;
   // Résultats écrits par le collecteur sur ce PC, avant même leur publication.
   if (fs.existsSync(FINALS)) for (const f of fs.readdirSync(FINALS).filter((n) => n.endsWith('.jsonl') && n.slice(0, 10) >= depuis))
-    for (const l of fs.readFileSync(path.join(FINALS, f), 'utf8').split('\n')) { try { const e = JSON.parse(l), m = M.get(`${f.slice(0, 10)}|${e.k}`); if (m) m.f ??= e.f; } catch {} }
+    for (const l of fs.readFileSync(path.join(FINALS, f), 'utf8').split('\n')) { try { const e = JSON.parse(l), m = M.get(`${f.slice(0, 10)}|${e.k}`); if (m) m.f = { ...e.f, ...m.f }; } catch {} } // complète aussi un résultat incomplet
   for (const m of M.values()) {
     m.s.sort((a, b) => a.minute - b.minute || a.ts.localeCompare(b.ts));
     // Tirs cadrés de fin de match : le dernier relevé, s'il va au bout.
@@ -242,7 +242,8 @@ export function verite(id, f, n0 = 0, suite = []) {
   }
   const [quoi, ligne] = id.split('>');
   const v = { buts: f.goalsHome + f.goalsAway, dom: f.goalsHome, ext: f.goalsAway, corners: f.cornersFT, cartons: f.cardsFT, cd: f.cornersHomeFT, ce: f.cornersAwayFT, fautes: f.foulsFT, mt: f.htHome + f.htAway, corners1: f.corners1H, cartons1: f.cards1H, fautes1: f.fouls1H || undefined, sot: f.sotHomeFT + f.sotAwayFT, sotd: f.sotHomeFT, sote: f.sotAwayFT }[quoi];
-  return v >= n0 ? v > Number(ligne) : null;
+  // Compteur final sous celui vu au moment du pari (sources en désaccord) : tranché seulement si les deux disent pareil.
+  return Number.isFinite(v) && (v >= n0 || (v > Number(ligne)) === (n0 > Number(ligne))) ? v > Number(ligne) : null;
 }
 
 // Cartons d'un grand match : [base, calcul général, tendance des équipes et de l'arbitre], mesurés sur 270 grands matchs (23/12).
@@ -614,6 +615,7 @@ function test() {
     const f = { goalsHome: 1, goalsAway: 1, corners1H: 4, cards1H: 1, fouls1H: 12, sotHomeFT: 5, sotAwayFT: 2 };
     assert.deepEqual(['nul', 'corners1>3.5', 'cartons1>1.5', 'fautes1>11.5', 'sot>6.5', 'sotd>4.5', 'sote>2.5'].map((id) => verite(id, f)), [true, true, false, true, true, true, false]);
     assert.deepEqual([verite('egal:1-0', f, 0, [{ home: 1, away: 0 }, { home: 1, away: 1 }]), verite('egal:1-0', { goalsHome: 2, goalsAway: 0 }), verite('egal:1-0', { goalsHome: 3, goalsAway: 1 }, 0, [{ home: 1, away: 0 }]), verite('sot>6.5', { goalsHome: 0, goalsAway: 0 })], [true, false, null, null]);
+    assert.deepEqual([verite('cartons>3.5', { cardsFT: 2 }, 3), verite('cartons>2.5', { cardsFT: 2 }, 3)], [false, null]);
     const e = egalisation({ bd: 1, be: 1 }, { home: 1, away: 0 }); assert.ok(e > 0.4 && e < 0.6 && egalisation({ bd: 1, be: 1 }, { home: 3, away: 0 }) < e / 3); }
   console.log('tests bons');
 }
@@ -811,9 +813,10 @@ async function direct() {
     const neufs = lire(DIRECT).filter((r) => F.has(r.id) && !deja.has(`${r.id}|${r.quand}`)).map((r) => ({ ...r, q: r.q.map((q) => ({ ...q, vrai: verite(q.id, F.get(r.id), q.n0, S.get(r.id)) })) }));
     // Tous les paris en attente, ceux de Claude comme ceux de l'entraînement.
     const F365 = new Map(lireMatchs().slice(-400).map((m) => [m.id, m]));
+    const annules = new Set((() => { try { return JSON.parse(fs.readFileSync(path.join(OUT, 'annules.json'), 'utf8')); } catch { return []; } })()); // matchs arrêtés (rattrapage.ts)
     for (const d of [-5, -4, -3, -2, -1, 0]) {
       const l = lireParis(jourUTC(d)); let n = 0;
-      const apres = l.map((b) => { const tc = b.gagne == null && b.j365 ? (b.marche === 'buteur' ? butsFinal : cadresFinal)(F365.get(b.j365), Number(b.q.slice(3).split('>')[0])) : null; if (tc != null) { n++; return { ...b, gagne: tc > Number(b.q.split('>')[1]) }; } const v = b.gagne == null && !b.j365 && F.has(b.match) ? verite(b.q, F.get(b.match), b.n0, S.get(b.match)?.filter((x) => x.ts > b.at)) : null; if (v == null) return b; n++; return { ...b, gagne: (b.sens === 'o') === v }; });
+      const apres = l.map((b) => { if (b.gagne == null && !b.annule && annules.has(b.match)) { n++; return { ...b, annule: true }; } const tc = b.gagne == null && b.j365 ? (b.marche === 'buteur' ? butsFinal : cadresFinal)(F365.get(b.j365), Number(b.q.slice(3).split('>')[0])) : null; if (tc != null) { n++; return { ...b, gagne: tc > Number(b.q.split('>')[1]) }; } const v = b.gagne == null && !b.j365 && F.has(b.match) ? verite(b.q, F.get(b.match), b.n0, S.get(b.match)?.filter((x) => x.ts > b.at)) : null; if (v == null) return b; n++; return { ...b, gagne: (b.sens === 'o') === v }; });
       if (n) { ecrireParis(jourUTC(d), apres); dire(`${n} pari(s) réglé(s) du ${jourUTC(d)}`); }
     }
     // Moment où chaque pari réglé s'est joué, noté une fois pour toutes (jamais bloquant : le règlement passe d'abord).

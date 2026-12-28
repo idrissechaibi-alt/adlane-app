@@ -1135,6 +1135,9 @@ export interface HubFinalResult {
   /** Corners / cartons du match entier. */
   cornersFT?: number;
   cardsFT?: number;
+  /** Corners de chaque équipe sur le match entier. */
+  cornersHomeFT?: number;
+  cornersAwayFT?: number;
   /** Fautes (absentes = la source ne les publie pas). */
   fouls1H?: number;
   foulsFT?: number;
@@ -1190,6 +1193,8 @@ export async function hubFinalResult(homeTeam: string, awayTeam: string, dateKey
     corners1H: firstHalf?.corners,
     cards1H: firstHalf?.cards,
     cornersFT: all?.corners,
+    // Seulement si la source a vraiment le détail (la somme retombe sur le total).
+    ...(all && all.cornersHome + all.cornersAway === all.corners ? { cornersHomeFT: all.cornersHome, cornersAwayFT: all.cornersAway } : {}),
     cardsFT: all?.cards,
     fouls1H: firstHalf?.fouls || undefined,
     foulsFT: all?.fouls || undefined,

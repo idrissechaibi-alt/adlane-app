@@ -24,6 +24,7 @@ import kvStore from '../src/core/kvStore';
 import * as SecureStore from 'expo-secure-store';
 import { putRepoText, SERVER_HEARTBEAT_PATH } from '../src/core/gitAutoSync';
 import { collectOnce, publish } from './collector';
+import { rattraperResultats } from './rattrapage';
 import { bilanDuSoir, garderPronos, publierPronos } from './pronos';
 import { collectLineups } from './lineups';
 import { avisAvantMatch, bilanScouting, planningDuMatin, scouting } from './matin';
@@ -208,6 +209,7 @@ async function main(): Promise<void> {
       process.exit(0);
     }
   }, false);
+  every('Résultats manquants', 60_000, () => rattraperResultats(log));
   every('Banques de données', 6 * 3_600_000, () => refreshBanks());
   every('Sauvegarde locale', 3_600_000, () => dailyArchive());
   every('Nettoyage des journaux', 24 * 3_600_000, async () => pruneLogs());

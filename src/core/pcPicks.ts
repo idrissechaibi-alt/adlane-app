@@ -28,7 +28,7 @@ export function mergePicks(current: InPlayProposal[], incoming: InPlayProposal[]
     const same = pc.legs.every((l, i) => (!l.settled || (p.legs[i]?.settled && p.legs[i]?.won === l.won)) && (l.siteOdds == null || p.legs[i]?.siteOdds === l.siteOdds));
     if (same) return p;
     changed = true;
-    return { ...p, legs: p.legs.map((l, i) => ({ ...l, ...(pc.legs[i]?.siteOdds != null ? { siteOdds: pc.legs[i].siteOdds } : {}), ...(pc.legs[i]?.settled ? { settled: true, won: pc.legs[i].won, voided: undefined } : {}) })) };
+    return { ...p, legs: p.legs.map((l, i) => ({ ...l, ...(pc.legs[i]?.siteOdds != null ? { siteOdds: pc.legs[i].siteOdds } : {}), ...(pc.legs[i]?.settled ? { settled: true, won: pc.legs[i].won, voided: pc.legs[i].voided } : {}) })) };
   });
   const fresh = [...byId.values()];
   return { all: [...all, ...fresh], fresh, changed: changed || fresh.length > 0 };
