@@ -550,7 +550,7 @@ function test() {
   const lim = (reel) => { const bp = (q, match = 'M') => ({ match, q, reel }); return limiter([bp('buts>3.5'), bp('ext'), bp('btts'), bp('corners>9.5'), bp('cartons>4.5'), bp('dom', 'N')], [bp('buts>2.5'), bp('dom')]).map((b) => b.q); }; assert.deepEqual([lim(true), lim(false)], [['btts', 'corners>9.5', 'cartons>4.5', 'dom'], ['btts', 'corners>9.5', 'cartons>4.5', 'dom']]); // un seul par type, sans plafond en réel
   { const Q = (id, marche, p) => ({ id, marche, texte: id, repere: p, claude: p, n0: 0 }), r = { id: 'J|A - B', quand: 60, minute: 60, score: '1-1', ligue: 'L', at: 'x', q: [Q('buts>2.5', 'total_buts', 0.9), Q('buts>3.5', 'total_buts', 0.6), Q('btts', 'btts', 0.62), Q('dom', '1X2', 0.4), Q('dom>1.5', 'buts_equipe', 0.58), Q('ext>1.5', 'buts_equipe', 0.57)], choix: [] }, P = {};
     const l = (o, R) => retenir({ ...r, ...o }, P, R).map((b) => b.q + b.sens); // à 0,90 la cote est trop basse ; rien n'est ajouté pour faire du nombre
-    assert.deepEqual([l({ reel: false }), l({ reel: true })], [['btts' + 'o'], ['bttso', 'buts>3.5o', 'domn']]); // réel : 60 %, fictif : 62 %
+    assert.deepEqual([l({ reel: false }), l({ reel: true })], [['btts' + 'o'], []]); // fictif : 62 % ; réel sans cote du bookmaker : rien
     assert.deepEqual(l({ reel: false, q: r.q.map((q) => ({ ...q, repere: 0.58, claude: 0.58 })) }), []); // rien d'assez sûr : aucun pari
     assert.deepEqual(l({ reel: false, q: [Q('buts>2.5', 'total_buts', 0.63), Q('btts', 'btts', 0.66), Q('dom', '1X2', 0.9)] }), ['bttso', 'buts>2.5o']); // le plus sûr d'abord ; une cote sous 1,50 est refusée
     const aj = [{ marche: 'btts', de: 46, a: 90, etat: 'nul', sens: 'trop haut', etape: 'fictif' }]; assert.ok(!l({ reel: false }, { ...REGLES_DEPART, ajustements: [{ ...aj[0] }, { ...aj[0] }] }).includes('bttso')); }
@@ -594,7 +594,7 @@ function test() {
   assert.equal(calculerRegles(fb(200, 0.6, 120, 'tirs_cadres')).joueurs, true); assert.equal(calculerRegles(fb(199, 0.6, 120, 'tirs_cadres')).joueurs, false);
   assert.deepEqual(limiter([{ match: 'M', q: 'tc:7>1.5', reel: false }], Array.from({ length: 4 }, (_, i) => ({ match: 'M', q: `k${i}`, reel: true }))).length, 1); // un pari fictif ne prend pas la place d'un réel
   assert.deepEqual([permis(true, 'btts', 0.7, REGLES_DEPART), permis(true, 'btts', 0.58, REGLES_DEPART), permis(true, 'btts', 0.7, { bascule: true, coupes: [] }), permis(true, 'btts', 0.65, { coupes: ['btts'] }), permis(false, 'btts', 0.7, REGLES_DEPART), permis(false, 'btts', 0.6, REGLES_DEPART), permis(false, 'btts', 0.64, REGLES_DEPART)], [true, false, false, false, false, false, true]);
-  { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.64, claude: 0.64, n0: 0, mv: 'baisse' }], choix: [] }, P = {}; // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
+  { const r = { id: '2026-12-24|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', q: [{ id: 'btts', marche: 'btts', texte: 't', repere: 0.64, claude: 0.64, n0: 0, mv: 'baisse', pc: 0.64, cote: [1.5, 2.4] }], choix: [] }, P = {}; // le mouvement est noté en fictif, jamais en réel, et ne change pas la probabilité
     const [a] = retenir({ ...r, reel: false }, P), [b] = retenir({ ...r, reel: true }, P); assert.deepEqual([a.mv, b.mv, a.prob === b.prob], ['contre', undefined, true]); }
   { // Claude d'abord pour le réel : limites de l'abonnement
     const t = 1_000_000_000, q = (h5, s7, reste) => ({ five_hour: { utilization: h5, resetsAt: t + 3600 }, seven_day: { utilization: s7, resetsAt: t + reste * 86_400 } });
@@ -607,10 +607,10 @@ function test() {
   { const Q = (id, claude, repere, pc, cote) => ({ id, marche: id === 'btts' ? 'btts' : 'corners', texte: 't', n0: 0, claude, repere, pc, cote }), P = {};
     const v = (q, reste = {}) => retenir({ id: 'J|A - B', quand: 20, ligue: 'L', minute: 20, score: '0-0', at: 'x', reel: true, choix: [], q, ...reste }, P).map((b) => `${b.q} ${b.sens} ${b.cote}`);
     assert.deepEqual(v([Q('corners>8.5', 0.66, 0.6, 0.65, [1.45, 2.6])]), ['corners>8.5 o 1.45']); // chance et cote suffisantes
-    assert.deepEqual(v([Q('corners>8.5', 0.3, 0.35, 0.45, [2.1, 1.7])]), ['corners>8.5 n 1.7']); // cote élevée, sens « moins de »
-    assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], ['corners>8.5 o 2.3']]); // cote sous 1,40 ; pas assez sûr ; les cotes contre ne décident pas seules
+    assert.deepEqual([v([Q('corners>8.5', 0.3, 0.35, 0.35, [2.1, 1.7])]), v([Q('corners>8.5', 0.3, 0.35, 0.45, [2.1, 1.7])])], [['corners>8.5 n 1.7'], []]); // sens « moins de » : les deux d'accord, sinon rien
+    assert.deepEqual([v([Q('corners>8.5', 0.8, 0.8, 0.76, [1.2, 4])]), v([Q('corners>8.5', 0.7, 0.5, 0.52, [1.8, 1.9])]), v([Q('corners>8.5', 0.7, 0.7, 0.4, [2.3, 1.5])])], [[], [], []]); // cote sous 1,40 ; pas assez sûr ; le bookmaker n'est pas d'accord
     const btts = [Q('btts', 0.66, 0.66, 0.65, [1.45, 2.6]), Q('ext>0.5', 0.66, 0.66, 0.65, [1.45, 2.6])]; assert.deepEqual([v(btts).length, v(btts, { score: '1-0' })], [2, ['ext>0.5 o 1.45']]);
-    const sans = {}, f = { ...Q('fautes>20.5', 0.66, 0.66), marche: 'fautes' }; assert.deepEqual([v([f], sans).length, v([f, Q('corners>8.5', 0.5, 0.5, 0.5, [1.9, 1.9])], sans).length], [1, 0]); } // pas de cote sur ce pari alors que le site en donne : refusé
+    const sans = {}, f = { ...Q('fautes>20.5', 0.66, 0.66), marche: 'fautes' }; assert.deepEqual([v([f], sans).length, v([f, Q('corners>8.5', 0.5, 0.5, 0.5, [1.9, 1.9])], sans).length], [0, 0]); } // pas de cote sur ce pari : refusé
   { // nouveaux marchés (27/12) : nul, égalisation, 1re mi-temps, tirs cadrés
     const f = { goalsHome: 1, goalsAway: 1, corners1H: 4, cards1H: 1, fouls1H: 12, sotHomeFT: 5, sotAwayFT: 2 };
     assert.deepEqual(['nul', 'corners1>3.5', 'cartons1>1.5', 'fautes1>11.5', 'sot>6.5', 'sotd>4.5', 'sote>2.5'].map((id) => verite(id, f)), [true, true, false, true, true, true, false]);
@@ -688,8 +688,12 @@ const REGLES_DEPART = { bascule: false, coupes: [] };
 const permis = (reel, marche, p, R, cote = null) => { const mini = reel ? (R.bascule ? 1.5 : 1.4) : 1.5; return p >= (reel ? 0.6 : MIN_PROB) && p <= 1 / mini && (cote == null || cote >= mini) && !(reel && R.coupes.includes(marche)); };
 /** Notre probabilité (sens « oui »), corrigée par les cotes du moment quand il y en a. */
 const corriger = (p, q, R) => (q.pc && !R.sansCotes?.includes(famille(q)) ? fondre(p, q.pc) : p);
-/** Pari réel : la cote du site atteint le minimum et notre chance est de 60 % au moins (27/12 : la formule seule, sans Claude). */
-export const permisReel = (q, sens, p, R = REGLES_DEPART) => q.cote?.[sens === 'o' ? 0 : 1] >= (R.bascule ? 1.5 : 1.4) && !R.coupes.includes(q.marche) && p >= 0.6;
+/** Pari réel : la cote du site atteint le minimum, et la formule ET le bookmaker donnent chacun 60 % au moins (choix de l'utilisateur,
+ *  01/01 : rejoué sur 245 grands matchs, plus de paris réussis que la formule corrigée par les cotes). Sans cote du bookmaker : pas de pari. */
+export const permisReel = (q, sens, p, R = REGLES_DEPART) => {
+  const oui = sens === 'o', d = (v) => (oui ? v : 1 - v);
+  return q.cote?.[oui ? 0 : 1] >= (R.bascule ? 1.5 : 1.4) && !R.coupes.includes(q.marche) && p >= 0.6 && q.pc != null && d(q.repere) >= 0.6 && d(q.pc) >= 0.6;
+};
 /** Situations du match à cet instant (bilans.mjs y cherche où la formule se trompe). `lectures` : le style des deux équipes, lu après leurs derniers matchs. */
 export function situationsDuMatch(x, lectures = []) {
   const tirs = x.side ? ((x.side.h[0] + x.side.a[0]) * 90) / Math.max(10, x.minute) : 0, dom = possRecente(x);
@@ -705,12 +709,11 @@ export function chance(q, sens, r, K, R = REGLES_DEPART) {
 }
 /** Les paris retenus d'un passage, le plus sûr d'abord et un seul par type. Sans Claude (choix de l'utilisateur, 27/12). Fictif : trois au plus. */
 export function retenir(r, K, R = REGLES_DEPART) {
-  // Réel : la cote du site doit être connue dès que le site en donne sur ce match.
-  const cotes = r.reel && r.q.some((q) => q.cote), memeQueBtts = /^(0-[1-9]|[1-9]\d*-0$)/.test(r.score); // une équipe a déjà marqué : « les deux marquent » = « l'autre marque »
+  const memeQueBtts = /^(0-[1-9]|[1-9]\d*-0$)/.test(r.score); // une équipe a déjà marqué : « les deux marquent » = « l'autre marque »
   const types = new Set(); let n = 0;
   return r.q.flatMap((q) => ['o', 'n'].map((sens) => ({ q, sens, ...chance(q, sens, r, K, R), cote: q.cote?.[sens === 'o' ? 0 : 1] }))).sort((a, b) => b.p - a.p).flatMap(({ q, sens, brut, p, cote }) => {
     const mv = r.reel ? null : vuDuPari(q.mv, sens); // mouvement : fictif seulement
-    if (!(cotes ? permisReel(q, sens, p, R) && !(memeQueBtts && q.id === 'btts') : permis(r.reel, q.marche, p, R, cote)) || (!r.reel && n >= 3) || types.has(genre(q.id))) return []; types.add(genre(q.id)); n++;
+    if (!(r.reel ? permisReel(q, sens, p, R) && !(memeQueBtts && q.id === 'btts') : permis(false, q.marche, p, R, cote)) || (!r.reel && n >= 3) || types.has(genre(q.id))) return []; types.add(genre(q.id)); n++;
     return [{ id: `${r.id}|${r.quand}|${q.id}|${sens}`, match: r.id, quand: r.quand, ligue: r.ligue, reel: r.reel, minute: r.minute, score: r.score, marche: q.marche, affirmation: q.texte, sens, prob: +p.toFixed(3), brut: +brut.toFixed(3), ...(r.sit?.length ? { sit: r.sit } : {}), ...(cote ? { cote } : {}), ...(mv ? { mv } : {}), raison: `L'app calcule ${Math.round(100 * p)} % de chances.`, q: q.id, n0: q.n0, at: r.at }];
   });
 }
